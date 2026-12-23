@@ -501,16 +501,17 @@ fn heartbeat(handle: AppHandle) {
         };
         let closed = before.is_some() && after.is_none();
         let lost = notices.iter().any(|n| n.code == "not_detected");
+        let had_news = !notices.is_empty();
+        // Before a window is made again: a page that is still loading would miss the notice.
+        for notice in notices {
+            notify(&handle, notice);
+        }
         if closed && app.put_away.swap(false, Ordering::SeqCst) && !app.quit_after_game.load(Ordering::SeqCst) {
             bring_back(&handle, game.as_deref());
         }
         // Not found: the timer goes on, so the user has to see it.
         if lost && (app.put_away.swap(false, Ordering::SeqCst) || app.quit_after_game.swap(false, Ordering::SeqCst)) {
             bring_back(&handle, game.as_deref());
-        }
-        let had_news = !notices.is_empty();
-        for notice in notices {
-            notify(&handle, notice);
         }
         if had_news || before != after {
             changed(&handle);
