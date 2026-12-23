@@ -22,6 +22,13 @@ pub enum Change {
     /// `from`: the status of the month of `at` when the user chose, if that month had one.
     #[serde(rename_all = "camelCase")]
     SetStatus { game_id: String, status: String, from: Option<String>, at: i64, id: String },
+    /// `deleteGameSession` of the site.
+    #[serde(rename_all = "camelCase")]
+    DeleteSession { session_id: String, game_id: String, at: i64, id: String },
+    /// A game with its activities and sessions. `session_ids`: the sessions the user knew of; a file with
+    /// any other session of the game keeps the game.
+    #[serde(rename_all = "camelCase")]
+    DeleteGame { game_id: String, title: String, at: i64, id: String, session_ids: Vec<String> },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,18 +58,30 @@ impl Op {
         Op { change, sent_at: None, missing: false, restore: false }
     }
 
-    /// The session id, the game id of an added game, or the id of an edit.
+    /// The session id, the game id of an added game, or the id of an edit or deletion.
     pub fn id(&self) -> &str {
         match &self.change {
             Change::AddSession { session_id, .. } => session_id,
             Change::AddGame { game } => str_of(game, "id"),
-            Change::EditGame { id, .. } | Change::SetStatus { id, .. } => id,
+            Change::EditGame { id, .. } | Change::SetStatus { id, .. } | Change::DeleteSession { id, .. } | Change::DeleteGame { id, .. } => id,
         }
     }
 
-    /// A change of fields: it cannot be recognized in a file, and is forgotten once sent.
+    /// The game the change is about.
+    pub fn game_id(&self) -> &str {
+        match &self.change {
+            Change::AddSession { game_id, .. }
+            | Change::EditGame { game_id, .. }
+            | Change::SetStatus { game_id, .. }
+            | Change::DeleteSession { game_id, .. }
+            | Change::DeleteGame { game_id, .. } => game_id,
+            Change::AddGame { game } => str_of(game, "id"),
+        }
+    }
+
+    /// An edit or a deletion: it cannot be recognized in a file, and is forgotten once sent.
     pub fn is_edit(&self) -> bool {
-        matches!(self.change, Change::EditGame { .. } | Change::SetStatus { .. })
+        !matches!(self.change, Change::AddSession { .. } | Change::AddGame { .. })
     }
 
     pub fn pending(&self) -> bool {
@@ -295,8 +314,33 @@ pub fn contains(lib: &Value, op: &Op) -> bool {
     match &op.change {
         Change::AddSession { .. } => has(lib, "sessions", op.id()),
         Change::AddGame { .. } => has(lib, "games", op.id()),
-        Change::EditGame { .. } | Change::SetStatus { .. } => false,
+        _ => false,
     }
+}
+
+/// Has the file a session of the game that is not in `known`: was it played somewhere else meanwhile?
+pub fn has_new_session(lib: &Value, game_id: &str, known: &[String]) -> bool {
+    has(lib, "games", game_id)
+        && list(lib, "sessions").iter().any(|s| str_of(s, "gameId") == game_id && !known.iter().any(|id| id == str_of(s, "id")))
+}
+
+fn delete_session(lib: &mut Value, session_id: &str, game_id: &str, at: i64) {
+    let Some(session) = list(lib, "sessions").iter().find(|s| str_of(s, "id") == session_id) else { return };
+    let hours = num_of(session, "durationDecimal").unwrap_or(0.0);
+    list_mut(lib, "sessions").retain(|s| str_of(s, "id") != session_id);
+    let last = list(lib, "sessions")
+        .iter()
+        .filter(|s| str_of(s, "gameId") == game_id)
+        .filter_map(|s| ms_of(s, "savedAt").or_else(|| ms_of(s, "date")))
+        .max();
+    let Some(game) = game_mut(lib, game_id) else { return };
+    let total = game.get("totalPlaytimeDecimal").and_then(Value::as_f64).unwrap_or(0.0);
+    game.insert("totalPlaytimeDecimal".into(), json!((total - hours).max(0.0)));
+    match last {
+        Some(last) => _ = game.insert("lastPlayedAt".into(), json!(last)),
+        None => _ = game.shift_remove("lastPlayedAt"),
+    }
+    set_max(game, "updatedAt", at);
 }
 
 /// Puts one change into a file, exactly as `writeGameSession` of the site does. Safe to repeat.
@@ -308,6 +352,15 @@ pub fn apply(lib: &mut Value, op: &Op) {
         Change::AddGame { game } => list_mut(lib, "games").push(game.clone()),
         Change::EditGame { game_id, at, changes, .. } => edit_game(lib, game_id, *at, changes),
         Change::SetStatus { game_id, status, from, at, .. } => set_status(lib, game_id, status, from.as_deref(), *at),
+        Change::DeleteSession { session_id, game_id, at, .. } => delete_session(lib, session_id, game_id, *at),
+        Change::DeleteGame { game_id, session_ids, .. } => {
+            if has(lib, "games", game_id) && !has_new_session(lib, game_id, session_ids) {
+                list_mut(lib, "games").retain(|g| str_of(g, "id") != game_id);
+                for key in ["activities", "sessions"] {
+                    list_mut(lib, key).retain(|x| str_of(x, "gameId") != game_id);
+                }
+            }
+        }
         Change::AddSession { session_id, game_id, started_at, ended_at, game } => {
             let (end, hours) = (*ended_at, (*ended_at - *started_at).max(0) as f64 / HOUR_MS);
             if !has(lib, "games", game_id) {

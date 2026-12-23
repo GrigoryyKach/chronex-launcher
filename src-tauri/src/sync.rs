@@ -146,6 +146,9 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
                 if stale(&e) {
                     return Ok(report);
                 }
+                if !e.still_has(&ids) {
+                    continue; // deleted while we looked: build the file again
+                }
                 e.attempt(&body, &ids).map_err(disk)?;
             }
             let created = drive.create(token, body.to_string()).await?;
@@ -190,6 +193,9 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
             let mut e = engine.lock().unwrap();
             if stale(&e) {
                 return Ok(report);
+            }
+            if !e.still_has(&ids) {
+                continue; // deleted while we looked: build the file again
             }
             e.attempt(&body, &ids).map_err(disk)?;
         }

@@ -122,6 +122,7 @@ struct Texts {
     saved: &'static str,
     not_detected: &'static str,
     resumed: &'static str,
+    kept: &'static str,
     hour: &'static str,
     minute: &'static str,
 }
@@ -136,6 +137,7 @@ fn texts(language: &str) -> Texts {
             saved: "Сессия сохранена",
             not_detected: "Игра не найдена, таймер идёт",
             resumed: "Игра снова запущена, новый таймер",
+            kept: "Игра не удалена, на сайте в ней есть новые сессии",
             hour: "ч",
             minute: "мин",
         },
@@ -147,6 +149,7 @@ fn texts(language: &str) -> Texts {
             saved: "Сесію збережено",
             not_detected: "Гру не знайдено, таймер триває",
             resumed: "Гру знову запущено, новий таймер",
+            kept: "Гру не видалено, на сайті в ній є нові сесії",
             hour: "год",
             minute: "хв",
         },
@@ -158,6 +161,7 @@ fn texts(language: &str) -> Texts {
             saved: "Session saved",
             not_detected: "Game not detected, the timer keeps running",
             resumed: "Game is running again, new timer",
+            kept: "Game not deleted, the site has new sessions of it",
             hour: "h",
             minute: "min",
         },
@@ -185,6 +189,7 @@ fn notify(handle: &AppHandle, notice: Notice) {
             }
             "not_detected" => Some(format!("{}: {title}", t.not_detected)),
             "resumed" => Some(format!("{}: {title}", t.resumed)),
+            "delete_kept" => Some(format!("{}: {title}", t.kept)),
             _ => None,
         };
         if let Some(body) = body {
@@ -452,6 +457,10 @@ async fn run_sync(handle: &AppHandle, wait: bool, manual: bool) -> Result<(), &'
     app.status.lock().unwrap().syncing = true;
     changed(handle);
     let result = sync_once(&app, &account, manual).await;
+    let news = std::mem::take(&mut app.engine.lock().unwrap().notices);
+    for notice in news {
+        notify(handle, notice);
+    }
     let (last, error, outcome) = match &result {
         Ok(_) => ("idle", None, Ok(())),
         Err(SyncError::Offline) => ("offline", Some("network"), Err("failed")),
@@ -670,6 +679,16 @@ async fn set_status(handle: AppHandle, game_id: String, status: String) -> CmdRe
 }
 
 #[tauri::command]
+async fn delete_session(handle: AppHandle, session_id: String) -> CmdResult {
+    with(&handle, |e| e.delete_session(&session_id))
+}
+
+#[tauri::command]
+async fn delete_game(handle: AppHandle, game_id: String) -> CmdResult {
+    with(&handle, |e| e.delete_game(&game_id))
+}
+
+#[tauri::command]
 async fn play(handle: AppHandle, game_id: String) -> CmdResult {
     let plan = with(&handle, |e| e.prepare_play(&game_id, &Env::system()))?;
     let launched = tauri::async_runtime::spawn_blocking(move || launch::run(&plan)).await.unwrap_or(Err("failed"));
@@ -796,14 +815,17 @@ async fn open_support() -> CmdResult {
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| open_window(handle)))
-        .plugin(tauri_plugin_notification::init());
+        .plugin(tauri_plugin_notification::init())
+        // For "Paste" in the launcher's own menu: the page may only read text (see capabilities).
+        .plugin(tauri_plugin_clipboard_manager::init());
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(tauri_plugin_dialog::init());
     builder
         .invoke_handler(tauri::generate_handler![
             get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
-            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library
+            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
+            delete_session, delete_game
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();

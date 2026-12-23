@@ -52,7 +52,7 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | File | Contents |
 |---|---|
 | `library.json` | the last backup file from Drive or an import, unchanged |
-| `ops.json` | the launcher's own changes (sessions, added games, edits of games) |
+| `ops.json` | the launcher's own changes (sessions, added games, edits, deletions) |
 | `sync.json` | which version of the Drive file `library.json` is |
 | `snapshots/` | the last 20 backup files seen; the website can import any of them |
 | `launch.json` | launch files bound to games (of this computer only) |
@@ -90,6 +90,17 @@ the website after you changed it here keeps the website's value. Done and Droppe
 game finished in an earlier month stays Done, because the launcher does not rewrite past months. An edit of a
 game deleted on the website is dropped. Once sent, an edit is forgotten: if the website later saves its own copy
 over it, the launcher cannot tell that from a change made there and does not ask.
+
+### Deleting a game or a session
+
+Both work like on the website: a session takes its hours and last played date with it, a game goes with its
+months and sessions (the files of the game itself are not touched). A session or a game that never left this
+computer simply disappears from the launcher's changes. If the downloaded file has a session of a deleted game
+that was not known here (played on another device), the game is kept, its launch file stays bound and the
+launcher says so; changes of that game which were still unsent when it was deleted are not brought back. A copy
+of the library goes to `snapshots/` before a game is deleted. Once sent, a deletion is forgotten: if the website
+later saves its own older copy, what was deleted comes back. Loading a backup file that still has a deleted
+item, before the deletion is sent, takes the deletion back.
 
 A file of a newer backup version, or one that cannot be read, is never written. A file that was there and is gone
 (deleted on the website) is not created again on its own: only **Sync now** uploads the library there. While Drive

@@ -211,6 +211,8 @@ pub struct Engine {
     pub generation: u64,
     /// Set when the user's own change was recorded: a sync should follow.
     pub dirty: bool,
+    /// What a sync has to tell the user.
+    pub notices: Vec<Notice>,
 }
 
 fn done_elsewhere(acts: &[&Value], month: (i64, i64)) -> bool {
@@ -252,6 +254,7 @@ impl Engine {
             launching: false,
             generation: 0,
             dirty: false,
+            notices: Vec::new(),
         };
         if engine.library.is_none() {
             engine.cursor.modified_time = None; // whatever sync.json says, there is no copy of that file
@@ -595,6 +598,103 @@ impl Engine {
         self.record(Op::new(change)).map_err(|_| "failed")
     }
 
+    // ───────── deleting ─────────
+
+    /// Was the operation in an upload whose answer has not arrived? Then it may be on Drive already.
+    fn in_flight(&self, id: &str) -> bool {
+        self.cursor.attempt.as_ref().is_some_and(|a| a.ids.iter().any(|x| x == id))
+    }
+
+    /// Has the addition never left this computer: then taking it out of the journal undoes it.
+    fn never_sent(&self, op: &Op) -> bool {
+        op.sent_at.is_none() && !self.in_flight(op.id()) && !self.library.as_ref().is_some_and(|l| lib::contains(l, op))
+    }
+
+    /// Takes operations out of the journal and records `then`; on a write error nothing is changed.
+    fn replace_ops(&mut self, remove: impl Fn(&Op) -> bool, then: Option<Change>) -> Result<(), &'static str> {
+        let before = self.ops.clone();
+        self.ops.retain(|op| !remove(op));
+        let written = match then {
+            Some(change) => self.record(Op::new(change)),
+            None => self.save_ops(),
+        };
+        written.map_err(|_| {
+            self.ops = before;
+            "failed"
+        })
+    }
+
+    pub fn delete_session(&mut self, session_id: &str) -> Result<(), &'static str> {
+        let merged = self.merged();
+        let session = lib::list(&merged, "sessions").iter().find(|s| lib::str_of(s, "id") == session_id).ok_or("failed")?;
+        let game_id = lib::str_of(session, "gameId").to_string();
+        let addition = |op: &Op| matches!(op.change, Change::AddSession { .. }) && op.id() == session_id;
+        let unsent = self.ops.iter().any(|op| addition(op) && self.never_sent(op));
+        let then = (!unsent).then(|| Change::DeleteSession {
+            session_id: session_id.into(),
+            game_id,
+            at: self.watcher.now(),
+            id: uuid::Uuid::new_v4().to_string(),
+        });
+        self.replace_ops(addition, then)
+    }
+
+    /// The launch file stays bound until the deletion is sent: the site may have a reason to keep the game.
+    pub fn delete_game(&mut self, game_id: &str) -> Result<(), &'static str> {
+        if self.launching || self.watcher.timer.as_ref().is_some_and(|t| t.game_id == game_id) {
+            return Err("busy");
+        }
+        let merged = self.merged();
+        let game = lib::list(&merged, "games").iter().find(|g| lib::str_of(g, "id") == game_id).ok_or("failed")?;
+        let title = lib::str_of(game, "title").to_string();
+        let copy = serde_json::to_vec(&merged).map_err(|_| "failed")?;
+        data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
+
+        let unsent = self.ops.iter().any(|op| matches!(op.change, Change::AddGame { .. }) && op.game_id() == game_id && self.never_sent(op));
+        let then = (!unsent).then(|| {
+            // Every session known here, also those already deleted here or gone missing.
+            let mut ids: Vec<String> = [Some(&merged), self.library.as_ref()]
+                .into_iter()
+                .flatten()
+                .flat_map(|l| lib::list(l, "sessions"))
+                .filter(|s| lib::str_of(s, "gameId") == game_id)
+                .map(|s| lib::str_of(s, "id").to_string())
+                .chain(self.ops.iter().filter(|op| op.game_id() == game_id).filter_map(|op| match &op.change {
+                    Change::AddSession { session_id, .. } | Change::DeleteSession { session_id, .. } => Some(session_id.clone()),
+                    _ => None,
+                }))
+                .collect();
+            ids.sort();
+            ids.dedup();
+            Change::DeleteGame { game_id: game_id.into(), title, at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), session_ids: ids }
+        });
+        self.replace_ops(|op| op.game_id() == game_id, then)?;
+        if unsent && self.launch.remove(game_id).is_some() {
+            self.save_launch().map_err(|_| "failed")?;
+        }
+        Ok(())
+    }
+
+    /// Games whose deletion waits to be sent.
+    fn deleting(&self) -> Vec<String> {
+        self.ops.iter().filter(|op| matches!(op.change, Change::DeleteGame { .. })).map(|op| op.game_id().to_string()).collect()
+    }
+
+    /// Forgets the launch files of the games whose deletion (`before`) has arrived.
+    fn unbind_deleted(&mut self, before: Vec<String>) -> io::Result<()> {
+        let waiting = self.deleting();
+        let mut changed = false;
+        for id in before {
+            if !waiting.contains(&id) && !self.has_game(&id) {
+                changed |= self.launch.remove(&id).is_some();
+            }
+        }
+        if changed {
+            self.save_launch()?;
+        }
+        Ok(())
+    }
+
     /// Adds an operation and writes the journal; on a write error nothing is changed.
     fn record(&mut self, op: Op) -> io::Result<()> {
         if self.ops.iter().any(|o| o.id() == op.id()) {
@@ -820,6 +920,12 @@ impl Engine {
         self.cursor.modified_time = None;
         self.cursor.from_import = true;
         self.save_cursor().map_err(|_| "failed")?;
+        // Loading a file by hand that still has something deleted here takes that deletion back.
+        self.ops.retain(|op| match &op.change {
+            Change::DeleteGame { game_id, .. } => !lib::list(&library, "games").iter().any(|g| lib::str_of(g, "id") == game_id),
+            Change::DeleteSession { session_id, .. } => !lib::list(&library, "sessions").iter().any(|s| lib::str_of(s, "id") == session_id),
+            _ => true,
+        });
         self.library = Some(library);
         self.save_library().map_err(|_| "failed")?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
@@ -857,6 +963,7 @@ impl Engine {
         if changed {
             data::snapshot(&self.dir, text.as_bytes())?;
         }
+        let deleting = self.deleting();
         let mut replaced = false;
         if self.cursor.from_import {
             let same = |v: &Value| {
@@ -881,6 +988,15 @@ impl Engine {
         self.library = Some(library);
         self.save_library()?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
+        // Played somewhere else since the user deleted it: the game stays.
+        let (library, notices) = (self.library.as_ref(), &mut self.notices);
+        self.ops.retain(|op| match &op.change {
+            Change::DeleteGame { game_id, title, session_ids, .. } if op.pending() && library.is_some_and(|l| lib::has_new_session(l, game_id, session_ids)) => {
+                notices.push(Notice::new("delete_kept", json!({ "title": title })));
+                false
+            }
+            _ => true,
+        });
         // An edit that changes nothing in this file (already there, or the site is newer) is not sent.
         let mut probe = self.library.clone().unwrap_or_default();
         self.ops.retain(|op| {
@@ -892,12 +1008,18 @@ impl Engine {
             before.is_none_or(|before| before != probe)
         });
         self.save_ops()?;
+        self.unbind_deleted(deleting)?;
         self.cursor.attempt = None;
         self.cursor.file_id = Some(file_id.into());
         self.cursor.modified_time = Some(modified_time.into());
         self.cursor.from_import = false;
         self.save_cursor()?;
         Ok(replaced)
+    }
+
+    /// Are all these operations still in the journal (none taken back by a deletion)?
+    pub fn still_has(&self, ids: &[String]) -> bool {
+        ids.iter().all(|id| self.ops.iter().any(|op| op.id() == id))
     }
 
     /// Written down before an upload, see `adopt`.
@@ -923,8 +1045,10 @@ impl Engine {
             self.library = Some(body);
             self.save_library()?;
         }
+        let deleting = self.deleting();
         mark_sent(&mut self.ops, ids);
         self.save_ops()?;
+        self.unbind_deleted(deleting)?;
         self.cursor.attempt = None;
         if keep {
             self.cursor.file_id = Some(file_id.into());
@@ -935,7 +1059,7 @@ impl Engine {
     }
 }
 
-/// Sent edits are forgotten: overwriting one cannot be told from a change made on the site.
+/// Sent edits and deletions are forgotten: overwriting one cannot be told from a change made on the site.
 fn mark_sent(ops: &mut Vec<Op>, ids: &[String]) {
     let now = now_ms();
     for op in ops.iter_mut().filter(|op| ids.iter().any(|id| id == op.id())) {

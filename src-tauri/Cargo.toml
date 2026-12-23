@@ -1,6 +1,6 @@
 [package]
 name = "chronex-launcher"
-version = "0.3.0"
+version = "0.4.0"
 description = "Chronex Launcher: start a game and its Chronex timer at once"
 edition = "2021"
 
@@ -26,6 +26,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-clipboard-manager = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time", "net", "io-util"] }

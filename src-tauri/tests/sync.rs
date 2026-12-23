@@ -872,3 +872,290 @@ fn a_sync_in_flight_neither_brings_the_library_back_nor_uploads_after_a_clear() 
         assert_eq!(rig.cloud().creates, u32::from(method == "POST"), "{method}");
     }
 }
+
+// ───────── deleting ─────────
+
+/// Two games; g1 has two sessions and an activity, everything carries fields of its own.
+fn two_games() -> Value {
+    let mut file = site_file();
+    file["games"].as_array_mut().unwrap().push(json!({ "id": "g2", "title": "Celeste", "totalPlaytimeDecimal": 3, "createdAt": 1, "updatedAt": 1, "extra": true }));
+    file["games"][0]["totalPlaytimeDecimal"] = json!(3.5);
+    file["games"][0]["lastPlayedAt"] = json!(NOW - HOUR);
+    file["sessions"] = json!([
+        { "id": "s0", "gameId": "g1", "date": NOW - 48 * HOUR, "durationDecimal": 1, "note": "from the site" },
+        { "id": "s1", "gameId": "g1", "date": NOW - 2 * HOUR, "savedAt": NOW - HOUR, "durationDecimal": 2.5 },
+        { "id": "s2", "gameId": "g2", "date": NOW - 2 * HOUR, "savedAt": NOW - HOUR, "durationDecimal": 3, "mood": "ok" },
+    ]);
+    file["activities"] = json!([
+        { "id": "a1", "gameId": "g1", "year": 2020, "month": 5, "status": "DONE" },
+        { "id": "a2", "gameId": "g2", "year": 2020, "month": 5, "status": "PLAYING", "extra": 1 },
+    ]);
+    file
+}
+
+impl Rig {
+    /// A library that is in step with `two_games()`.
+    fn synced() -> Rig {
+        let rig = Rig::new(Some(two_games()));
+        rig.sync().unwrap();
+        rig
+    }
+    fn session_of(&self, game: &str) -> String {
+        let id = self.engine().game_sessions(game)[0].id.clone();
+        id
+    }
+    fn bind(&self, game: &str) {
+        let file = self.tmp.path().join("game.exe");
+        std::fs::write(&file, "x").unwrap();
+        let mut e = self.engine();
+        let token = e.pick(file, &common::env()).unwrap().token;
+        e.bind_file(game, &token, false).unwrap();
+    }
+    fn bound(&self, game: &str) -> bool {
+        std::fs::read_to_string(self.tmp.path().join("launch.json")).unwrap_or_default().contains(game)
+    }
+    /// Runs `f` on the engine when the n-th look at the file's metadata arrives: in the middle of a sync.
+    fn at_find(&self, mut n: u32, f: impl Fn(&mut Engine) + Send + 'static) {
+        let engine = self.engine.clone();
+        self.cloud().on_request = Some(Box::new(move |r| {
+            if r.target.starts_with("/files?") && n > 0 {
+                n -= 1;
+                if n == 0 {
+                    f(&mut engine.lock().unwrap());
+                }
+            }
+        }));
+    }
+}
+
+#[test]
+fn a_deleted_session_takes_its_hours_and_date_and_nothing_else() {
+    let rig = Rig::synced();
+    rig.engine().delete_session("s1").unwrap();
+    assert_eq!(rig.engine().pending_count(), 1);
+    rig.sync().unwrap();
+    let (out, before) = (rig.cloud().json(), two_games());
+    assert_eq!(ids(&out, "sessions"), ["s0", "s2"]);
+    assert_eq!(out["sessions"][0], before["sessions"][0]);
+    assert_eq!(out["sessions"][1], before["sessions"][2]);
+    let game = &out["games"][0];
+    assert_eq!(game["totalPlaytimeDecimal"].as_f64(), Some(1.0));
+    assert_eq!(game["lastPlayedAt"], before["sessions"][0]["date"]);
+    assert_eq!(game["updatedAt"], json!(NOW));
+    assert_eq!(game["unknownField"], json!({ "a": 1 }));
+    assert_eq!(out["games"][1], before["games"][1]);
+    for key in ["activities", "zzFutureTopLevel", "blocklist", "settings", "hardNumbers"] {
+        assert_eq!(out[key], before[key], "{key}");
+    }
+    assert!(rig.engine().ops.is_empty() && rig.engine().missing().is_empty());
+}
+
+#[test]
+fn deleting_the_last_session_clears_the_date_and_never_goes_below_zero() {
+    let rig = Rig::synced();
+    rig.engine().delete_session("s2").unwrap();
+    rig.engine().delete_session("s0").unwrap();
+    rig.engine().delete_session("s1").unwrap();
+    assert_eq!(rig.engine().delete_session("s1"), Err("failed"));
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert!(ids(&out, "sessions").is_empty());
+    for game in out["games"].as_array().unwrap() {
+        assert_eq!(game["totalPlaytimeDecimal"].as_f64(), Some(0.0));
+        assert!(game.get("lastPlayedAt").is_none());
+    }
+}
+
+#[test]
+fn a_session_the_site_deleted_already_is_left_alone() {
+    let rig = Rig::synced();
+    rig.engine().delete_session("s1").unwrap();
+    let mut site = two_games();
+    site["sessions"].as_array_mut().unwrap().remove(1);
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().uploads, 0);
+    assert!(rig.engine().ops.is_empty());
+    assert_eq!(rig.cloud().json(), site);
+}
+
+#[test]
+fn a_session_that_never_left_is_simply_forgotten() {
+    let rig = Rig::synced();
+    rig.play("g2");
+    let id = rig.session_of("g2");
+    rig.engine().delete_session(&id).unwrap();
+    assert!(rig.engine().ops.is_empty());
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().uploads, 0);
+}
+
+#[test]
+fn a_sent_session_deleted_here_does_not_come_back_as_missing() {
+    for lost in [false, true] {
+        let rig = Rig::synced();
+        rig.play("g2");
+        let id = rig.session_of("g2");
+        rig.cloud().lose_answer = lost;
+        assert_eq!(rig.sync().is_err(), lost);
+        rig.engine().delete_session(&id).unwrap();
+        assert_eq!(rig.engine().ops.len(), 1, "lost answer: {lost}");
+        rig.sync().unwrap();
+        assert_eq!(ids(&rig.cloud().json(), "sessions"), ["s0", "s1", "s2"]);
+        assert_eq!(rig.cloud().json()["games"][1]["totalPlaytimeDecimal"].as_f64(), Some(3.0));
+        assert!(rig.engine().ops.is_empty() && rig.engine().missing().is_empty());
+    }
+}
+
+#[test]
+fn a_lost_answer_to_a_deletion_changes_nothing_the_second_time() {
+    let rig = Rig::synced();
+    rig.bind("g2");
+    rig.engine().delete_game("g2").unwrap();
+    rig.cloud().lose_answer = true;
+    assert_eq!(rig.sync(), Err(SyncError::Offline));
+    assert!(rig.bound("g2"));
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().uploads, 1);
+    assert!(rig.engine().ops.is_empty() && !rig.bound("g2"));
+}
+
+#[test]
+fn a_new_session_and_a_deletion_of_the_same_game_go_together() {
+    let rig = Rig::synced();
+    rig.engine().delete_session("s1").unwrap();
+    rig.play("g1");
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(ids(&out, "sessions").len(), 3);
+    assert_eq!(out["games"][0]["totalPlaytimeDecimal"].as_f64(), Some(2.0));
+    assert_eq!(out["games"][0]["lastPlayedAt"], json!(NOW + HOUR));
+}
+
+#[test]
+fn a_deleted_game_goes_with_its_months_sessions_and_launch_file() {
+    let rig = Rig::synced();
+    rig.bind("g1");
+    let snapshots = rig.snapshots().len();
+    rig.engine().delete_session("s0").unwrap(); // its id must still count as known
+    rig.engine().delete_game("g1").unwrap();
+    assert_eq!(rig.snapshots().len(), snapshots + 1);
+    assert!(rig.snapshots().last().unwrap().contains("Hades"));
+    assert_eq!(ids(&rig.engine().merged(), "games"), ["g2"]);
+    assert!(rig.bound("g1"), "the binding waits for the deletion to arrive");
+    assert_eq!(rig.engine().ops.len(), 1);
+    assert_eq!(rig.engine().delete_game("g1"), Err("failed"));
+    rig.sync().unwrap();
+    let (out, before) = (rig.cloud().json(), two_games());
+    assert_eq!(out["games"], json!([before["games"][1]]));
+    assert_eq!(out["sessions"], json!([before["sessions"][2]]));
+    assert_eq!(out["activities"], json!([before["activities"][1]]));
+    for key in ["zzFutureTopLevel", "blocklist", "settings", "hardNumbers"] {
+        assert_eq!(out[key], before[key], "{key}");
+    }
+    assert!(rig.engine().ops.is_empty() && !rig.bound("g1") && rig.engine().notices.is_empty());
+}
+
+#[test]
+fn a_game_played_elsewhere_since_is_kept_with_its_launch_file() {
+    // Before the sync, and between the download and the upload.
+    for during in [false, true] {
+        let rig = Rig::synced();
+        rig.bind("g1");
+        rig.play("g1"); // unsent: goes with the deletion
+        rig.engine().delete_game("g1").unwrap();
+        let mut site = two_games();
+        site["sessions"].as_array_mut().unwrap().push(json!({ "id": "elsewhere", "gameId": "g1", "date": NOW, "durationDecimal": 1 }));
+        match during {
+            false => rig.cloud().write(site.to_string()),
+            true => {
+                let finds = rig.cloud().finds;
+                rig.cloud().site_writes_at = Some((finds + 2, site.to_string()));
+            }
+        }
+        rig.sync().unwrap();
+        assert_eq!(rig.cloud().uploads, 0, "during: {during}");
+        assert_eq!(rig.cloud().json(), site);
+        let e = rig.engine();
+        assert!(e.ops.is_empty());
+        assert_eq!(e.notices, [chronex_launcher_lib::engine::Notice::new("delete_kept", json!({ "title": "Hades" }))]);
+        assert_eq!(ids(&e.merged(), "games"), ["g1", "g2"]);
+        drop(e);
+        assert!(rig.bound("g1"));
+    }
+}
+
+#[test]
+fn a_game_that_never_left_disappears_with_its_changes() {
+    let rig = Rig::synced();
+    let id = rig.engine().add_game("New one", None, false, None, None).unwrap();
+    rig.bind(&id);
+    rig.play(&id);
+    rig.engine().set_status(&id, "DONE").unwrap();
+    rig.engine().delete_game(&id).unwrap();
+    assert!(rig.engine().ops.is_empty() && !rig.bound(&id));
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().uploads, 0);
+}
+
+#[test]
+fn an_added_game_whose_upload_may_have_arrived_is_deleted_for_real() {
+    let rig = Rig::synced();
+    let id = rig.engine().add_game("New one", None, false, None, None).unwrap();
+    rig.cloud().lose_answer = true;
+    assert!(rig.sync().is_err());
+    rig.engine().delete_game(&id).unwrap();
+    assert_eq!(rig.engine().ops.len(), 1);
+    rig.sync().unwrap();
+    assert_eq!(ids(&rig.cloud().json(), "games"), ["g1", "g2"]);
+    assert!(rig.engine().missing().is_empty());
+}
+
+#[test]
+fn what_is_deleted_while_a_sync_is_looking_is_not_uploaded() {
+    let rig = Rig::synced();
+    rig.play("g2");
+    let id = rig.session_of("g2");
+    let deleted = id.clone();
+    rig.at_find(2, move |e| e.delete_session(&deleted).unwrap()); // after the body was built
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().uploads, 0);
+    assert!(!rig.cloud().file.as_deref().unwrap().contains(&id));
+    assert!(rig.engine().ops.is_empty());
+}
+
+#[test]
+fn the_game_with_the_running_timer_cannot_be_deleted() {
+    let rig = Rig::synced();
+    rig.engine().start_timer("g1").unwrap();
+    assert_eq!(rig.engine().delete_game("g1"), Err("busy"));
+    rig.engine().delete_game("g2").unwrap();
+    assert_eq!(rig.engine().delete_game("nope"), Err("failed"));
+}
+
+#[test]
+fn the_dashboard_forgets_what_was_deleted() {
+    let rig = Rig::synced();
+    let day = two_games()["sessions"][1]["date"].as_i64().unwrap();
+    let day = chronex_launcher_lib::library::midnight(day);
+    rig.engine().delete_game("g2").unwrap();
+    let d = rig.engine().dashboard();
+    assert_eq!(d.total, 3.5);
+    assert!(d.recent.iter().all(|s| s.game_id == "g1"));
+    assert!(d.most_played.all.iter().all(|g| g.game_id == "g1"));
+    rig.engine().delete_session("s1").unwrap();
+    let d = rig.engine().dashboard();
+    assert_eq!(d.total, 1.0);
+    assert!(!d.recent.iter().any(|s| s.id == "s1"));
+    assert!(rig.engine().day_games(day).iter().all(|g| g.game_id != "g2"));
+}
+
+#[test]
+fn loading_a_file_that_still_has_it_takes_an_unsent_deletion_back() {
+    let rig = Rig::synced();
+    rig.engine().delete_game("g1").unwrap();
+    rig.engine().delete_session("s2").unwrap();
+    rig.engine().import(&two_games().to_string()).unwrap();
+    assert!(rig.engine().ops.is_empty());
+    assert_eq!(ids(&rig.engine().merged(), "games"), ["g1", "g2"]);
+}
