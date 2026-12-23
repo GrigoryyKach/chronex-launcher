@@ -80,6 +80,18 @@ in a long session counts for more. A level is 1000 XP, and at level `L` a point 
 sessions level 10 takes about 30 hours, level 25 about 210, level 50 about 980, level 100 about 5200, level 150
 about 14 400.
 
+## Sounds
+
+The card pack and the level window have sounds; nothing else does. They are synthesized by `scripts/sounds.py`
+(numpy, encoded to Ogg Vorbis with ffmpeg; the same script gives the same files), so there are no recordings and no
+licences involved. The files are in `public/sounds/`; run the script again after changing it or the timing of an
+animation. The switch and the volume are in Settings (the pack window has the switch too). Nothing plays while the
+window is hidden or minimized, and with reduced motion only the card's snap and chord are left.
+
+The level window can open on its own after a game. The web view is allowed to play without a click by default
+(wry adds `--autoplay-policy=no-user-gesture-required` on Windows and the matching policy on Linux), so do not set
+`additionalBrowserArgs` without repeating it.
+
 ## How sync works
 
 The website writes `chronex-backup.json` as a whole, so the launcher never sends an old copy over a newer one.

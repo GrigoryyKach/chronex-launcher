@@ -4,8 +4,9 @@ import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { duration, t, tn } from '../i18n.ts';
 import { deck } from '../roll.ts';
+import { prepare, voices, type Sound } from '../sound.ts';
 import { openGame, ui } from '../store.ts';
-import { button, statusClass, statusText } from './bits.ts';
+import { button, soundButton, statusClass, statusText } from './bits.ts';
 import { animate, burst, calm, fontsReady, spread } from './fx.ts';
 
 type Pool = 'PLAYING' | 'PLANS' | 'DROPPED';
@@ -15,6 +16,9 @@ const inPool: Record<Pool, (g: GameView) => boolean> = {
 };
 const KEY = 'roll';
 const out = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+const REROLLS: Sound[] = ['reroll1', 'reroll2', 'reroll3', 'reroll4'];
+const SOUNDS: Sound[] = ['pack', 'open', 'flip', 'card', ...REROLLS];
+let rerolls = 0; // the variants take turns
 
 function remembered(): Pool[] {
   try {
@@ -56,10 +60,13 @@ export function openRandomizer(): void {
   const stage = h('div', { class: 'roll-stage' });
   const live = h('p', { class: 'sr', role: 'status' });
   let playing = false; // the game's page was chosen: focus goes there, not back to the dice
+  const sfx = voices();
+  void prepare(...SOUNDS);
   const close = button('roll-close', t('notice.close'), () => dialog.close(), { cls: 'ghost roll-close', icon: icons.close, iconOnly: true });
-  const dialog = h('dialog', { class: 'roll', 'aria-label': t('roll.title') }, close, stage, live);
+  const dialog = h('dialog', { class: 'roll', 'aria-label': t('roll.title') }, close, soundButton('roll-sound', 'ghost roll-sound'), stage, live);
   dialog.addEventListener('close', () => {
     dialog.remove();
+    sfx.fade();
     if (!playing) document.querySelector<HTMLElement>('[data-k="roll"]')?.focus();
   });
   document.body.append(dialog);
@@ -108,7 +115,7 @@ export function openRandomizer(): void {
     const first = draw();
     const cover = load(first);
     stage.inert = true; // one pack per press
-    await fontsReady(['CHRONEX', t('roll.click'), tn('roll.games', pool.length), t('roll.reroll'), t('key.play'), ...pool.map(g => g.title)].join(' '));
+    await Promise.all([prepare(...SOUNDS), fontsReady(['CHRONEX', t('roll.click'), tn('roll.games', pool.length), t('roll.reroll'), t('key.play'), ...pool.map(g => g.title)].join(' '))]);
     stage.inert = false;
     if (!dialog.open) return;
     const top = h('span', { class: 'pack-top foil', 'aria-hidden': 'true' }, glare());
@@ -124,12 +131,14 @@ export function openRandomizer(): void {
       if (opened) return;
       opened = true;
       await cover.ready;
+      await prepare(...SOUNDS); // the context has gone to sleep since the pack landed
       if (dialog.open) reveal(scene, sealed, first, cover.img, draw, pool.length);
     });
     tilt(sealed, 24);
     stage.replaceChildren(scene);
     sealed.focus({ preventScroll: true });
     if (calm()) return;
+    sfx.play('pack');
     // The sealed pack drops in turning and lands with a small bounce.
     animate(drop, [
       { transform: 'translateY(-62vh) rotateY(-200deg) rotate(-14deg) scale(0.6)', opacity: 0 },
@@ -178,11 +187,16 @@ export function openRandomizer(): void {
     stage.append(result);
 
     if (calm()) {
+      sfx.play('flip');
       ready();
       animate(result, [{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
       return;
     }
     dialog.focus(); // the pack's button is about to leave
+    // Started with the animations below; 1.705 s is when the chosen card faces us.
+    sfx.fade();
+    sfx.play('open');
+    sfx.play('flip', { at: 1.705 });
 
     // Where things are, before anything moves. The shake leaves the pack grown to 1.1 about its middle,
     // and the slit is 15% down its height: every card comes up through that line and nowhere else.
@@ -264,8 +278,11 @@ export function openRandomizer(): void {
       busy = true;
       const next = draw();
       const cover = load(next);
-      await cover.ready;
+      await Promise.all([cover.ready, prepare(...SOUNDS)]);
       if (!dialog.open) return;
+      sfx.fade(); // whatever still rings from the last card
+      if (calm()) sfx.play('card');
+      else sfx.play(REROLLS[rerolls++ % REROLLS.length], { rate: 0.97 + Math.random() * 0.06, gain: 0.85 + Math.random() * 0.15 });
       game = next;
       const old = holder;
       holder = face(game, cover.img);

@@ -2,6 +2,7 @@
 import type { GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
+import { setSoundPrefs, soundPrefs } from '../sound.ts';
 import { t } from '../i18n.ts';
 
 /** Every control gets `data-k`: unique in the window, and what keeps focus across a re-render. */
@@ -57,4 +58,17 @@ export function gameRow(k: string, g: GameView, detail: string, value: string, o
     h('span', { class: 'row-value num' }, value));
   if (share !== undefined) row.querySelector<HTMLElement>('.meter > span')!.style.width = `${Math.max(2, share * 100)}%`;
   return h('li', {}, row);
+}
+
+/** The sound switch as one icon button; it redraws itself. */
+export function soundButton(key: string, cls: string): HTMLElement {
+  const { on } = soundPrefs();
+  const el = button(key, t('set.sound'), () => {
+    setSoundPrefs({ on: !on });
+    const next = soundButton(key, cls);
+    el.replaceWith(next);
+    next.focus();
+  }, { cls, icon: on ? icons.volume : icons.muted, iconOnly: true });
+  el.setAttribute('aria-pressed', String(on));
+  return el;
 }

@@ -2,10 +2,31 @@ import { api, type Settings } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, t, time } from '../i18n.ts';
-import { importFile, run, signIn, ui } from '../store.ts';
+import { prepare, setSoundPrefs, soundPrefs, voices } from '../sound.ts';
+import { go, importFile, run, signIn, ui } from '../store.ts';
 import { button, select } from './bits.ts';
 import { confirmClear } from './dialogs.ts';
 import { syncError } from './empty.ts';
+
+const preview = voices();
+
+/** On or off, how loud; letting the slider go plays a card. */
+function soundControls(): HTMLElement[] {
+  const { on, volume } = soundPrefs();
+  return [
+    h('label', { class: 'check' },
+      h('input', { type: 'checkbox', 'data-k': 'sound-on', checked: on, onchange: (e: Event) => { setSoundPrefs({ on: (e.target as HTMLInputElement).checked }); go({}); } }),
+      h('span', {}, t('set.soundText'))),
+    h('label', { class: 'volume' },
+      h('span', {}, t('set.volume')),
+      h('input', {
+        type: 'range', 'data-k': 'sound-volume', min: '0', max: '100', step: '5', value: String(volume), disabled: !on,
+        oninput: (e: Event) => { setSoundPrefs({ volume: Number((e.target as HTMLInputElement).value) }); go({}); },
+        onchange: () => void prepare('card').then(() => { preview.fade(); preview.play('card'); }),
+      }),
+      h('span', { class: 'num' }, String(volume))),
+  ];
+}
 
 export function settingsView(): HTMLElement {
   const s = ui.state!;
@@ -39,6 +60,7 @@ export function settingsView(): HTMLElement {
       h('label', { class: 'check' },
         h('input', { type: 'checkbox', 'data-k': 'close-to-tray', checked: s.settings.closeToTray, onchange: (e: Event) => set({ closeToTray: (e.target as HTMLInputElement).checked }) }),
         h('span', {}, t('set.closeToTray')))),
+    row(t('set.sound'), ...soundControls()),
     row(t('set.language'),
       select({ 'data-k': 'language', 'aria-label': t('set.language'), onchange: (e: Event) => set({ language: (e.target as HTMLSelectElement).value as Settings['language'] }) },
         ...([['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська']] as const).map(([v, name]) => h('option', { value: v, selected: s.settings.language === v, lang: v }, name)))),

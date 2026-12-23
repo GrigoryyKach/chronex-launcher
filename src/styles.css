@@ -279,6 +279,10 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .sorting { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
 .sort { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-s); color: var(--ink-2); }
 .sort select { font-size: var(--text-s); min-height: 32px; }
+.volume { display: flex; align-items: center; gap: var(--space-3); }
+.volume input { width: 220px; accent-color: var(--action); cursor: pointer; }
+.volume input:disabled { cursor: default; }
+.volume .num { min-width: 3ch; color: var(--ink-2); }
 /* A narrow window keeps the toolbar on one line: the list says what it sorts by (its label is still read out). */
 @media (max-width: 1150px) {
   .toolbar { gap: var(--space-2); }

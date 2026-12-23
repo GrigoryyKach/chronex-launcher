@@ -145,7 +145,7 @@ if (scene === 'first' || scene === 'blank') seen = null;
 
 const state: AppState = {
   level: level(),
-  version: '0.5.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.6.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',

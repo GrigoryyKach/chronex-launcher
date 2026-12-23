@@ -39,8 +39,10 @@ import selectAll from 'lucide-static/icons/text-select.svg?raw';
 import open from 'lucide-static/icons/square-arrow-out-up-right.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import dices from 'lucide-static/icons/dices.svg?raw';
+import volume from 'lucide-static/icons/volume-2.svg?raw';
+import muted from 'lucide-static/icons/volume-x.svg?raw';
 
 export const icons = {
-  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, cloud, cloudCheck, cloudOff, cloudAlert,
+  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

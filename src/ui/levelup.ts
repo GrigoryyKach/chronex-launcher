@@ -2,6 +2,7 @@
 import { api, type LevelView } from '../api.ts';
 import { h } from '../dom.ts';
 import { lang, t, tn } from '../i18n.ts';
+import { prepare, voices } from '../sound.ts';
 import { run } from '../store.ts';
 import { button } from './bits.ts';
 import { animate, burst, calm, fontsReady, spread } from './fx.ts';
@@ -10,6 +11,8 @@ type Celebrate = NonNullable<LevelView['celebrate']>;
 
 const BURST = 1150; // the ring is closed; everything else is timed from here
 const out = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+/** The count's ticks climb the scale the sounds are in (semitones above D). */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 let shown = '';
 
 /** Called after every redraw; `busy` means wait: a game is starting or a library is loading. */
@@ -18,7 +21,7 @@ export function celebrate({ celebrate: c, sessions }: LevelView, busy: boolean):
   const id = `${c.from}-${c.to}-${c.counted}`;
   if (busy || id === shown || document.querySelector('dialog')) return;
   shown = id;
-  void fontsReady(heading(c) + subline(c, sessions) + t('levelup.continue') + '0123456789').then(() => {
+  void Promise.all([fontsReady(heading(c) + subline(c, sessions) + t('levelup.continue') + '0123456789'), prepare('level', 'tick', 'flip')]).then(() => {
     // Something else may have opened meanwhile: the next redraw asks again.
     if (document.querySelector('dialog')) shown = '';
     else open(c, sessions);
@@ -65,22 +68,25 @@ function open(c: Celebrate, sessions: number): void {
   const dialog = h('dialog', { class: 'levelup', tabindex: '-1', 'aria-label': `${t('level.title', { level: to })}. ${sub}` },
     h('div', { class: 'lv-box' }, title, emblem, note, ok));
   const born = performance.now();
+  const sfx = voices();
   dialog.addEventListener('click', e => {
     // A click beside the window closes it, but not one that was already on its way when it appeared.
     if (e.target === dialog && performance.now() - born > 500) dialog.close();
   });
-  dialog.addEventListener('close', () => { dialog.remove(); void run(api.levelSeen()); });
+  dialog.addEventListener('close', () => { sfx.fade(); dialog.remove(); void run(api.levelSeen()); });
   document.body.append(dialog);
   dialog.showModal();
   dialog.focus();
 
   if (calm()) {
+    sfx.play('flip');
     oldNum.remove();
     animate(dialog, [{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
     ok.focus();
     return;
   }
 
+  sfx.play('level');
   animate(dialog, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
   animate(emblem, [{ transform: 'scale(0.82)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450, easing: out });
   animate(title, [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 350, delay: 120, easing: out });
@@ -106,10 +112,17 @@ function open(c: Celebrate, sessions: number): void {
     newNum.remove();
     animate(oldNum, [{ transform: 'scale(1)' }, { transform: 'scale(1.32)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 540, delay: BURST - 40, easing: out });
     // The count follows the ring's own clock, so a paused timeline pauses it too.
+    const steps = Math.min(22, to - start);
+    let step = 0;
     const tick = () => {
       if (!dialog.isConnected) return;
       const p = fill.effect!.getComputedTiming().progress ?? 0;
       oldNum.textContent = figure.format(Math.round(start + (to - start) * p));
+      // a tick each time the number has moved on, so they speed up and slow down with it
+      if (Math.floor(p * steps) > step) {
+        step = Math.floor(p * steps);
+        sfx.play('tick', { rate: 2 ** (SCALE[Math.floor((step / steps) * (SCALE.length - 1))] / 12) });
+      }
       if (fill.playState !== 'finished') requestAnimationFrame(tick);
       else oldNum.textContent = figure.format(to);
     };

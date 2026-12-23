@@ -40,6 +40,7 @@ dialog.roll::backdrop, dialog.levelup::backdrop { background: transparent; }
 
 /* randomizer */
 .btn.roll-close { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 10; width: 40px; padding: 0; color: var(--ink-2); }
+.btn.roll-sound { position: absolute; top: var(--space-4); right: calc(var(--space-4) + 48px); z-index: 10; width: 40px; padding: 0; color: var(--ink-2); }
 /* clip, not hidden: the flashes are larger than the window, and nothing may scroll it to them */
 .roll-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: clip; }
 .roll-stage > * { grid-area: 1 / 1; }
