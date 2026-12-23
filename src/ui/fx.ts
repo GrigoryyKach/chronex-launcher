@@ -9,6 +9,12 @@ export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** `both`: the first frame holds through the delay, the last one stays. */
 export const animate = (el: Element, frames: Keyframe[], options: KeyframeAnimationOptions) => el.animate(frames, { fill: 'both', ...options });
 
+/** Display type must not swap in halfway through a show: wait for the faces this text needs, a second at most. */
+export const fontsReady = (text: string) => Promise.race([
+  Promise.all(['600 1em Tektur', '1em Onest'].map(font => document.fonts.load(font, text))).catch(() => {}),
+  new Promise(ok => setTimeout(ok, 1000)),
+]);
+
 interface Spark { x: number; y: number; size: number; turn: number; delay: number; life: number; tone: number }
 
 /** Directions all round, evenly spaced and then unsettled, so no burst looks like a clock face. */

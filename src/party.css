@@ -74,15 +74,11 @@ dialog.roll::backdrop, dialog.levelup::backdrop { background: transparent; }
 .pack-name { font: 700 var(--text-xl) var(--font-display); letter-spacing: 0.14em; text-shadow: 0 0 18px #8162fe; }
 .pack-sub { font: var(--text-s) var(--font-body); color: #c9d1ff; }
 .pack-glare { position: absolute; inset: -40%; pointer-events: none; background: radial-gradient(closest-side, #ffffff30, transparent 70%); translate: calc(var(--gx, -0.25) * 90%) calc(var(--gy, -0.3) * 90%); transition: translate 180ms ease-out; }
-/* the cards inside show their top edges above the seal */
-.pack-peeks > .cardback { position: absolute; width: 74%; height: 60%; left: 13%; top: -9%; }
-.pack-peeks > .cardback:nth-child(1) { transform: translateX(-12%) rotate(-10deg) translateZ(-3px); }
-.pack-peeks > .cardback:nth-child(2) { transform: translateX(12%) rotate(10deg) translateZ(-2px); }
-.pack-peeks > .cardback:nth-child(3) { transform: translateY(-4%) translateZ(-1px); }
 .pack-beam { position: absolute; left: 4%; right: 4%; bottom: 84%; height: 90%; transform-origin: bottom; opacity: 0; background: linear-gradient(to top, #ffffffe6, #8162fe80 35%, transparent); -webkit-mask: linear-gradient(90deg, transparent, #000 50%, transparent); mask: linear-gradient(90deg, transparent, #000 50%, transparent); }
 .pack-hint { font: 500 var(--text-l) var(--font-display); color: var(--ink); }
-.fan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: -1; }
-.fan > .cardback { position: absolute; width: 150px; height: 225px; opacity: 0; }
+/* placed on the pack's slit: in front of the pack, each card clipped there until it is out */
+.fan { position: absolute; width: 0; height: 0; z-index: 1; }
+.fan > .cardback { position: absolute; width: 150px; height: 225px; }
 .cardback { display: grid; place-items: center; border-radius: var(--radius); border: 2px solid #8162fe; background: repeating-linear-gradient(45deg, #ffffff0a 0 6px, transparent 6px 12px), radial-gradient(circle at 50% 50%, #2b2160, #10121f 70%); box-shadow: inset 0 0 0 5px #10121f, inset 0 0 0 6px #2eb6fe66, 0 8px 24px #00000080; }
 .cardback > .roll-mark { width: 40%; height: auto; aspect-ratio: 1; }
 
@@ -127,7 +123,6 @@ dialog.roll::backdrop, dialog.levelup::backdrop { background: transparent; }
 .lv-arm { inset: 0; }
 .lv-arrow { position: absolute; left: 50%; top: -12px; width: 34px; height: 36px; margin-left: -17px; background: linear-gradient(var(--mark-a), var(--mark-b)); clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%); }
 .lv-emblem > .lv-number { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.lv-caption { font: 500 var(--text-l) var(--font-body); color: var(--ink-2); }
 .lv-digits { display: grid; justify-items: center; font: 600 6rem/1.05 var(--font-display); font-variant-numeric: tabular-nums; text-shadow: 0 0 28px #8162fecc; }
 .lv-digits.wide { font-size: 4.5rem; }
 .lv-digits > span { grid-area: 1 / 1; }

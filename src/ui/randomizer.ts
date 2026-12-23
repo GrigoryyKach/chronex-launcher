@@ -6,7 +6,7 @@ import { duration, t, tn } from '../i18n.ts';
 import { deck } from '../roll.ts';
 import { openGame, ui } from '../store.ts';
 import { button, statusClass, statusText } from './bits.ts';
-import { animate, burst, calm, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, spread } from './fx.ts';
 
 type Pool = 'PLAYING' | 'PLANS' | 'DROPPED';
 const POOLS: Pool[] = ['PLAYING', 'PLANS', 'DROPPED'];
@@ -74,7 +74,7 @@ export function openRandomizer(): void {
     const all = h('input', { type: 'checkbox', 'data-k': 'roll-all' });
     const reason = h('p', { class: 'roll-reason', role: 'status' });
     const picked = () => games.filter(g => chosen.some(p => inPool[p](g)));
-    const go = button('roll-go', t('roll.open'), () => pack(picked()), { cls: 'primary big', icon: icons.dices });
+    const go = button('roll-go', t('roll.open'), () => void pack(picked()), { cls: 'primary big', icon: icons.dices });
     const update = () => {
       all.checked = chosen.length === POOLS.length;
       all.indeterminate = chosen.length > 0 && !all.checked;
@@ -103,15 +103,18 @@ export function openRandomizer(): void {
     boxes[0].focus();
   }
 
-  function pack(pool: GameView[]): void {
+  async function pack(pool: GameView[]): Promise<void> {
     const draw = deck(pool);
     const first = draw();
     const cover = load(first);
-    const peeks = h('span', { class: 'pack-peeks', 'aria-hidden': 'true' }, back(), back(), back());
+    stage.inert = true; // one pack per press
+    await fontsReady(['CHRONEX', t('roll.click'), tn('roll.games', pool.length), t('roll.reroll'), t('key.play'), ...pool.map(g => g.title)].join(' '));
+    stage.inert = false;
+    if (!dialog.open) return;
     const top = h('span', { class: 'pack-top foil', 'aria-hidden': 'true' }, glare());
     const body = h('span', { class: 'pack-body foil' },
       mark(), h('span', { class: 'pack-name' }, 'CHRONEX'), h('span', { class: 'pack-sub' }, tn('roll.games', pool.length)), glare());
-    const sealed = h('button', { type: 'button', class: 'pack', 'data-k': 'roll-pack', 'aria-label': `${t('roll.click')}: ${tn('roll.games', pool.length)}` }, peeks, body, top);
+    const sealed = h('button', { type: 'button', class: 'pack', 'data-k': 'roll-pack', 'aria-label': `${t('roll.click')}: ${tn('roll.games', pool.length)}` }, body, top);
     const halo = h('span', { class: 'pack-halo', 'aria-hidden': 'true' });
     const drop = h('div', { class: 'pack-drop' }, sealed);
     const hint = h('p', { class: 'pack-hint', 'aria-hidden': 'true' }, t('roll.click'));
@@ -127,7 +130,7 @@ export function openRandomizer(): void {
     stage.replaceChildren(scene);
     sealed.focus({ preventScroll: true });
     if (calm()) return;
-    // The pack drops in turning and lands with a small bounce; then the cards peek out of it.
+    // The sealed pack drops in turning and lands with a small bounce.
     animate(drop, [
       { transform: 'translateY(-62vh) rotateY(-200deg) rotate(-14deg) scale(0.6)', opacity: 0 },
       { opacity: 1, offset: 0.25 },
@@ -136,8 +139,7 @@ export function openRandomizer(): void {
       { transform: 'none', opacity: 1 },
     ], { duration: 950, easing: 'cubic-bezier(0.3, 0.6, 0.3, 1)' });
     animate(halo, [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, delay: 500, easing: out });
-    [...peeks.children].forEach((card, i) => animate(card, [{ translate: '0 70px' }, { translate: '0 0' }], { duration: 420, delay: 760 + i * 70, easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)' }));
-    animate(hint, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 1000, easing: out });
+    animate(hint, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 800, easing: out });
   }
 
   /** The cover (or a tile with the title) on the front, the mark on the back. */
@@ -182,9 +184,20 @@ export function openRandomizer(): void {
     }
     dialog.focus(); // the pack's button is about to leave
 
+    // Where things are, before anything moves. The shake leaves the pack grown to 1.1 about its middle,
+    // and the slit is 15% down its height: every card comes up through that line and nowhere else.
+    packScene.classList.add('opening');
+    for (const p of ['--rx', '--ry']) packEl.style.removeProperty(p);
+    packEl.style.transition = 'none';
+    const box = packEl.getBoundingClientRect();
+    const slit = box.top + box.height / 2 - 0.35 * 1.1 * box.height;
+    const middle = box.left + box.width / 2;
+    /** Hides what is still below the slit (`below`: that part of the card, in percent). */
+    const inPack = (below: number) => `inset(0 -60px ${below}% -60px)`;
+    const free = 'inset(-60px -60px -60px -60px)';
+
     // 0: the pack swells and shakes
     packEl.style.pointerEvents = 'none';
-    packScene.classList.add('opening');
     animate(packEl, [
       { transform: 'none' }, { transform: 'scale(0.94) rotate(-3deg)', offset: 0.2 }, { transform: 'scale(1.03) rotate(3deg)', offset: 0.45 },
       { transform: 'scale(1.06) rotate(-2.5deg)', offset: 0.7 }, { transform: 'scale(1.1)' },
@@ -195,35 +208,45 @@ export function openRandomizer(): void {
     const beam = h('span', { class: 'pack-beam', 'aria-hidden': 'true' });
     packEl.prepend(beam);
     animate(beam, [{ opacity: 0, transform: 'scale(0.6, 0.1)' }, { opacity: 1, transform: 'scale(1, 1)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.8, 1.25)' }], { duration: 800, delay: 430, easing: 'ease-out' });
-    packEl.querySelector('.pack-peeks')!.remove();
     const fan = h('div', { class: 'fan', 'aria-hidden': 'true' });
     packScene.append(fan);
+    const scene = packScene.getBoundingClientRect();
+    fan.style.left = `${middle - scene.left}px`;
+    fan.style.top = `${slit - scene.top}px`;
     const wide = Math.min(360, innerWidth * 0.32);
+    const half = 225 * 0.66 / 2; // of a flying card, on screen
     [-1, -0.64, -0.3, 0.3, 0.64, 1].forEach((side, i) => {
       const flyer = back();
       fan.append(flyer);
-      const x = side * wide, y = -170 + Math.abs(side) * 130;
-      const to = (dx: number, dy: number, turn: number, scale: number) => `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(${scale})`;
+      const x = side * wide, x0 = side * box.width * 0.2, y = Math.max(half + 32 - slit, -half - 20 - (1 - Math.abs(side)) * 80);
+      const at = (dx: number, dy: number, turn: number) => `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(0.66)`;
       animate(flyer, [
-        { transform: to(0, 30, 0, 0.55), opacity: 0 },
-        { opacity: 1, offset: 0.1 },
-        { transform: to(x * 0.85, y - 30, side * 24, 0.66), opacity: 1, offset: 0.45 },
-        { transform: to(x, y, side * 34, 0.64), opacity: 0.9, offset: 0.65 },
-        { transform: to(x * 1.5, y + 440, side * 90, 0.5), opacity: 0 },
-      ], { duration: 1200, delay: 460 + i * 35, easing: 'cubic-bezier(0.25, 0.5, 0.45, 1)' });
+        { transform: at(x0, half, 0), clipPath: inPack(100), easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+        { transform: at(x0, -half, 0), clipPath: inPack(0), offset: 0.3 },
+        { transform: at(x0, -half, 0), clipPath: free, offset: 0.301, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+        { transform: at(x, y, side * 30), clipPath: free, opacity: 1, offset: 0.62, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)' },
+        { transform: at(x * 1.45, y + 480, side * 90), clipPath: free, opacity: 0 },
+      ], { duration: 1300, delay: 520 + i * 30 });
     });
     burst(fan, 470, spread(24, 90, 250));
-    animate(packEl.querySelector('.pack-body')!, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(34px) rotate(-3deg)', opacity: 1, offset: 0.35 }, { transform: 'translateY(70vh) rotate(-16deg)', opacity: 0 }], { duration: 760, delay: 660, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)' });
-    animate(packScene.querySelector('.pack-halo')!, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 700, delay: 500 });
+    animate(packEl.querySelector('.pack-body')!, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(34px) rotate(-3deg)', opacity: 1, offset: 0.35 }, { transform: 'translateY(70vh) rotate(-16deg)', opacity: 0 }], { duration: 700, delay: 1150, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)' });
+    animate(packScene.querySelector('.pack-halo')!, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 700, delay: 1100 });
 
-    // 640: the chosen card rises back first, comes close, hangs, turns over
+    // 640: the chosen card comes up out of the slit back first, floats forward, hangs, turns over
+    const rest = holder.getBoundingClientRect();
+    const small = Math.min(0.55, (slit - 16) / rest.height), tall = rest.height * small;
+    const up = (y: number) => `translate(${middle - rest.left - rest.width / 2}px, ${y - rest.top - rest.height / 2}px) scale(${small})`;
     animate(holder, [
-      { transform: 'translateY(90px) scale(0.3) rotate(-8deg)', opacity: 0 },
-      { opacity: 1, offset: 0.1 },
-      { transform: 'translateY(-30px) scale(0.94) rotate(3deg)', offset: 0.42, easing: 'ease-in-out' },
-      { transform: 'translateY(-14px) scale(1.09) rotate(0deg)', offset: 0.74, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
-      { transform: 'none', opacity: 1 },
-    ], { duration: 1500, delay: 640, easing: out });
+      { transform: up(slit + tall / 2), clipPath: inPack(100), easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
+      { transform: up(slit - tall / 2), clipPath: inPack(0), offset: 0.33 },
+      { transform: up(slit - tall / 2), clipPath: free, offset: 0.331 },
+      // it waits there while the others fan out
+      { transform: up(slit - tall / 2), clipPath: free, offset: 0.47, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
+      { transform: 'translateY(-14px) scale(1.09)', clipPath: free, offset: 0.74, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+      { transform: 'none', clipPath: free },
+    ], { duration: 1500, delay: 640 });
+    // then comes forward: from here on the pack and the rest of the cards are behind it
+    packScene.animate([{ zIndex: 0 }, { zIndex: 0 }], { duration: 1, delay: 1345, fill: 'forwards' });
     animate(holder.firstElementChild!, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.48 }, { transform: 'rotateY(196deg)', offset: 0.59, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' }, { transform: 'rotateY(-9deg)', offset: 0.87 }, { transform: 'rotateY(0deg)' }], { duration: 1500, delay: 640 });
     // the turn: flash, rays, sparks, a streak of light across the cover
     animate(flash, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 0.95, transform: 'scale(1.05)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 760, delay: 1580, easing: 'ease-out' });

@@ -4,7 +4,7 @@ import { h } from '../dom.ts';
 import { lang, t, tn } from '../i18n.ts';
 import { run } from '../store.ts';
 import { button } from './bits.ts';
-import { animate, burst, calm, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, spread } from './fx.ts';
 
 type Celebrate = NonNullable<LevelView['celebrate']>;
 
@@ -18,8 +18,17 @@ export function celebrate({ celebrate: c, sessions }: LevelView, busy: boolean):
   const id = `${c.from}-${c.to}-${c.counted}`;
   if (busy || id === shown || document.querySelector('dialog')) return;
   shown = id;
-  open(c, sessions);
+  void fontsReady(heading(c) + subline(c, sessions) + t('levelup.continue') + '0123456789').then(() => {
+    // Something else may have opened meanwhile: the next redraw asks again.
+    if (document.querySelector('dialog')) shown = '';
+    else open(c, sessions);
+  });
 }
+
+// A library just counted is not a promotion: it says where the player stands.
+const heading = (c: Celebrate) => t(c.counted ? 'levelup.yours' : 'levelup.title');
+const subline = ({ from, to, counted }: Celebrate, sessions: number) =>
+  counted ? tn('counted', sessions) : to - from > 1 ? tn('levels', to - from) : t('levelup.next');
 
 function ring(): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -30,7 +39,8 @@ function ring(): SVGSVGElement {
   return svg;
 }
 
-function open({ from, to, counted }: Celebrate, sessions: number): void {
+function open(c: Celebrate, sessions: number): void {
+  const { from, to, counted } = c;
   const figure = new Intl.NumberFormat(lang);
   // A library just counted, or a long way up (a Drive library arriving), is run through; a step is turned over.
   const start = counted ? 1 : from;
@@ -39,7 +49,7 @@ function open({ from, to, counted }: Celebrate, sessions: number): void {
   const arc = svg.querySelector('.lv-arc')!;
   const oldNum = h('span', { class: 'lv-old' }, figure.format(start));
   const newNum = h('span', { class: 'lv-new' }, figure.format(to));
-  const sub = counted ? tn('counted', sessions) : to - from > 1 ? tn('levels', to - from) : t('levelup.next');
+  const sub = subline(c, sessions);
   const rays = h('div', { class: 'lv-rays' });
   const glow = h('div', { class: 'lv-glow' });
   const flash = h('div', { class: 'lv-flash' });
@@ -47,10 +57,9 @@ function open({ from, to, counted }: Celebrate, sessions: number): void {
   // The four pieces of the Chronex mark close in on the number.
   const arms = [0, 90, 180, 270].map(angle => h('div', { class: 'lv-arm', style: `rotate: ${angle}deg` }, h('div', { class: 'lv-arrow' })));
   const sparks = h('div', { class: 'sparks' });
-  const caption = h('span', { class: 'lv-caption' }, t('level.word'));
   const emblem = h('div', { class: 'lv-emblem', 'aria-hidden': 'true' }, glow, rays, ...waves, svg, ...arms,
-    h('div', { class: 'lv-number' }, caption, h('div', { class: `lv-digits ${to > 99 ? 'wide' : ''}` }, oldNum, newNum)), flash, sparks);
-  const title = h('h2', { class: 'lv-title' }, t('levelup.title'));
+    h('div', { class: 'lv-number' }, h('div', { class: `lv-digits ${to > 99 ? 'wide' : ''}` }, oldNum, newNum)), flash, sparks);
+  const title = h('h2', { class: 'lv-title' }, heading(c));
   const note = h('p', { class: 'lv-sub' }, sub);
   const ok = button('level-ok', t('levelup.continue'), () => dialog.close(), { cls: 'primary big' });
   const dialog = h('dialog', { class: 'levelup', tabindex: '-1', 'aria-label': `${t('level.title', { level: to })}. ${sub}` },
@@ -93,7 +102,6 @@ function open({ from, to, counted }: Celebrate, sessions: number): void {
   animate(svg, [{ transform: 'rotate(-90deg) scale(1)' }, { transform: 'rotate(-90deg) scale(1.09)', offset: 0.3 }, { transform: 'rotate(-90deg) scale(1)' }], { duration: 500, delay: BURST - 40 });
 
   // the number
-  animate(caption, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 250 });
   if (runUp) {
     newNum.remove();
     animate(oldNum, [{ transform: 'scale(1)' }, { transform: 'scale(1.32)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 540, delay: BURST - 40, easing: out });
