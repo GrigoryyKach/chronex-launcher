@@ -16,25 +16,29 @@ Needs Node 22, Rust (stable) and the [Tauri prerequisites](https://v2.tauri.app/
 ```sh
 npm ci
 npx tauri dev                 # run while developing
-npx tauri build --no-bundle   # src-tauri/target/release/chronex-launcher(.exe)
+npm run app                   # build and copy the program into release/
 npm run test:ui
 cargo test --manifest-path src-tauri/Cargo.toml   # needs dist/ (npm run build)
 ```
 
-On Windows with the GNU toolchain, keep `WebView2Loader.dll` next to the exe (the build puts it there).
+On Windows with the GNU toolchain the exe needs `WebView2Loader.dll` next to it (`npm run app` copies both).
 
 ## Google keys
 
 Sync needs an OAuth client of type "Desktop app" with the Drive API enabled (the same Google Cloud project as
-the website, so both see the same `appDataFolder`). Put the keys in `.env.local` in the project root, or set them
-as environment variables, before building:
+the website, so both see the same `appDataFolder`).
+
+Copy `.env.example` to `.env.local` in the project root (the file name must be exactly `.env.local`), fill in the
+two variables and build again with `npm run app`:
 
 ```sh
-GOOGLE_DESKTOP_CLIENT_ID=...
-GOOGLE_DESKTOP_CLIENT_SECRET=...
+GOOGLE_DESKTOP_CLIENT_ID=
+GOOGLE_DESKTOP_CLIENT_SECRET=
 ```
 
-`.env*` files are ignored by git. Without the keys everything works except sync.
+Environment variables with the same names work too and win over the file. The keys are baked into the program at
+build time. Every `.env*` file except the empty example is ignored by git. Without the keys everything works
+except sync.
 
 ## Data
 
@@ -69,7 +73,9 @@ The website writes `chronex-backup.json` as a whole, so the launcher never sends
 5. If something the launcher sent is no longer in the file (the website saved its own copy over it, or you
    deleted it there), the launcher asks: add it back or leave it out.
 
-A file of a newer backup version, or one that cannot be read, is never written.
+A file of a newer backup version, or one that cannot be read, is never written. A file that was there and is gone
+(deleted on the website) is not created again on its own: only **Sync now** uploads the library there. While Drive
+is connected the library comes from there, so opening a backup file is off.
 
 It syncs at start, 5 seconds after a change, on focus (after 5 minutes), every 15 minutes and on demand.
 

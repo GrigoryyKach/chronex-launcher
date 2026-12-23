@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "app": "node scripts/app.mjs",
     "tauri": "tauri",
     "test:ui": "node --experimental-strip-types --test tests/day.test.ts"
   },
