@@ -29,8 +29,17 @@ import chevron from 'lucide-static/icons/chevron-down.svg?raw';
 import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
 import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import trash from 'lucide-static/icons/trash-2.svg?raw';
+import descending from 'lucide-static/icons/arrow-down-wide-narrow.svg?raw';
+import ascending from 'lucide-static/icons/arrow-up-narrow-wide.svg?raw';
+import more from 'lucide-static/icons/ellipsis.svg?raw';
+import cut from 'lucide-static/icons/scissors.svg?raw';
+import copy from 'lucide-static/icons/copy.svg?raw';
+import paste from 'lucide-static/icons/clipboard-paste.svg?raw';
+import selectAll from 'lucide-static/icons/text-select.svg?raw';
+import open from 'lucide-static/icons/square-arrow-out-up-right.svg?raw';
+import check from 'lucide-static/icons/check.svg?raw';
 
 export const icons = {
-  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, cloud, cloudCheck, cloudOff, cloudAlert,
+  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

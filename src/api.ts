@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { readText } from '@tauri-apps/plugin-clipboard-manager';
 
 export type Status = 'PLANS' | 'PLAYING' | 'DROPPED' | 'DONE';
 
@@ -60,6 +61,8 @@ export interface Backend {
   on(event: 'state' | 'notice', cb: (payload: any) => void): Promise<unknown>;
   window(action: 'minimize' | 'toggleMaximize' | 'close'): void;
   now(): number;
+  /** Copy and cut act on the selection; reading happens on "Paste" only and is not kept. */
+  clipboard: { read(): Promise<string>; write(command: 'copy' | 'cut'): void };
 }
 
 const tauri: Backend = {
@@ -67,6 +70,7 @@ const tauri: Backend = {
   on: (event, cb) => listen(event, e => cb(e.payload)),
   window: action => void getCurrentWindow()[action](),
   now: Date.now,
+  clipboard: { read: readText, write: command => void document.execCommand(command) },
 };
 
 const backend: Backend = import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)
@@ -79,6 +83,7 @@ export const onState = (cb: (s: AppState) => void) => backend.on('state', cb);
 export const onNotice = (cb: (n: Notice) => void) => backend.on('notice', cb);
 export const windowAction = backend.window;
 export const now = () => backend.now();
+export const clipboard = backend.clipboard;
 
 export const api = {
   getState: () => call<AppState>('get_state'),
@@ -90,6 +95,8 @@ export const api = {
   addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined, coverUrl: string | undefined) =>
     call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
   clearLibrary: () => call('clear_library'),
+  deleteSession: (sessionId: string) => call('delete_session', { sessionId }),
+  deleteGame: (gameId: string) => call('delete_game', { gameId }),
   dashboard: () => call<Dashboard>('dashboard'),
   dayGames: (day: number) => call<GameHours[]>('day_games', { day }),
   editGame: (gameId: string, patch: GamePatch) => call('edit_game', { gameId, patch }),

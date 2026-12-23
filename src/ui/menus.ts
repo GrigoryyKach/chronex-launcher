@@ -1,0 +1,110 @@
+// What each thing offers on the right button. Text fields and selected text are handled here too.
+import { api, clipboard, type GameView, type SessionView, type Status } from '../api.ts';
+import { icons } from '../icons.ts';
+import { t } from '../i18n.ts';
+import { chooseFile, openGame, run, ui } from '../store.ts';
+import { confirmDeleteGame, confirmDeleteSession, editGameDialog } from './dialogs.ts';
+import { asContextMenu, closeMenu, openMenu, type Item } from './menu.ts';
+
+const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
+
+function gameItems(g: GameView): Item[] {
+  const timer = ui.state!.timer;
+  const mine = timer?.gameId === g.id;
+  const onPage = ui.view === 'game' && ui.selected === g.id;
+  const play: Item = mine
+    ? { k: 'menu-play', label: t('key.stop'), icon: icons.square, run: () => void run(api.stopTimer()) }
+    : g.launch?.exists
+      ? { k: 'menu-play', label: t('key.play'), icon: icons.play, disabled: !!timer, run: () => void run(api.play(g.id)) }
+      : { k: 'menu-play', label: t('key.choose'), icon: icons.file, run: () => void chooseFile(g.id) };
+  return [
+    play,
+    ...(onPage ? [] : [{ k: 'menu-open', label: t('menu.open'), icon: icons.open, run: () => openGame(g.id) }]),
+    'sep',
+    ...STATUSES.map((s): Item => ({
+      k: `menu-status-${s}`, label: t(`status.${s}`), checked: g.status === s, disabled: g.doneLocked && s !== 'DONE',
+      run: () => { if (g.status !== s) void run(api.setStatus(g.id, s)); },
+    })),
+    'sep',
+    { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGameDialog(g) },
+    { k: 'menu-delete', label: t('menu.deleteGame'), icon: icons.trash, danger: true, disabled: mine, run: () => void confirmDeleteGame(g) },
+  ];
+}
+
+// Only the right button has a place of its own; a keyboard request reports another one.
+const point = (e: MouseEvent) => (e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined);
+/** The thing clicked, or the button inside it that can take the focus back. */
+const holder = (e: Event) => {
+  const el = e.currentTarget as HTMLElement;
+  return el.matches('button') ? el : el.querySelector('button')!;
+};
+
+/** For `oncontextmenu` of anything that stands for a game. */
+export const gameMenu = (g: GameView) => (e: MouseEvent) => {
+  e.preventDefault();
+  openMenu(gameItems(g), g.title, holder(e), point(e));
+};
+
+/** For a "more" button: the same menu, hanging under it. */
+export const gameMore = (g: GameView) => (e: Event) => openMenu(gameItems(g), g.title, e.currentTarget as HTMLElement);
+
+function sessionItems(s: SessionView, withOpen: boolean): Item[] {
+  return [
+    ...(withOpen ? [{ k: 'menu-open', label: t('menu.open'), icon: icons.open, run: () => openGame(s.gameId) }, 'sep' as const] : []),
+    { k: 'menu-delete-session', label: t('menu.deleteSession'), icon: icons.trash, danger: true, run: () => confirmDeleteSession(s) },
+  ];
+}
+
+export const sessionMenu = (s: SessionView, withOpen: boolean) => (e: MouseEvent) => {
+  e.preventDefault();
+  openMenu(sessionItems(s, withOpen), t('sessions.title'), holder(e), point(e));
+};
+
+export const sessionMore = (s: SessionView) => (e: Event) => openMenu(sessionItems(s, false), t('sessions.title'), e.currentTarget as HTMLElement);
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+const textField = (el: Element | null): el is Field => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|number)$/.test(el.type));
+
+function fieldItems(field: Field): Item[] {
+  // A number field has no selection API: there the page's selection tells.
+  const chosen = field.selectionStart === null ? String(getSelection()) !== '' : field.selectionStart !== field.selectionEnd;
+  const act = (fn: () => void) => () => { field.focus(); fn(); };
+  return [
+    { k: 'menu-cut', label: t('menu.cut'), icon: icons.cut, disabled: !chosen || field.readOnly, run: act(() => clipboard.write('cut')) },
+    { k: 'menu-copy', label: t('menu.copy'), icon: icons.copy, disabled: !chosen, run: act(() => clipboard.write('copy')) },
+    {
+      k: 'menu-paste', label: t('menu.paste'), icon: icons.paste, disabled: field.readOnly,
+      // No text in the clipboard is an error to the plugin, and nothing to say to the user.
+      run: () => void clipboard.read().catch(() => '').then(text => {
+        if (!text) return;
+        field.focus();
+        document.execCommand('insertText', false, text);
+      }),
+    },
+    'sep',
+    { k: 'menu-all', label: t('menu.all'), icon: icons.selectAll, disabled: !field.value, run: act(() => field.select()) },
+  ];
+}
+
+// The webview's menu never shows. Elements with their own menu have handled the event already.
+document.addEventListener('contextmenu', e => {
+  const handled = e.defaultPrevented;
+  e.preventDefault();
+  if (handled) return;
+  const target = e.target as Element;
+  if (target.closest('.menu')) return;
+  if (textField(target)) return openMenu(fieldItems(target), t('menu.text'), target, point(e));
+  const selection = getSelection();
+  if (selection && !selection.isCollapsed && selection.containsNode(target, true) && target instanceof HTMLElement) {
+    return openMenu([{ k: 'menu-copy', label: t('menu.copy'), icon: icons.copy, run: () => clipboard.write('copy') }], t('menu.text'), target, point(e));
+  }
+  closeMenu();
+});
+
+addEventListener('keydown', e => {
+  if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+  e.preventDefault(); // or the webview raises its own event too
+  if (document.activeElement instanceof HTMLElement) asContextMenu(document.activeElement);
+});
+
+addEventListener('hashchange', () => closeMenu());

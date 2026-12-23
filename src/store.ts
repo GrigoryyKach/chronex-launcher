@@ -14,6 +14,7 @@ export const ui = {
   selected: '',
   filter: 'all' as Filter,
   sort: 'last' as Sort,
+  reversed: false,
   query: '',
   period: 'last' as Period,
   cursor: 0, // the day of the map that holds the tab stop
@@ -38,16 +39,17 @@ export function readHash(): void {
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
+  ui.reversed = p.has('rev') || ui.reversed;
   ui.first = Number(p.get('from')) || ui.first;
 }
 
 export function go(patch: Partial<typeof ui>): void {
   // Another filter, order or search starts from the first page.
-  const narrowed = (['filter', 'sort', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
+  const narrowed = (['filter', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   const p = new URLSearchParams();
   if (ui.view === 'game') p.set('game', ui.selected);
-  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.first) p.set('from', String(ui.first)); }
+  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first)); }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);
   render();
 }

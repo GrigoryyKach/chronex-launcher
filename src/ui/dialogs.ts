@@ -1,9 +1,9 @@
 // Native <dialog>: focus trap and Esc come with it.
-import { api, type GamePatch, type GameView, type Picked } from '../api.ts';
+import { api, type GamePatch, type GameView, type Picked, type SessionView } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { t, tn } from '../i18n.ts';
-import { errorText, go, openGame, run, toast, ui } from '../store.ts';
+import { date, duration, t, time, tn } from '../i18n.ts';
+import { errorText, go, goBack, openGame, run, titleOf, toast, ui } from '../store.ts';
 import { button } from './bits.ts';
 
 function open(title: string, ...body: Node[]): HTMLDialogElement {
@@ -57,6 +57,47 @@ export function confirmClear(): void {
     h('p', {}, h('strong', {}, tn('clear.count', games.length))),
     h('ul', { class: 'consequences' }, ...lines.map(line => h('li', {}, line))),
     h('div', { class: 'actions end' }, cancel, yes));
+}
+
+/** A deletion: what goes, said plainly, with "Cancel" focused. */
+function confirmDelete(title: string, name: string, lines: string[], yes: string, remove: () => Promise<unknown>): void {
+  const cancel = button('delete-no', t('add.cancel'), () => dialog.close());
+  cancel.autofocus = true;
+  const ok = button('delete-yes', yes, async () => {
+    ok.disabled = true;
+    try {
+      await remove();
+    } catch (err) {
+      toast(errorText(err), true);
+    }
+    dialog.close();
+  }, { cls: 'danger', icon: icons.trash });
+  const dialog: HTMLDialogElement = open(title,
+    h('p', {}, h('strong', {}, name)),
+    h('ul', { class: 'consequences' }, ...lines.map(line => h('li', {}, line))),
+    h('div', { class: 'actions end' }, cancel, ok));
+}
+
+export async function confirmDeleteGame(g: GameView): Promise<void> {
+  const sessions = await run(api.gameSessions(g.id));
+  if (!sessions) return;
+  confirmDelete(t('delGame.title'), g.title,
+    [t('delGame.lost', { hours: duration(g.hours), sessions: tn('sessions', sessions.length) }), t('delete.site'), t('delGame.files')],
+    t('delGame.yes'), async () => {
+      await api.deleteGame(g.id);
+      // Nowhere is left to go back to on this game's account.
+      ui.back = ui.back.filter(o => !(o.view === 'game' && o.selected === g.id));
+      if (ui.view === 'game' && ui.selected === g.id) goBack();
+      else go({});
+      toast(t('delGame.done', { title: g.title }));
+    });
+}
+
+export function confirmDeleteSession(s: SessionView): void {
+  const when = s.startedAt !== undefined && s.endedAt !== undefined ? `${date(s.day)}, ${time(s.startedAt)}–${time(s.endedAt)}` : date(s.day);
+  confirmDelete(t('delSession.title'), titleOf(s.gameId),
+    [`${when} · ${duration(s.hours)}`, t('delete.site')],
+    t('delSession.yes'), () => api.deleteSession(s.id));
 }
 
 /** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */

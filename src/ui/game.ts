@@ -6,6 +6,7 @@ import { clock, date, duration, t, time } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { art, button, cover } from './bits.ts';
 import { confirmDiscard, editGameDialog } from './dialogs.ts';
+import { gameMore, sessionMenu, sessionMore } from './menus.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
 
@@ -56,7 +57,9 @@ function status(g: GameView): HTMLElement {
   return h('section', { class: 'status' },
     h('div', { class: 'block-head' },
       h('h2', {}, t('game.status')),
-      button('edit', t('game.edit'), () => editGameDialog(g), { icon: icons.pencil })),
+      h('div', { class: 'actions' },
+        button('edit', t('game.edit'), () => editGameDialog(g), { icon: icons.pencil }),
+        h('button', { type: 'button', class: 'btn icon-btn', 'data-k': 'more', 'aria-label': t('menu.more'), title: t('menu.more'), 'aria-haspopup': 'menu', onclick: gameMore(g) }, icon(icons.more)))),
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', {
       type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.status === s),
       disabled: g.doneLocked && s !== 'DONE',
@@ -103,10 +106,11 @@ function sessions(list: SessionView[] | 'error' | undefined): HTMLElement {
       !list ? h('div', { class: 'skeleton short', 'aria-label': t('sessions.loading') })
         : list === 'error' ? h('p', { class: 'hint' }, t('sessions.error'))
           : !all.length ? h('p', { class: 'hint' }, t('sessions.empty'))
-            : h('ul', {}, ...(ui.allSessions ? all : all.slice(0, 10)).map(s => h('li', { 'data-k': `session-${s.id}` },
+            : h('ul', {}, ...(ui.allSessions ? all : all.slice(0, 10)).map(s => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, false) },
               h('span', {}, date(s.day)),
               h('span', { class: 'muted' }, s.startedAt !== undefined && s.endedAt !== undefined ? `${time(s.startedAt)}–${time(s.endedAt)}` : ''),
               s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
-              h('span', { class: 'num' }, duration(s.hours)))))),
+              h('span', { class: 'num' }, duration(s.hours)),
+              h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s) }, icon(icons.more)))))),
     all.length > 10 && button('show-all', t(ui.allSessions ? 'sessions.less' : 'sessions.all', { n: all.length }), () => go({ allSessions: !ui.allSessions }), { cls: 'link' }));
 }

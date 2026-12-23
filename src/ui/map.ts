@@ -5,6 +5,7 @@ import { h } from '../dom.ts';
 import { duration, fullDate, hoursShort, month, t, tn, weekdayName } from '../i18n.ts';
 import { cached, gameOf, go, openGame, today, ui } from '../store.ts';
 import { gameRow, select } from './bits.ts';
+import { gameMenu } from './menus.ts';
 
 /** One floating label for hovered and focused squares and bars; it lives outside the redrawn tree. */
 const tip = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
@@ -122,5 +123,5 @@ function dayDetail(day: number, total: number): HTMLElement {
     h('h3', {}, dayText(day, total)),
     answer === 'error' ? h('p', { class: 'hint' }, t('dash.error'))
       : !list ? h('div', { class: 'skeleton short' })
-        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', duration(x.hours), () => openGame(g.id)); })));
+        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', duration(x.hours), () => openGame(g.id), gameMenu(g)); })));
 }

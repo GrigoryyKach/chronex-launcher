@@ -130,7 +130,7 @@ function dashboard(): Dashboard {
 }
 
 const state: AppState = {
-  version: '0.3.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.4.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -150,6 +150,7 @@ const notify = (n: Notice) => listeners.notice.forEach(cb => cb(n));
 const find = (id: unknown) => state.games.find(g => g.id === id)!;
 const calls: [string, unknown?][] = [];
 let picks = 0;
+let fake = 'Pasted title';
 
 const commands: Record<string, (a: any) => unknown> = {
   get_state: () => {
@@ -168,6 +169,15 @@ const commands: Record<string, (a: any) => unknown> = {
     }
     if (patch.coverUrl !== undefined) g.coverUrl = patch.coverUrl;
     if (patch.rating !== undefined) g.rating = patch.rating || undefined;
+  },
+  delete_session: ({ sessionId }) => {
+    history = history.filter(s => s.id !== sessionId);
+    recount();
+  },
+  delete_game: ({ gameId }) => {
+    if (state.timer?.gameId === gameId) throw 'busy';
+    state.games.splice(state.games.findIndex(g => g.id === gameId), 1);
+    history = history.filter(s => s.gameId !== gameId);
   },
   set_status: ({ gameId, status }) => {
     const g = find(gameId);
@@ -228,6 +238,16 @@ export const mock: Backend = {
   on: async (event, cb) => void listeners[event].push(cb),
   window: action => void calls.push([`window.${action}`]),
   now,
+  // A stand-in: the real clipboard is never read or written here.
+  clipboard: {
+    read: async () => { calls.push(['clipboard.read']); return fake; },
+    write: command => {
+      calls.push([`clipboard.${command}`]);
+      const field = document.activeElement as HTMLInputElement | null;
+      fake = field?.selectionStart != null ? field.value.slice(field.selectionStart, field.selectionEnd!) : String(getSelection());
+      if (command === 'cut') document.execCommand('delete');
+    },
+  },
 };
 
 Object.assign(window, { __calls: calls, __mock: { state, emit, notify } });

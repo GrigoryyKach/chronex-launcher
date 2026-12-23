@@ -21,7 +21,7 @@ export function icon(markup: string, cls = 'ico'): HTMLElement {
   return span;
 }
 
-const HANDLERS = ['onclick', 'onchange', 'oninput', 'onkeydown', 'onfocus', 'onblur', 'onmouseenter', 'onmouseleave', 'onsubmit'] as const;
+const HANDLERS = ['onclick', 'onchange', 'oninput', 'onkeydown', 'onfocus', 'onblur', 'onmouseenter', 'onmouseleave', 'onsubmit', 'oncontextmenu'] as const;
 
 /** What makes a new node "the same" as one already on screen. */
 const identity = (n: Node) => n instanceof Element

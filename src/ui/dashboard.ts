@@ -7,6 +7,7 @@ import { date, duration, hoursShort, t, time, tn } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
 import { art, button, cover, gameRow } from './bits.ts';
 import { emptyView } from './empty.ts';
+import { gameMenu, sessionMenu } from './menus.ts';
 import { hideTip, playMap, showTip } from './map.ts';
 
 export function dashboardView(): HTMLElement {
@@ -32,7 +33,7 @@ function recentGames(): HTMLElement {
   const label = t(played.length ? 'dash.recent' : 'dash.added');
   const live = (g: GameView) => ui.state!.timer?.gameId === g.id;
   return h('section', { class: 'recent', 'aria-label': label },
-    h('button', { type: 'button', class: 'feature', 'data-k': `last-${first.id}`, title: first.title, onclick: () => openGame(first.id) },
+    h('button', { type: 'button', class: 'feature', 'data-k': `last-${first.id}`, title: first.title, onclick: () => openGame(first.id), oncontextmenu: gameMenu(first) },
       cover(first),
       h('span', { class: 'feature-stage' },
         art(first),
@@ -41,7 +42,7 @@ function recentGames(): HTMLElement {
             : first.lastPlayedAt ? t('dash.last', { date: date(first.lastPlayedAt) }) : label),
           h('span', { class: 'plate-title' }, first.title),
           h('span', { class: 'plate-note' }, `${duration(first.hours)} · ${t(`status.${first.status}`)}`)))),
-    ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id) }, cover(g))));
+    ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id), oncontextmenu: gameMenu(g) }, cover(g))));
 }
 
 function numbers(data: Dashboard): HTMLElement {
@@ -71,7 +72,7 @@ function mostPlayed(data: Dashboard): HTMLElement {
   }, t(all ? 'top.all' : 'top.year'));
   return block('top', t('top.title'), h('div', { class: 'choice', role: 'group', 'aria-label': t('top.title') }, choice(false), choice(true)),
     list.length
-      ? h('ul', { class: 'rows' }, ...list.map(x => { const g = gameOf(x.gameId); return g ? gameRow(`top-${g.id}`, g, '', hoursShort(x.hours), () => openGame(g.id), x.hours / max) : null; }))
+      ? h('ul', { class: 'rows' }, ...list.map(x => { const g = gameOf(x.gameId); return g ? gameRow(`top-${g.id}`, g, '', hoursShort(x.hours), () => openGame(g.id), gameMenu(g), x.hours / max) : null; }))
       : h('p', { class: 'hint' }, t('top.empty')));
 }
 
@@ -81,7 +82,7 @@ function recentSessions(data: Dashboard): HTMLElement {
       ? h('ul', { class: 'rows' }, ...data.recent.map(s => {
         const g = gameOf(s.gameId);
         const when = s.startedAt !== undefined && s.endedAt !== undefined ? `${date(s.day)}, ${time(s.startedAt)}–${time(s.endedAt)}` : date(s.day);
-        return g ? gameRow(`recent-${s.id}`, g, when, duration(s.hours), () => openGame(g.id)) : null;
+        return g ? gameRow(`recent-${s.id}`, g, when, duration(s.hours), () => openGame(g.id), sessionMenu(s, true)) : null;
       }))
       : h('p', { class: 'hint' }, t('sessions.empty')));
 }
@@ -119,6 +120,6 @@ function onThisDay(data: Dashboard): HTMLElement {
   return block('memories', t('otd.title'), false,
     h('ul', { class: 'rows' }, ...data.onThisDay.map(m => {
       const g = gameOf(m.gameId);
-      return g ? gameRow(`otd-${m.event}-${g.id}`, g, t(`otd.${m.event}`), String(m.year), () => openGame(g.id)) : null;
+      return g ? gameRow(`otd-${m.event}-${g.id}`, g, t(`otd.${m.event}`), String(m.year), () => openGame(g.id), gameMenu(g)) : null;
     })));
 }

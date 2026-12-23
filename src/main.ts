@@ -62,18 +62,20 @@ function topbar(s: AppState | null): HTMLElement {
   const tab = (view: 'dashboard' | 'library') => h('button', {
     type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view, query: '', back: [] }),
   }, t(`nav.${view}`));
+  // Two equal sides around the search keep it in the middle of the window.
   return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
-    h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
-    h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library')),
-    h('div', { class: 'drag', 'data-tauri-drag-region': true }),
+    h('div', { class: 'top-side', 'data-tauri-drag-region': true },
+      h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
+      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'))),
     search(),
+    h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
     s && running(s),
     s && syncChip(s),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
       button('win-min', t('win.minimize'), () => windowAction('minimize'), { cls: 'win', icon: icons.minimize, iconOnly: true }),
       button('win-max', t('win.maximize'), () => windowAction('toggleMaximize'), { cls: 'win', icon: icons.maximize, iconOnly: true }),
-      button('win-close', t('win.close'), () => windowAction('close'), { cls: 'win close', icon: icons.close, iconOnly: true })));
+      button('win-close', t('win.close'), () => windowAction('close'), { cls: 'win close', icon: icons.close, iconOnly: true }))));
 }
 
 function missingBanner(s: AppState): HTMLElement | null {
@@ -144,7 +146,7 @@ setToast((text, error) => {
 
 function notice({ code, params = {} }: Notice): void {
   const shown = typeof params.hours === 'number' ? { ...params, hours: duration(params.hours) } : params;
-  toast(t(`notice.${code}` as Key, shown), code === 'sync_failed' || code === 'not_detected');
+  toast(t(`notice.${code}` as Key, shown), code === 'sync_failed' || code === 'not_detected' || code === 'delete_kept');
 }
 
 async function load(): Promise<void> {

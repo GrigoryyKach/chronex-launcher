@@ -44,8 +44,8 @@ export function art(g: GameView): HTMLElement {
 }
 
 /** A small cover with a title and one line of detail; opens the game. */
-export function gameRow(k: string, g: GameView, detail: string, value: string, open: () => void, share?: number): HTMLElement {
-  const row = h('button', { type: 'button', class: 'row-game', 'data-k': k, onclick: open },
+export function gameRow(k: string, g: GameView, detail: string, value: string, open: () => void, menu: (e: MouseEvent) => void, share?: number): HTMLElement {
+  const row = h('button', { type: 'button', class: 'row-game', 'data-k': k, onclick: open, oncontextmenu: menu },
     cover(g),
     h('span', { class: 'row-text' }, h('span', { class: 'row-title', title: g.title }, g.title), detail && h('span', { class: 'row-detail' }, detail),
       share !== undefined && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', {}))),
