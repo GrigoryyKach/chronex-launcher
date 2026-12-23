@@ -75,8 +75,10 @@ The level is counted from the sessions of the library and is never written into 
 gives the same level on every computer, and a deleted session takes its experience back.
 
 A session of `h` hours (12 at most are counted) is worth `800 · h · (1 + 0.5 · min(h, 4) / 4)` points, so an hour
-in a long session counts for more. A level is 1000 XP, and at level `L` a point gives `1 / (1 + 0.55 · (L − 1))`
-XP: with 2-hour sessions level 10 takes about 30 hours, level 25 about 175, level 50 about 700.
+in a long session counts for more. A level is 1000 XP, and at level `L` a point gives
+`1000 / (1000 + 550 · (L − 1) + 7.5 · (L − 1)²)` XP, so every level is harder than the one before. With 2-hour
+sessions level 10 takes about 30 hours, level 25 about 210, level 50 about 980, level 100 about 5200, level 150
+about 14 400.
 
 ## How sync works
 

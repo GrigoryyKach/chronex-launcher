@@ -17,9 +17,11 @@ pub fn raw(hours: f64) -> u64 {
     (800.0 * h * (1.0 + 0.5 * h.min(4.0) / 4.0)).round() as u64
 }
 
-/// Points that level `level` costs: at level L a point gives 1 / (1 + 0.55 (L - 1)) of experience.
+/// Points that level `level` costs: each level more than the one before, and by more each time (thousands of
+/// hours stay near level 150). At level L a point gives `NEED / cost(L)` of experience.
 fn cost(level: u64) -> u64 {
-    NEED + 550 * (level - 1)
+    let n = level - 1;
+    NEED + 550 * n + 15 * n * n / 2
 }
 
 /// The level and the points already in it. Depends on the sum of the points only, whatever their order.

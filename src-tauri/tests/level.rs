@@ -21,18 +21,40 @@ fn levels_cost_more_as_they_grow() {
     assert_eq!(level::of(0), Level { level: 1, xp: 0 });
     assert_eq!(level::of(999), Level { level: 1, xp: 999 });
     assert_eq!(level::of(1000), Level { level: 2, xp: 0 });
-    assert_eq!(level::of(1000 + 775), Level { level: 2, xp: 500 });
+    assert_eq!(level::of(1000 + 779), Level { level: 2, xp: 500 });
     // With 2-hour sessions: how many hours each of these levels takes.
     let hours = |target| (1..).find(|n| level::of(n * level::raw(2.0)).level >= target).unwrap() * 2;
-    assert_eq!([10, 25, 50, 100].map(hours), [30, 176, 696, 2768]);
+    assert_eq!([10, 25, 50, 100, 150].map(hours), [32, 210, 982, 5158, 14402]);
+    // Each level costs more than the one before, and the step itself grows.
+    let points_to = |target| {
+        let (mut low, mut high) = (0u64, 1 << 40);
+        while low < high {
+            let mid = (low + high) / 2;
+            if level::of(mid).level >= target { high = mid } else { low = mid + 1 }
+        }
+        low
+    };
+    let costs: Vec<u64> = (1..300).map(|l| points_to(l + 1) - points_to(l)).collect();
+    assert!(costs.windows(3).all(|c| c[1] > c[0] && c[2] - c[1] > c[1] - c[0]));
+}
+
+#[test]
+fn eleven_thousand_hours_stay_within_level_150() {
+    for total in [11_000u64, 11_999] {
+        for length in [1u64, 2, 4, 12] {
+            let points = total / length * level::raw(length as f64) + level::raw((total % length) as f64);
+            let reached = level::of(points).level;
+            assert!((129..=149).contains(&reached), "{total} h by {length} h: level {reached}");
+        }
+    }
 }
 
 #[test]
 fn a_session_gives_the_experience_of_the_levels_it_passes() {
     assert_eq!(level::gain(0, 900), 900);
-    assert_eq!(level::gain(0, 1000 + 1550), 2000); // the whole of levels 1 and 2
-    assert_eq!(level::gain(1000, 1550), 1000);
-    assert!(level::gain(695_800, 900) < 40);
+    assert_eq!(level::gain(0, 1000 + 1557), 2000); // the whole of levels 1 and 2
+    assert_eq!(level::gain(1000, 1557), 1000);
+    assert!(level::gain(981_000, 900) < 25);
     assert_eq!(level::gain(500, 0), 0);
 }
 
@@ -143,7 +165,7 @@ fn the_first_sessions_of_a_new_player_are_level_ups() {
     // Straight to level 2 with the very first one.
     let mut rig = Rig::new();
     rig.engine.import(&library(&[]).to_string()).unwrap();
-    assert_eq!(rig.play(2), 1645);
+    assert_eq!(rig.play(2), 1642);
     assert_eq!(rig.celebrate(), Some(Celebrate { from: 1, to: 2, counted: false }));
 
     // Level 1 first, the window never opened in between.
