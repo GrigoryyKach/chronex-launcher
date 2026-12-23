@@ -374,6 +374,23 @@ fn update_tray(handle: &AppHandle) {
     let _ = tray.set_tooltip(Some(line.as_deref().unwrap_or("Chronex Launcher")));
 }
 
+/// The picture drawn for the size the tray shows: a large one scaled down is blurred.
+fn tray_icon() -> tauri::image::Image<'static> {
+    #[cfg(windows)]
+    let size = {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        unsafe { GetSystemMetrics(SM_CXSMICON) }
+    };
+    #[cfg(not(windows))]
+    let size = 32;
+    match size {
+        ..=16 => tauri::include_image!("icons/tray-16.png"),
+        17..=20 => tauri::include_image!("icons/tray-20.png"),
+        21..=24 => tauri::include_image!("icons/tray-24.png"),
+        _ => tauri::include_image!("icons/tray-32.png"),
+    }
+}
+
 fn build_tray(handle: &AppHandle) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id("main")
         .show_menu_on_left_click(false)
@@ -400,9 +417,7 @@ fn build_tray(handle: &AppHandle) -> tauri::Result<()> {
                 open_window(tray.app_handle());
             }
         });
-    if let Some(icon) = handle.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
+    tray = tray.icon(tray_icon());
     tray.build(handle)?;
     update_tray(handle);
     Ok(())
@@ -724,6 +739,25 @@ async fn sign_out(handle: AppHandle, app: State<'_, App>) -> CmdResult {
 }
 
 #[tauri::command]
+async fn clear_library(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    // A running sync is waited out, and none starts meanwhile.
+    let _guard = app.sync_lock.lock().await;
+    if app.engine.lock().unwrap().busy() {
+        return Err("busy");
+    }
+    // First signed out: otherwise the next sync downloads everything again.
+    let token = app.auth.forget().await;
+    *app.status.lock().unwrap() = SyncStatus { last_attempt: now_ms(), ..Default::default() };
+    app.queued.lock().unwrap().clear();
+    let result = with(&handle, Engine::clear);
+    if let Some(token) = token {
+        let handle = handle.clone();
+        tauri::async_runtime::spawn(async move { handle.state::<App>().auth.revoke(&token).await });
+    }
+    result
+}
+
+#[tauri::command]
 async fn sync_now(handle: AppHandle) -> CmdResult {
     run_sync(&handle, true, true).await
 }
@@ -769,7 +803,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
-            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status
+            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();

@@ -636,7 +636,7 @@ impl Engine {
 
     // ───────── timer and launch ─────────
 
-    fn busy(&self) -> bool {
+    pub fn busy(&self) -> bool {
         self.watcher.timer.is_some() || self.launching
     }
 
@@ -786,6 +786,30 @@ impl Engine {
     }
 
     // ───────── import and sync ─────────
+
+    /// Deletes the library of this computer (Drive is not touched). It is kept in `snapshots` first, with
+    /// the changes not sent yet. Settings and launch files stay. Sign out before, or a sync brings it back.
+    pub fn clear(&mut self) -> Result<(), &'static str> {
+        if self.busy() {
+            return Err("busy");
+        }
+        if self.library.is_some() || !self.ops.is_empty() {
+            let copy = serde_json::to_vec(&self.merged()).map_err(|_| "failed")?;
+            data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
+        }
+        // The library goes last: without it nothing is left that could be sent or reported as missing.
+        for name in ["sync.json", "ops.json", "library.json"] {
+            match std::fs::remove_file(self.dir.join(name)) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err("failed"),
+                _ => {}
+            }
+        }
+        (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
+        self.ops.clear();
+        self.generation += 1;
+        self.watcher.sync(None);
+        Ok(())
+    }
 
     /// Returns the number of games. The former library is kept in `snapshots`.
     pub fn import(&mut self, text: &str) -> Result<usize, &'static str> {

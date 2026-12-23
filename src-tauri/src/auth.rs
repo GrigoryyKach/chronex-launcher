@@ -257,7 +257,7 @@ impl Auth {
         }
     }
 
-    async fn revoke(&self, token: &str) {
+    pub async fn revoke(&self, token: &str) {
         // Best effort.
         let _ = self.http.post(&self.endpoints.revoke).query(&[("token", token)]).header("Content-Length", "0").send().await;
     }
@@ -311,15 +311,19 @@ impl Auth {
     }
 
     pub async fn sign_out(&self) {
+        if let Some(token) = self.forget().await {
+            self.revoke(&token).await;
+        }
+    }
+
+    /// Signs out on this computer only; returns the token to revoke.
+    pub async fn forget(&self) -> Option<String> {
         self.cancel();
         let mut state = self.state.lock().await;
         let old = state.stored.take();
         *state = State::default();
         self.show(&state);
         secret::clear(&self.dir).await;
-        drop(state);
-        if let Some(old) = old {
-            self.revoke(&old.refresh_token).await;
-        }
+        old.map(|o| o.refresh_token)
     }
 }

@@ -25,6 +25,8 @@ struct Cloud {
     /// The next upload is applied but its answer is lost.
     lose_answer: bool,
     status: Option<u16>,
+    /// Runs when a request arrives, in the middle of a sync.
+    on_request: Option<Box<dyn FnMut(&Request) + Send>>,
 }
 
 impl Cloud {
@@ -44,12 +46,15 @@ struct Rig {
     tmp: Tmp,
     fake: Fake,
     cloud: Arc<Mutex<Cloud>>,
-    engine: Mutex<Engine>,
+    engine: Arc<Mutex<Engine>>,
     drive: Drive,
 }
 
 fn answer(cloud: &mut Cloud, r: &Request) -> Option<(u16, String)> {
     assert_eq!(r.auth, "Bearer token");
+    if let Some(hook) = &mut cloud.on_request {
+        hook(r);
+    }
     if let Some(status) = cloud.status {
         return Some((status, "{}".into()));
     }
@@ -100,7 +105,7 @@ impl Rig {
         let base = common::server(move |r| answer(&mut shared.lock().unwrap(), r));
         let tmp = Tmp::new();
         let fake = Fake::at(NOW);
-        let engine = Mutex::new(common::engine(tmp.path(), &fake));
+        let engine = Arc::new(Mutex::new(common::engine(tmp.path(), &fake)));
         let drive = Drive { http: chronex_launcher_lib::sync::client(), api: base.clone(), upload: format!("{base}/up") };
         Rig { tmp, fake, cloud, engine, drive }
     }
@@ -768,4 +773,102 @@ fn a_renamed_game_is_renamed_on_the_running_timer() {
     e.start_timer("g1").unwrap();
     e.edit_game("g1", title("Mine")).unwrap();
     assert_eq!(e.watcher.timer.as_ref().unwrap().game["title"], "Mine");
+}
+
+// ───────── delete the library ─────────
+
+impl Rig {
+    /// Clears the library when the n-th request starting with `method` from now arrives.
+    fn clear_at(&self, method: &'static str, mut n: u32) {
+        let engine = self.engine.clone();
+        self.cloud().on_request = Some(Box::new(move |r| {
+            if r.method == method && n > 0 {
+                n -= 1;
+                if n == 0 {
+                    engine.lock().unwrap().clear().unwrap();
+                }
+            }
+        }));
+    }
+    fn is_cleared(&self) {
+        let e = self.engine();
+        assert!(e.library.is_none() && e.ops.is_empty() && e.missing().is_empty());
+        assert!(e.cursor.file_id.is_none() && e.cursor.account.is_none() && e.cursor.attempt.is_none());
+        assert!(e.merged()["games"].as_array().unwrap().is_empty());
+        assert!(!self.tmp.path().join("library.json").exists());
+    }
+}
+
+#[test]
+fn clear_keeps_a_copy_with_the_waiting_changes_and_never_touches_drive() {
+    let rig = synced(site_file());
+    rig.engine().use_account("a@example.com").unwrap();
+    rig.engine().edit_game("g1", title("Mine")).unwrap();
+    rig.play("g1");
+    std::fs::write(rig.tmp.path().join("launch.json"), r#"{"g1":{"path":"game.exe","viaSteam":true}}"#).unwrap();
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake);
+    let finds = rig.cloud().finds;
+    rig.engine().clear().unwrap();
+    rig.is_cleared();
+    let after = rig.cloud().finds;
+    assert_eq!((after, rig.writes()), (finds, (0, 0)));
+    let kept: Value = serde_json::from_str(rig.snapshots().last().unwrap()).unwrap();
+    assert_eq!((&kept["games"][0]["title"], kept["sessions"].as_array().unwrap().len()), (&json!("Mine"), 2));
+    assert!(chronex_launcher_lib::library::validate(&kept.to_string()).is_ok());
+
+    // After a restart: still empty, nothing to send, nothing created where Drive has no file.
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake);
+    rig.is_cleared();
+    let empty = Rig::new(None);
+    empty.engine().clear().unwrap();
+    empty.sync_now().unwrap();
+    assert_eq!(empty.writes(), (0, 0));
+
+    // Signing in again downloads the file as it is, and the launch file is there for it.
+    assert!(!rig.sync().unwrap().replaced);
+    assert_eq!(rig.writes(), (0, 0));
+    assert_eq!(rig.cloud().json(), site_file());
+    let e = rig.engine();
+    let merged = e.merged();
+    assert_eq!(e.games(&merged, &common::env())[0].launch.as_ref().unwrap().path, "game.exe");
+}
+
+#[test]
+fn clear_is_refused_while_a_timer_runs() {
+    let rig = synced(site_file());
+    rig.engine().start_timer("g1").unwrap();
+    assert_eq!(rig.engine().clear(), Err("busy"));
+    assert!(rig.engine().library.is_some() && rig.engine().timer().is_some());
+}
+
+#[test]
+fn a_sync_in_flight_neither_brings_the_library_back_nor_uploads_after_a_clear() {
+    // During the download, during the look right before the upload, and during the first look.
+    for (method, n) in [("GET", 1), ("GET", 2), ("GET", 3)] {
+        let rig = synced(site_file());
+        rig.play("g1");
+        rig.clear_at(method, n);
+        rig.sync().unwrap();
+        rig.is_cleared();
+        assert_eq!(rig.writes(), (0, 0), "{n}");
+        assert_eq!(rig.cloud().json(), site_file());
+    }
+    // While the upload is on its way: it carries the old library, never an empty one.
+    let rig = synced(site_file());
+    rig.play("g1");
+    rig.clear_at("PATCH", 1);
+    rig.sync().unwrap();
+    rig.is_cleared();
+    assert_eq!(rig.cloud().json()["sessions"].as_array().unwrap().len(), 2);
+    assert!(!rig.tmp.path().join("sync.json").exists());
+
+    // Creating the file.
+    for (method, n) in [("GET", 2), ("POST", 1)] {
+        let rig = Rig::new(None);
+        rig.engine().import(&site_file().to_string()).unwrap();
+        rig.clear_at(method, n);
+        rig.sync().unwrap();
+        rig.is_cleared();
+        assert_eq!(rig.cloud().creates, u32::from(method == "POST"), "{method}");
+    }
 }

@@ -141,9 +141,18 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
             if drive.find(token).await?.is_some() {
                 continue;
             }
-            engine.lock().unwrap().attempt(&body, &ids).map_err(disk)?;
+            {
+                let mut e = engine.lock().unwrap();
+                if stale(&e) {
+                    return Ok(report);
+                }
+                e.attempt(&body, &ids).map_err(disk)?;
+            }
             let created = drive.create(token, body.to_string()).await?;
             let mut e = engine.lock().unwrap();
+            if stale(&e) && e.library.is_none() {
+                return Ok(report); // cleared meanwhile
+            }
             let keep = !stale(&e);
             e.commit(body, &ids, &created.id, &created.modified_time, keep).map_err(disk)?;
             report.changed = true;
@@ -177,9 +186,18 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         if drive.find(token).await?.as_ref() != Some(&meta) {
             continue;
         }
-        engine.lock().unwrap().attempt(&body, &ids).map_err(disk)?;
+        {
+            let mut e = engine.lock().unwrap();
+            if stale(&e) {
+                return Ok(report);
+            }
+            e.attempt(&body, &ids).map_err(disk)?;
+        }
         let updated = drive.update(token, &meta.id, body.to_string()).await?;
         let mut e = engine.lock().unwrap();
+        if stale(&e) && e.cursor.file_id.is_none() {
+            return Ok(report); // cleared meanwhile: nothing of that sync is written down
+        }
         let keep = !stale(&e);
         e.commit(body, &ids, &updated.id, &updated.modified_time, keep).map_err(disk)?;
         report.changed = true;

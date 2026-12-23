@@ -6,7 +6,7 @@ It opens on a dashboard (hours, streak, a map of the days), and every game has i
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.2. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.3. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in 0.2: searching for installed games, achievements, deleting games, themes, session notes, self-update,
 an installer.
@@ -61,6 +61,10 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | `google-auth.bin` | the refresh token, encrypted with DPAPI (Linux: the Secret Service) |
 
 A cover picked from a file is stored inside the backup file as a small picture, so the website shows it too.
+
+**Delete library from this computer** (Settings) signs out of Google and removes the library, the changes not
+sent yet and the sync state. A copy of the library with those changes goes to `snapshots/` first. The file on
+Drive, the settings and the launch files stay: after signing in or importing again the games are ready to start.
 
 A broken file is renamed to `*.broken-<time>`, never silently overwritten.
 
