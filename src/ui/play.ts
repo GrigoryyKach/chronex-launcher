@@ -3,7 +3,7 @@ import { api, now, type GameView, type SessionView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { clock, date, duration, t, time } from '../i18n.ts';
-import { chooseFile, go, importFile, run, shelfOrder, signIn, titleOf, ui } from '../store.ts';
+import { chooseFile, go, importFile, render, run, shelfOrder, signIn, titleOf, ui } from '../store.ts';
 import { button, cover, statusTag } from './bits.ts';
 import { addGameDialog, confirmDiscard } from './dialogs.ts';
 
@@ -71,13 +71,22 @@ function fileRow(g: GameView): HTMLElement {
       button('file-remove', t('file.remove'), () => void run(api.unbindFile(g.id)), { cls: 'link' })));
 }
 
+/** Last answer per game, drawn at once; a redraw follows only when a new answer differs. */
+const lists = new Map<string, SessionView[] | 'error'>();
+
 function sessions(g: GameView): HTMLElement {
-  const body = h('div', { 'aria-live': 'polite' },
-    h('div', { class: 'skeleton lines', 'aria-label': t('sessions.loading') }));
-  void api.gameSessions(g.id).then(
-    list => body.replaceChildren(list.length ? sessionList(list.slice(0, 5)) : h('p', { class: 'hint' }, t('sessions.empty'))),
-    () => body.replaceChildren(h('p', { class: 'hint' }, t('sessions.error'))));
-  return h('section', { class: 'sessions' }, h('h2', {}, t('sessions.title')), body);
+  const list = lists.get(g.id);
+  const answer = (next: SessionView[] | 'error') => {
+    if (JSON.stringify(next) === JSON.stringify(lists.get(g.id))) return;
+    lists.set(g.id, next);
+    render();
+  };
+  void api.gameSessions(g.id).then(answer, () => answer('error'));
+  return h('section', { class: 'sessions' }, h('h2', {}, t('sessions.title')),
+    h('div', { 'aria-live': 'polite' },
+      !list ? h('div', { class: 'skeleton lines', 'aria-label': t('sessions.loading') })
+        : list === 'error' ? h('p', { class: 'hint' }, t('sessions.error'))
+        : list.length ? sessionList(list.slice(0, 5)) : h('p', { class: 'hint' }, t('sessions.empty'))));
 }
 
 function sessionList(list: SessionView[]): HTMLElement {
@@ -89,13 +98,13 @@ function sessionList(list: SessionView[]): HTMLElement {
 }
 
 function art(g: GameView): HTMLElement {
-  const box = h('div', { class: 'art' }, h('p', { class: 'art-title', 'aria-hidden': 'true' }, g.title));
+  const box = h('div', { class: 'art', 'data-keep': `${g.id} ${g.steamAppId} ${g.coverUrl} ${g.title}` }, h('p', { class: 'art-title', 'aria-hidden': 'true' }, g.title));
   const hero = g.steamAppId && /^\d+$/.test(g.steamAppId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamAppId}/library_hero.jpg` : '';
   const sources = [{ src: hero, cls: 'hero' }, { src: g.coverUrl, cls: 'dim' }].filter(s => s.src);
   const next = () => {
     const source = sources.shift();
     if (!source) return;
-    const img = h('img', { src: source.src, class: source.cls, alt: '', draggable: 'false' });
+    const img = h('img', { src: source.src, class: source.cls, alt: '', loading: 'lazy', draggable: 'false' });
     img.addEventListener('error', () => { img.remove(); next(); });
     img.addEventListener('load', () => box.classList.add('has-art'));
     box.append(img);
@@ -113,7 +122,6 @@ function shelfRow(games: GameView[], selected: GameView): HTMLElement {
   };
   shelfStep = step;
   return h('nav', { class: 'shelf', 'aria-label': t('shelf.label') },
-    button('shelf-prev', t('shelf.prev'), () => step(-1, false), { cls: 'ghost arrow', icon: icons.left, iconOnly: true }),
     h('ul', { class: 'shelf-track', 'data-scroll': 'shelf' }, ...games.map(g => h('li', {},
       h('button', {
         type: 'button', class: 'shelf-item', 'data-k': `shelf-${g.id}`, title: g.title, 'aria-label': g.title,
@@ -126,6 +134,7 @@ function shelfRow(games: GameView[], selected: GameView): HTMLElement {
           document.querySelector<HTMLElement>('[data-k="key"]')?.click();
         },
       }, cover(g))))),
+    button('shelf-prev', t('shelf.prev'), () => step(-1, false), { cls: 'ghost arrow', icon: icons.left, iconOnly: true }),
     button('shelf-next', t('shelf.next'), () => step(1, false), { cls: 'ghost arrow', icon: icons.right, iconOnly: true }));
 }
 

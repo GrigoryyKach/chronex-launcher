@@ -16,14 +16,17 @@ export function daybar(selected: string | undefined): HTMLElement {
   const span = day.end - day.start;
   const readout = h('p', { class: 'readout', 'aria-live': 'polite' }, day.segments.length ? t('day.hint') : day.untimed ? '' : t('day.empty'));
   const idle = readout.textContent!;
+  // Kept across redraws (so a hovered description stays); replaced when the day or the idle text changes.
+  readout.dataset.keep = `${start} ${idle}`;
+  const say = (e: Event, text: string) => { (e.currentTarget as Element).closest('.daybar')!.querySelector('.readout')!.textContent = text; };
 
   const bars = day.segments.map(s => {
     const bar = h('button', {
       type: 'button', class: `seg ${s.live ? 'live' : ''}`, 'data-k': `seg-${s.id}`, 'aria-label': describe(s),
       'aria-current': s.gameId === selected ? 'true' : undefined,
       onclick: () => go({ view: 'play', selected: s.gameId }),
-      onmouseenter: () => { readout.textContent = describe(s); }, onfocus: () => { readout.textContent = describe(s); },
-      onmouseleave: () => { readout.textContent = idle; }, onblur: () => { readout.textContent = idle; },
+      onmouseenter: (e: Event) => say(e, describe(s)), onfocus: (e: Event) => say(e, describe(s)),
+      onmouseleave: (e: Event) => say(e, idle), onblur: (e: Event) => say(e, idle),
     });
     // Set through the CSSOM: a style attribute could be refused by the app's CSP.
     bar.style.setProperty('--from', String((s.from - day.start) / span));

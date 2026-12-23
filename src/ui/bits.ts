@@ -14,7 +14,7 @@ export function button(k: string, label: string, onclick: () => void, opts: { cl
 
 /** The cover, or a flat tile with the title when there is none or it fails to load. */
 export function cover(g: GameView): HTMLElement {
-  const box = h('span', { class: 'cover' }, h('span', { class: 'cover-title', 'aria-hidden': 'true' }, g.title));
+  const box = h('span', { class: 'cover', 'data-keep': `${g.coverUrl} ${g.title}` }, h('span', { class: 'cover-title', 'aria-hidden': 'true' }, g.title));
   if (g.coverUrl) {
     const img = h('img', { src: g.coverUrl, alt: '', loading: 'lazy', draggable: 'false' });
     img.addEventListener('error', () => img.remove());

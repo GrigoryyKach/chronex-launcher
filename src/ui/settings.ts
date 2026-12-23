@@ -1,9 +1,15 @@
 import { api, type Settings } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, t, time } from '../i18n.ts';
+import { date, t, time, type Key } from '../i18n.ts';
 import { importFile, run, signIn, ui } from '../store.ts';
 import { button } from './bits.ts';
+
+/** `SyncView.error` is a code; an unknown one gets the general message. */
+function syncError(code: string | undefined): string {
+  const key = `syncerr.${code}` as Key;
+  return t(key) === key ? t('sync.error') : t(key);
+}
 
 export function settingsView(): HTMLElement {
   const s = ui.state!;
@@ -23,7 +29,7 @@ export function settingsView(): HTMLElement {
       account && h('p', { class: 'account' }, h('strong', {}, account.name), h('span', { class: 'muted' }, account.email)),
       account && h('p', { class: 'muted' }, `${t('set.lastSync')}: ${s.sync.lastSyncAt ? `${date(s.sync.lastSyncAt)}, ${time(s.sync.lastSyncAt)}` : t('set.notYet')}${s.sync.pending ? `. ${t('sync.pending', { n: s.sync.pending })}` : ''}`),
       s.sync.phase === 'expired' && h('p', { class: 'error', role: 'alert' }, t('sync.expired')),
-      s.sync.phase === 'error' && h('p', { class: 'error', role: 'alert' }, t('sync.error'), s.sync.error ? `: ${s.sync.error}` : ''),
+      s.sync.phase === 'error' && h('p', { class: 'error', role: 'alert' }, syncError(s.sync.error)),
       h('div', { class: 'actions' },
         s.sync.configured && (!account || s.sync.phase === 'expired') && button('sign-in', ui.signingIn ? t('set.signing') : t('set.signin'), () => void signIn(), { cls: 'primary', icon: icons.login, disabled: ui.signingIn }),
         account && s.sync.phase !== 'expired' && button('sync-now', t('set.syncNow'), () => void run(api.syncNow()), { icon: icons.refresh, disabled: s.sync.phase === 'syncing' }),

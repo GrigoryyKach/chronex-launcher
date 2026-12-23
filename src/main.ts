@@ -1,7 +1,7 @@
 // The window: top bar, the current screen, the day strip. Everything redraws from `AppState`.
 import { api, now, onNotice, onState, windowAction, type AppState, type Notice } from './api.ts';
 import { midnight } from './day.ts';
-import { h, icon } from './dom.ts';
+import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
 import { current, go, readHash, run, setRender, setToast, toast, ui } from './store.ts';
@@ -14,16 +14,20 @@ import { settingsView } from './ui/settings.ts';
 const app = document.getElementById('app')!;
 const toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
 
-const searchInput = h('input', {
-  type: 'search', 'data-k': 'search', autocomplete: 'off', spellcheck: 'false',
-  oninput: () => go({ query: searchInput.value, view: searchInput.value ? 'library' : ui.view }),
+const root = h('div', { class: 'shell' });
+app.replaceChildren(root, toasts);
+
+const searchBox = () => app.querySelector<HTMLInputElement>('.search input')!;
+const search = () => h('label', { class: 'search' }, icon(icons.search), h('input', {
+  type: 'search', 'data-k': 'search', autocomplete: 'off', spellcheck: 'false', value: ui.query,
+  placeholder: t('search.placeholder'), 'aria-label': t('search.label'),
+  oninput: (e: Event) => { const q = (e.target as HTMLInputElement).value; go({ query: q, view: q ? 'library' : ui.view }); },
   onkeydown: (e: KeyboardEvent) => {
     const first = e.key === 'Enter' && ui.state && found()[0];
-    if (first) { searchInput.value = ''; go({ query: '', view: 'play', selected: first.id }); }
-    if (e.key === 'Escape') { searchInput.value = ''; go({ query: '' }); searchInput.blur(); }
+    if (first) go({ query: '', view: 'play', selected: first.id });
+    if (e.key === 'Escape') { e.preventDefault(); go({ query: '' }); (e.target as HTMLElement).blur(); }
   },
-});
-const search = h('label', { class: 'search' }, icon(icons.search), searchInput);
+}));
 
 const mark = () => {
   // The Chronex mark (site app/icon.svg), the one place with its gradient.
@@ -46,13 +50,11 @@ function topbar(s: AppState | null): HTMLElement {
   const tab = (view: 'play' | 'library') => h('button', {
     type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view }),
   }, t(`nav.${view}`));
-  searchInput.placeholder = t('search.placeholder');
-  searchInput.setAttribute('aria-label', t('search.label'));
   return h('header', { class: 'topbar', 'data-tauri-drag-region': true },
     h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
     h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('play'), tab('library')),
     h('div', { class: 'drag', 'data-tauri-drag-region': true }),
-    search,
+    search(),
     s && syncChip(s),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
@@ -92,26 +94,39 @@ function screen(): HTMLElement {
   return playView(current());
 }
 
+/** Arrows only when the covers do not fit the row. */
+function fitShelf(): void {
+  const shelf = app.querySelector<HTMLElement>('.shelf');
+  const items = shelf?.querySelectorAll<HTMLElement>('li');
+  if (!shelf || !items?.length) return;
+  const width = items[items.length - 1].getBoundingClientRect().right - items[0].getBoundingClientRect().left;
+  shelf.classList.toggle('fits', width + 8 <= shelf.clientWidth);
+}
+addEventListener('resize', fitShelf);
+
+let shown = '';
+
 function render(): void {
   const s = ui.state;
   if (s) setLang(s.settings.language);
-  // Keep focus and scroll positions across the redraw.
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
-  const scrolls = [...app.querySelectorAll<HTMLElement>('[data-scroll]')].map(el => [el.dataset.scroll!, el.scrollLeft, el.scrollTop] as const);
   const selected = s && ui.view === 'play' ? current()?.id : undefined;
 
-  app.replaceChildren(
-    topbar(s),
-    ...[s && missingBanner(s), h('main', {}, screen()), s && daybar(selected), toasts].filter((x): x is HTMLElement => !!x));
+  const next = h('div', {}, topbar(s), s && missingBanner(s), h('main', {}, screen()), s && daybar(selected));
+  morph(root, next);
+  fitShelf();
 
-  for (const [name, left, top] of scrolls) app.querySelector(`[data-scroll="${name}"]`)?.scrollTo(left, top);
-  if (selected) app.querySelector(`[data-k="shelf-${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Scroll the shelf only when the choice changes, never under the user's own scrolling.
+  if ((selected ?? '') !== shown) {
+    shown = selected ?? '';
+    if (selected) app.querySelector(`[data-k="shelf-${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   if (focused && !document.querySelector('dialog')) {
     // The control may be gone or disabled now: fall back to the neighbour arrow or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
     const neighbour: Record<string, string> = { 'day-next': 'day-prev', 'day-prev': 'day-next', 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all' };
-    const fallback = neighbour[focused] ?? 'key';
-    (again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${fallback}"]`))?.focus({ preventScroll: true });
+    const target = again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${neighbour[focused] ?? 'key'}"]`);
+    if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   }
 }
 
@@ -142,7 +157,7 @@ async function load(): Promise<void> {
 }
 
 addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); searchInput.focus(); searchInput.select(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); searchBox().focus(); searchBox().select(); return; }
   if (ui.view !== 'play' || !ui.state?.games.length || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog')) return;
   const on = document.activeElement as HTMLElement | null;
   // Arrows change the game from the body, the shelf or the key; other controls keep their own keys.

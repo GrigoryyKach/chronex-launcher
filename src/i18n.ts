@@ -50,6 +50,7 @@ const en = {
   'err.busy': 'A game or a timer is already running.', 'err.invalid': 'This is not a Chronex backup file.',
   'err.newer': 'This file comes from a newer Chronex. Update the launcher.', 'err.no_drive_scope': 'Access to Google Drive was not allowed. Sign in again and tick it.',
   'err.cancelled': 'Sign-in was cancelled.',
+  'syncerr.newer': 'This file comes from a newer Chronex. Update the launcher.', 'syncerr.invalid': 'The file on Drive is not a readable Chronex backup.', 'syncerr.network': 'No connection to Google Drive. Your sessions will be sent later.', 'syncerr.http': 'Google Drive refused the request. Try Sync now in a moment.',
   'unit.h': 'h', 'unit.min': 'min',
 };
 
@@ -65,7 +66,7 @@ const ru: Dict = {
   'sync.pending': 'ждут: {n}',
   'status.PLANS': 'В планах', 'status.PLAYING': 'Играю', 'status.DONE': 'Пройдено', 'status.DROPPED': 'Брошено', 'platinum': 'Платина',
   'game.hours': 'Наиграно', 'game.last': 'Последний запуск', 'game.never': 'Ещё не было', 'game.status': 'Статус', 'game.rating': 'Оценка',
-  'key.play': 'Играть', 'key.choose': 'Выбрать файл запуска', 'key.timerOnly': 'Только таймер', 'key.stop': 'Остановить и сохранить',
+  'key.play': 'Играть', 'key.choose': 'Выбрать файл запуска', 'key.timerOnly': 'Только таймер', 'key.stop': 'Остановить',
   'key.discard': 'Не сохранять', 'key.waiting': 'Ждём запуска игры…', 'key.running': 'Игра идёт', 'key.manual': 'Остановите таймер сами, когда закончите.',
   'key.auto': 'Остановится сам, когда игра закроется.', 'key.elsewhere': 'Таймер идёт для игры «{title}».', 'key.show': 'Показать эту игру',
   'file.change': 'Изменить', 'file.remove': 'Отвязать', 'file.steam': 'Через Steam',
@@ -108,6 +109,7 @@ const ru: Dict = {
   'err.busy': 'Игра или таймер уже запущены.', 'err.invalid': 'Это не файл копии Chronex.',
   'err.newer': 'Файл создан более новым Chronex. Обновите лаунчер.', 'err.no_drive_scope': 'Доступ к Google Диску не разрешён. Войдите снова и отметьте его.',
   'err.cancelled': 'Вход отменён.',
+  'syncerr.newer': 'Файл на Диске создан более новым Chronex. Обновите лаунчер.', 'syncerr.invalid': 'Файл на Диске не читается как копия Chronex.', 'syncerr.network': 'Нет связи с Google Диском. Сессии отправятся позже.', 'syncerr.http': 'Google Диск отклонил запрос. Попробуйте синхронизировать чуть позже.',
   'unit.h': 'ч', 'unit.min': 'мин',
 };
 
@@ -120,7 +122,7 @@ const uk: Dict = {
   'sync.pending': 'чекають: {n}',
   'status.PLANS': 'У планах', 'status.PLAYING': 'Граю', 'status.DONE': 'Пройдено', 'status.DROPPED': 'Покинуто', 'platinum': 'Платина',
   'game.hours': 'Награно', 'game.last': 'Останній запуск', 'game.never': 'Ще не було', 'game.status': 'Статус', 'game.rating': 'Оцінка',
-  'key.play': 'Грати', 'key.choose': 'Вибрати файл запуску', 'key.timerOnly': 'Лише таймер', 'key.stop': 'Зупинити й зберегти',
+  'key.play': 'Грати', 'key.choose': 'Вибрати файл запуску', 'key.timerOnly': 'Лише таймер', 'key.stop': 'Зупинити',
   'key.discard': 'Не зберігати', 'key.waiting': 'Чекаємо на запуск гри…', 'key.running': 'Гра триває', 'key.manual': 'Зупиніть таймер самі, коли закінчите.',
   'key.auto': 'Зупиниться сам, коли гра закриється.', 'key.elsewhere': 'Таймер іде для гри «{title}».', 'key.show': 'Показати цю гру',
   'file.change': 'Змінити', 'file.remove': 'Відв’язати', 'file.steam': 'Через Steam',
@@ -163,6 +165,7 @@ const uk: Dict = {
   'err.busy': 'Гру або таймер уже запущено.', 'err.invalid': 'Це не файл копії Chronex.',
   'err.newer': 'Файл створено новішим Chronex. Оновіть лаунчер.', 'err.no_drive_scope': 'Доступ до Google Диска не дозволено. Увійдіть знову й позначте його.',
   'err.cancelled': 'Вхід скасовано.',
+  'syncerr.newer': 'Файл на Диску створено новішим Chronex. Оновіть лаунчер.', 'syncerr.invalid': 'Файл на Диску не читається як копія Chronex.', 'syncerr.network': 'Немає зв’язку з Google Диском. Сесії надішлються пізніше.', 'syncerr.http': 'Google Диск відхилив запит. Спробуйте синхронізувати трохи згодом.',
   'unit.h': 'год', 'unit.min': 'хв',
 };
 

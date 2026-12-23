@@ -70,7 +70,7 @@ const state: AppState = {
     phase: ['nokeys', 'off', 'first'].includes(scene) ? 'off' : scene === 'offline' || scene === 'error' || scene === 'expired' ? scene : 'idle',
     lastSyncAt: ['nokeys', 'off', 'first'].includes(scene) ? undefined : at(0, 19, 58),
     pending: scene === 'offline' ? 2 : 0,
-    error: scene === 'error' ? 'HTTP 500' : undefined,
+    error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { sessionId: 's3', title: 'Northwind Relay', hours: 1.17, endedAt: at(0, 14, 15) }] : [],
   },
   settings: { language: (params.get('lang') as 'en') || 'en', whenPlaying: 'tray', closeToTray: true },

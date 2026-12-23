@@ -40,7 +40,7 @@ export function libraryView(): HTMLElement {
     list.length
       ? h('ul', { class: 'grid', 'data-scroll': 'grid' }, ...list.map(card))
       : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
-        button('reset', t('lib.reset'), () => { ui.query = ''; document.querySelector<HTMLInputElement>('.search input')!.value = ''; go({ filter: 'all' }); })));
+        button('reset', t('lib.reset'), () => go({ query: '', filter: 'all' }))));
 }
 
 function card(g: GameView): HTMLElement {
