@@ -7,7 +7,7 @@ import { deck } from '../roll.ts';
 import { prepare, voices, type Sound } from '../sound.ts';
 import { openGame, ui } from '../store.ts';
 import { button, soundButton, statusClass, statusText } from './bits.ts';
-import { animate, burst, calm, fontsReady, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, loadCover, spread } from './fx.ts';
 
 type Pool = 'PLAYING' | 'PLANS' | 'DROPPED';
 const POOLS: Pool[] = ['PLAYING', 'PLANS', 'DROPPED'];
@@ -32,15 +32,6 @@ const mark = () => h('span', { class: 'roll-mark', 'aria-hidden': 'true' });
 /** A card's back: what flies out of the pack and what every card turns over from. */
 const back = () => h('span', { class: 'cardback', 'aria-hidden': 'true' }, mark());
 const glare = () => h('span', { class: 'pack-glare', 'aria-hidden': 'true' });
-
-/** The cover once it is loaded; after 1.5 s the show goes on with the title tile. */
-function load(g: GameView): { ready: Promise<unknown>; img: HTMLImageElement | null } {
-  if (!g.coverUrl) return { ready: Promise.resolve(), img: null };
-  const img = h('img', { alt: '', draggable: 'false' });
-  img.addEventListener('error', () => img.remove());
-  img.src = g.coverUrl;
-  return { img, ready: Promise.race([img.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]) };
-}
 
 /** The pointer leans the thing towards itself and the glare follows; CSS does the rest. */
 function tilt(el: HTMLElement, strength: number): void {
@@ -113,7 +104,7 @@ export function openRandomizer(): void {
   async function pack(pool: GameView[]): Promise<void> {
     const draw = deck(pool);
     const first = draw();
-    const cover = load(first);
+    const cover = loadCover(first.coverUrl, 1500);
     stage.inert = true; // one pack per press
     await Promise.all([prepare(...SOUNDS), fontsReady(['CHRONEX', t('roll.click'), tn('roll.games', pool.length), t('roll.reroll'), t('key.play'), ...pool.map(g => g.title)].join(' '))]);
     stage.inert = false;
@@ -277,7 +268,7 @@ export function openRandomizer(): void {
       if (busy) return;
       busy = true;
       const next = draw();
-      const cover = load(next);
+      const cover = loadCover(next.coverUrl, 1500);
       await Promise.all([cover.ready, prepare(...SOUNDS)]);
       if (!dialog.open) return;
       sfx.fade(); // whatever still rings from the last card

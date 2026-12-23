@@ -1,10 +1,11 @@
 // Native <dialog>: focus trap and Esc come with it.
-import { api, type GamePatch, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
+import { api, now, type GamePatch, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, t, time, tn } from '../i18n.ts';
 import { errorText, go, goBack, openGame, run, titleOf, toast, ui } from '../store.ts';
 import { button } from './bits.ts';
+import { openCeremony } from './ceremony.ts';
 
 function open(title: string, ...body: Node[]): HTMLDialogElement {
   const opener = (document.activeElement as HTMLElement | null)?.dataset.k;
@@ -105,9 +106,13 @@ export function confirmDeleteSession(s: SessionView): void {
  * not being replayed, Playing and Done add a month that only the site can remove, so they are asked about.
  */
 export function pickStatus(g: GameView, status: Status): void {
-  const send = () => void run(api.setStatus(g.id, status));
+  // Done for the first time ever gets its ceremony; anything else is just sent.
+  const first = status === 'DONE' && g.current !== 'DONE' && !g.doneCount && !g.finishedAt;
+  const send = () => void (first ? finish(g) : run(api.setStatus(g.id, status)));
   if (!g.doneBefore || g.replaying || (status !== 'PLAYING' && status !== 'DONE')) {
-    if (g.current !== status) send();
+    // With this game's timer running, Done or Dropped is sent again: it is what keeps the session
+    // from turning the month back into Playing.
+    if (g.current !== status || (ui.state!.timer?.gameId === g.id && (status === 'DONE' || status === 'DROPPED'))) send();
     return;
   }
   const start = status === 'PLAYING';
@@ -118,6 +123,20 @@ export function pickStatus(g: GameView, status: Status): void {
     h('ul', { class: 'consequences' }, h('li', {}, t(start ? 'replay.text' : 'again.text'))),
     h('div', { class: 'actions end' }, cancel,
       button('replay-yes', t(start ? 'replay.yes' : 'again.yes'), () => { dialog.close(); send(); }, { cls: 'primary', icon: start ? icons.play : icons.check })));
+}
+
+/** Sends the first Done and, if it went through, celebrates it with the game as it was before. */
+async function finish(g: GameView): Promise<void> {
+  if (ui.finishing) return;
+  ui.finishing = true;
+  try {
+    const timer = ui.state!.timer;
+    const asked = api.gameSessions(g.id).catch(() => []);
+    if (!(await run(api.setStatus(g.id, 'DONE').then(() => true)))) return;
+    await openCeremony(g, await asked, timer, now());
+  } finally {
+    ui.finishing = false;
+  }
 }
 
 /** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */

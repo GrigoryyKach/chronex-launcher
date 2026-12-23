@@ -1,12 +1,12 @@
-"""The sounds of the card pack and the level window, synthesized from nothing: no recordings, no licences.
+"""The sounds of the card pack, the level window and the finished game, synthesized from nothing: no recordings, no licences.
 
     python scripts/sounds.py [--wav DIR]
 
 Writes public/sounds/*.ogg (stereo, 48 kHz, Ogg Vorbis). The same script gives the same files: every
 random number comes from a seed. Needs numpy, and ffmpeg on the path for the encoding.
 
-Times are the animation's own, in seconds from the moment the sound is started (see src/ui/randomizer.ts
-and src/ui/levelup.ts). Everything is in D major.
+Times are the animation's own, in seconds from the moment the sound is started (see src/ui/randomizer.ts,
+src/ui/levelup.ts and src/ui/ceremony.ts). Everything is in D major.
 """
 import subprocess
 import sys
@@ -19,8 +19,8 @@ SR = 48_000
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'sounds'
 
 # D major, equal temperament
-D2, A2, D3, A3, D4, E4, Fs4, A4, D5, E5, Fs5, A5, D6, E6, Fs6, A6 = (
-    73.42, 110.0, 146.83, 220.0, 293.66, 329.63, 369.99, 440.0, 587.33, 659.26, 739.99, 880.0, 1174.66, 1318.51, 1479.98, 1760.0)
+D2, G2, A2, D3, G3, A3, B3, D4, E4, Fs4, A4, D5, E5, Fs5, A5, D6, E6, Fs6, A6 = (
+    73.42, 98.0, 110.0, 146.83, 196.0, 220.0, 246.94, 293.66, 329.63, 369.99, 440.0, 587.33, 659.26, 739.99, 880.0, 1174.66, 1318.51, 1479.98, 1760.0)
 
 
 # --- building blocks -------------------------------------------------------------------------------
@@ -319,6 +319,70 @@ def card(rng):
     return reverb(rng, s.mix, 0.25, 0.1)
 
 
+def brass(freq, seconds, swell=0.05, decay=1.0, bright=3600):
+    """A horn section in stereo: a full row of harmonics behind a filter that opens with the breath."""
+    t = clock(seconds)
+    env = np.minimum(1, t / swell) ** 1.3 * np.exp(-t * decay) * np.minimum(1, (seconds - t) / 0.25)
+    vibrato = 1 + 0.0028 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, t / 0.5)
+    voices = []
+    for side in (-1, 1):
+        v = np.zeros_like(t)
+        for k, detune in enumerate((0.0, side * 0.0045)):
+            phase = 2 * np.pi * np.cumsum(freq * (1 + detune) * vibrato) / SR
+            v += sum(np.sin(h * phase + h * k * 1.7) / h for h in range(1, 11) if freq * h < 9000)
+        cutoff = curve(seconds, (0, 500), (swell * 2.2, bright), (min(seconds, 1.4), bright * 0.45), (seconds, 700))
+        voices.append(svf(v * env, cutoff, 0.6, 'low'))
+    return np.stack(voices) / 2.4
+
+
+def finish_scene(rng):
+    """A game is finished: a low swell on G while the cover rises and the line is drawn round it (to 1.5 s),
+    the hit, a D major fanfare climbing to the octave, the seal stamped on at 1.63 s, a long tail."""
+    s = Scene(4.6)
+    # the swell: a G chord breathing in, a drum roll under it and air above
+    for i, (f, side) in enumerate(((G2, 0), (D3, -0.35), (G3, 0.35), (B3, 0.1))):
+        v = brass(f, 1.5, 1.3, 0.0, 1500)
+        v[:, -n_of(0.06):] *= np.linspace(1, 0, n_of(0.06))
+        s.add(v * np.array([[1 - side], [1 + side]]), 0, 0.075)
+    at, gap = 0.45, 0.11
+    while at < 1.44:
+        s.add(thud(rng, A2 * 0.75, 0.16, 1.2, 0.6), at, 0.05 + 0.2 * ((at - 0.45) / 1.0) ** 2, rng.uniform(-0.15, 0.15))
+        at += gap
+        gap = max(0.048, gap * 0.9)
+    s.add(whoosh(rng, 0.9, ((0, 250), (0.7, 1500), (0.9, 900)), ((0, 0), (0.6, 1), (0.9, 0)), q=1.0), 0.1, 0.2)
+    s.add(whoosh(rng, 0.8, ((0, 1800), (0.8, 8000)), ((0, 0), (0.75, 1), (0.8, 0)), q=2.4, where=curve(0.8, (0, -0.6), (0.8, 0.6)), grain=0.1), 0.7, 0.16)
+    for i, f in enumerate((D5, E5, Fs5, A5, D6, E6)):  # the line, drawn in glass
+        s.add(bell(f, 0.5, 8), 0.72 + i * 0.13, 0.028 + i * 0.008, -0.7 + i * 0.28)
+    # the hit
+    s.add(thud(rng, D2, 1.2, 2.6, 1.4), 1.5, 0.85)
+    sub = clock(1.6)
+    s.add(np.sin(2 * np.pi * D2 / 2 * sub) * np.exp(-sub * 2.4) * np.minimum(1, sub / 0.02), 1.5, 0.22)
+    cymbal = svf(noise(rng, 2.4), curve(2.4, (0, 7500), (2.4, 4200)), 0.6, 'high') * np.exp(-clock(2.4) * 1.9) * np.minimum(1, clock(2.4) / 0.006)
+    s.add(cymbal, 1.5, 0.13)
+    for i, (f, amp) in enumerate(((D3, 0.6), (A3, 0.5), (D4, 0.55), (Fs4, 0.5), (A4, 0.4))):
+        s.add(brass(f, 2.6, 0.045, 0.75), 1.5 + i * 0.006, amp * 0.13)
+    # the fanfare: three steps up and the octave held
+    for f, at, length, level_ in ((A4, 1.5, 0.24, 0.5), (D5, 1.72, 0.24, 0.55), (Fs5, 1.94, 0.24, 0.6), (A5, 2.16, 1.9, 0.7)):
+        s.add(brass(f, length + 0.2, 0.025, 1.6 if length < 1 else 0.9, 5200), at, level_ * 0.16)
+        s.add(bell(f * 2, 1.2, 4.5), at, level_ * 0.1, rng.uniform(-0.4, 0.4))
+    # the seal
+    s.add(thud(rng, A2, 0.3, 2.0, 1.0), 1.63, 0.6)
+    s.add(snap(rng, 0.7), 1.63, 0.45)
+    for f, a in ((1244, 0.1), (1866, 0.06), (2794, 0.035)):
+        s.add(bell(f, 0.7, 7), 1.632, a, 0.2)
+    s.add(sparkle(rng, 2.1, 26), 1.75, 0.05)
+    return reverb(rng, s.mix, 2.0, 0.26, 6000)
+
+
+def stat(rng):
+    """One of the numbers arriving: a soft glass D, raised along the chord by the player."""
+    t = clock(0.3)
+    body = (np.sin(2 * np.pi * D5 * t) + 0.3 * np.sin(2 * np.pi * D5 * 2 * t) * np.exp(-t * 30) + 0.12 * np.sin(2 * np.pi * D5 * 3.98 * t) * np.exp(-t * 60))
+    s = Scene(0.32)
+    s.add(body * np.exp(-t * 17) * np.minimum(1, t / 0.004) * np.minimum(1, (0.3 - t) / 0.03), 0, 1.0)
+    return reverb(rng, s.mix, 0.5, 0.2)
+
+
 # --- finishing -------------------------------------------------------------------------------------
 
 def biquad(x, b, a):
@@ -373,6 +437,8 @@ SOUNDS = {
     'level': (level, -15.0),
     'tick': (tick, -27.0),
     'card': (card, -21.0),
+    'finish': (finish_scene, -14.0),
+    'stat': (stat, -24.0),
 }
 
 

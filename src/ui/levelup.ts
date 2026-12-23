@@ -5,7 +5,7 @@ import { lang, t, tn } from '../i18n.ts';
 import { prepare, voices } from '../sound.ts';
 import { run } from '../store.ts';
 import { button } from './bits.ts';
-import { animate, burst, calm, fontsReady, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, parallax, spread } from './fx.ts';
 
 type Celebrate = NonNullable<LevelView['celebrate']>;
 
@@ -73,10 +73,12 @@ function open(c: Celebrate, sessions: number): void {
     // A click beside the window closes it, but not one that was already on its way when it appeared.
     if (e.target === dialog && performance.now() - born > 500) dialog.close();
   });
-  dialog.addEventListener('close', () => { sfx.fade(); dialog.remove(); void run(api.levelSeen()); });
+  dialog.addEventListener('close', () => { sfx.fade(); stop(); dialog.remove(); void run(api.levelSeen()); });
   document.body.append(dialog);
   dialog.showModal();
   dialog.focus();
+  // The same depth as the finished-game window, more gently.
+  const stop = parallax(dialog, [{ el: rays, shift: 22 }, { el: glow, shift: 10 }, { el: sparks, shift: 28 }, { el: title, shift: -4, crisp: true }]);
 
   if (calm()) {
     sfx.play('flip');

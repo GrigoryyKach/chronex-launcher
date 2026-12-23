@@ -80,9 +80,16 @@ in a long session counts for more. A level is 1000 XP, and at level `L` a point 
 sessions level 10 takes about 30 hours, level 25 about 210, level 50 about 980, level 100 about 5200, level 150
 about 14 400.
 
+## Finishing a game
+
+The first time a game is set to Done in the launcher, a window celebrates it: the cover, the date and, where they are
+known, the first launch, the hours, the sessions, the average session and the days it took. The hours include the
+ones added by hand; the average is of sessions only. Finishing it again, Done set on the website and an import show
+nothing.
+
 ## Sounds
 
-The card pack and the level window have sounds; nothing else does. They are synthesized by `scripts/sounds.py`
+The card pack, the level window and the finished-game window have sounds; nothing else does. They are synthesized by `scripts/sounds.py`
 (numpy, encoded to Ogg Vorbis with ffmpeg; the same script gives the same files), so there are no recordings and no
 licences involved. The files are in `public/sounds/`; run the script again after changing it or the timing of an
 animation. The switch and the volume are in Settings (the pack window has the switch too). Nothing plays while the

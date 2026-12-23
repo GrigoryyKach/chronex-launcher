@@ -146,7 +146,7 @@ function render(): void {
   const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : ui.columns;
   if (columns !== ui.columns) { ui.columns = columns; render(); }
   // The new level waits for another dialog, a starting game and a loading library.
-  if (s && !busy) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
+  if (s && !busy && !ui.finishing) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
 }
 
 /** An import is being read, or an empty library is being filled from Drive. */

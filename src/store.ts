@@ -27,6 +27,7 @@ export const ui = {
   missingOpen: false,
   signingIn: false,
   importing: false,
+  finishing: false, // a first Done is on its way to its ceremony: the level window waits
 };
 
 export let render: () => void = () => {};
