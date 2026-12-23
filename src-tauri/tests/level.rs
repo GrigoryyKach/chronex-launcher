@@ -184,3 +184,26 @@ fn the_first_sessions_of_a_new_player_are_level_ups() {
     rig.play(1);
     assert_eq!(rig.celebrate(), Some(Celebrate { from: 1, to: 2, counted: false }));
 }
+
+#[test]
+fn only_timed_sessions_count_not_hours_entered_by_hand() {
+    let by_hand = |total: u64, hours: &[f64]| {
+        let mut file = library(hours);
+        file["games"][0]["totalPlaytimeDecimal"] = json!(total);
+        file.to_string()
+    };
+    let mut rig = Rig::new();
+    rig.engine.import(&by_hand(11_000, &[])).unwrap();
+    let view = rig.level();
+    assert_eq!((view.level, view.xp, view.sessions, view.celebrate), (1, 0, 0, None));
+
+    // The same hours plus a few sessions: the experience of the sessions and nothing else.
+    rig.engine.import(&by_hand(11_006, &[2.0, 2.0, 2.0])).unwrap();
+    let with = rig.level();
+    assert_eq!((with.sessions, with.level, with.xp), (3, level::of(6000).level, level::of(6000).xp));
+
+    // The hours of the game changed by hand (on the site): the level stays.
+    rig.engine.import(&by_hand(99_000, &[2.0, 2.0, 2.0])).unwrap();
+    let after = rig.level();
+    assert_eq!((after.level, after.xp, after.sessions), (with.level, with.xp, 3));
+}

@@ -26,5 +26,6 @@ export function levelPanel({ level, xp, need, sessions }: LevelView): HTMLElemen
     h('p', { class: 'num level-xp' }, t('level.xp', { xp: figure(xp), need: figure(need) })),
     h('p', { class: 'hint' }, t('level.left', { n: figure(need - Math.floor(xp)), level: level + 1 })),
     h('p', { class: 'hint' }, t('level.sessions', { n: figure(sessions) })),
-    h('p', { class: 'hint level-rule' }, t('level.rule')));
+    h('p', { class: 'hint level-rule' }, t('level.rule')),
+    h('p', { class: 'hint' }, t('level.timed')));
 }
