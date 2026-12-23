@@ -596,3 +596,16 @@ fn quick_check_of_one_process_alive_gone_or_another_program_under_the_same_id() 
     child.wait().unwrap();
     assert!(!procs::is_alive(&proc));
 }
+
+#[cfg(windows)]
+#[test]
+fn a_real_shortcut_gives_its_target_and_arguments() {
+    let tmp = Tmp::new();
+    let lnk = tmp.path().join("game.lnk");
+    let target = std::env::current_exe().unwrap();
+    let script = "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath = $env:TARGET; $s.Arguments = '-applaunch 440'; $s.Save()";
+    let ok = std::process::Command::new("powershell").args(["-NoProfile", "-Command", script]).env("LNK", &lnk).env("TARGET", &target).status().unwrap();
+    assert!(ok.success());
+    let (to, args) = chronex_launcher_lib::launch::read_lnk(&lnk).unwrap();
+    assert_eq!((to.to_lowercase(), args.as_str()), (target.to_string_lossy().to_lowercase(), "-applaunch 440"));
+}
