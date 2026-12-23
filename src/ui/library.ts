@@ -47,11 +47,12 @@ export function libraryView(): HTMLElement {
       h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter') }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
       }, h('span', {}, label(f), h('span', { class: 'count' }, games.filter(match[f]).length))))),
-      h('label', { class: 'sort' },
-        h('span', {}, t('lib.sort')),
-        select({ 'data-k': 'sort', onchange: (e: Event) => go({ sort: (e.target as HTMLSelectElement).value as Sort, reversed: false }) },
-          ...(['last', 'hours', 'title'] as Sort[]).map(s => h('option', { value: s, selected: ui.sort === s }, t(`sort.${s}`))))),
-      direction(),
+      h('div', { class: 'sorting' },
+        h('label', { class: 'sort' },
+          h('span', {}, t('lib.sort')),
+          select({ 'data-k': 'sort', onchange: (e: Event) => go({ sort: (e.target as HTMLSelectElement).value as Sort, reversed: false }) },
+            ...(['last', 'hours', 'title'] as Sort[]).map(s => h('option', { value: s, selected: ui.sort === s }, t(`sort.${s}`))))),
+        direction()),
       button('add', t('lib.add'), () => addGameDialog(), { cls: 'primary', icon: icons.plus })),
     h('div', { class: 'library-scroll', 'data-scroll': 'grid' },
       list.length

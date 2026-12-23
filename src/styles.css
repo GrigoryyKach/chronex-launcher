@@ -274,8 +274,9 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .filter[aria-pressed='true'] { background: var(--action-wash); color: var(--ink); border-color: var(--action); }
 /* inline in the label's own line, so the figure sits on the word's baseline */
 .count { margin-left: var(--space-2); font-size: var(--text-xs); line-height: 1; color: var(--ink-2); }
-/* pushes itself and "Add" to the right edge, also when they wrap to a line of their own */
-.sort { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; font-size: var(--text-s); color: var(--ink-2); }
+/* the list and its direction are one control; it pushes itself and "Add" to the right edge, also when they wrap */
+.sorting { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
+.sort { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-s); color: var(--ink-2); }
 .sort select { font-size: var(--text-s); min-height: 32px; }
 .library-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-rows: max-content; gap: var(--space-5) var(--space-4); padding: var(--space-1) calc(max(var(--space-5), (100% - 1600px) / 2) - var(--space-1)) var(--space-4); }
