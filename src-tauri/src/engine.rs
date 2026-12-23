@@ -114,6 +114,8 @@ pub struct TimerView {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missing {
+    /// `session`, or `game`: an added game that disappeared without sessions (`session_id` is its id).
+    pub kind: &'static str,
     pub session_id: String,
     pub title: String,
     pub hours: f64,
@@ -334,6 +336,7 @@ impl Engine {
             if let Change::AddSession { session_id, game_id, started_at, ended_at, game } = &op.change {
                 with_sessions.insert(game_id.as_str());
                 out.push(Missing {
+                    kind: "session",
                     session_id: session_id.clone(),
                     title: lib::str_of(game, "title").into(),
                     hours: (ended_at - started_at) as f64 / 3_600_000.0,
@@ -346,7 +349,7 @@ impl Engine {
             if let Change::AddGame { game } = &op.change {
                 if !with_sessions.contains(op.id()) {
                     let at = lib::ms_of(game, "createdAt").unwrap_or(0);
-                    out.push(Missing { session_id: op.id().into(), title: lib::str_of(game, "title").into(), hours: 0.0, ended_at: at });
+                    out.push(Missing { kind: "game", session_id: op.id().into(), title: lib::str_of(game, "title").into(), hours: 0.0, ended_at: at });
                 }
             }
         }

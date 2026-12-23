@@ -34,8 +34,10 @@ export function settingsView(): HTMLElement {
         s.sync.configured && (!account || s.sync.phase === 'expired') && button('sign-in', ui.signingIn ? t('set.signing') : t('set.signin'), () => void signIn(), { cls: 'primary', icon: icons.login, disabled: ui.signingIn }),
         account && s.sync.phase !== 'expired' && button('sync-now', t('set.syncNow'), () => void run(api.syncNow()), { icon: icons.refresh, disabled: s.sync.phase === 'syncing' }),
         account && button('sign-out', t('set.signout'), () => void run(api.signOut()), { cls: 'ghost', icon: icons.logout }))),
-    row(t('set.backup'), h('p', {}, t('set.backupText')),
-      h('div', { class: 'actions' }, button('import', t('set.import'), () => void importFile(), { icon: icons.upload }))),
+    row(t('set.backup'), ...(account
+      ? [h('p', {}, t('set.backupDrive'))]
+      : [h('p', {}, t('set.backupText')),
+        h('div', { class: 'actions' }, button('import', t('set.import'), () => void importFile(), { icon: icons.upload }))])),
     row(t('set.behaviour'),
       h('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('set.behaviour') }, radio('tray'), radio('minimize'), radio('stay')),
       h('label', { class: 'check' },

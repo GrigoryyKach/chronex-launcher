@@ -105,7 +105,11 @@ impl Rig {
         Rig { tmp, fake, cloud, engine, drive }
     }
     fn sync(&self) -> Result<Report, SyncError> {
-        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(sync(&self.engine, &self.drive, "token"))
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(sync(&self.engine, &self.drive, "token", false))
+    }
+    /// The "Sync now" button.
+    fn sync_now(&self) -> Result<Report, SyncError> {
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(sync(&self.engine, &self.drive, "token", true))
     }
     /// One hour of `game`, recorded by hand.
     fn play(&self, game: &str) {
@@ -139,6 +143,7 @@ fn site_file() -> Value {
         "sessions": [{ "id": "s0", "gameId": "g1", "date": 0, "durationDecimal": 1, "note": "from the site" }],
         "blocklist": ["x"],
         "settings": { "locale": "ru" },
+        "hardNumbers": [2.638344616030823e-256, 0.10000000000000002, 123456789.12345678],
         "exportedAt": 5,
         "version": 3
     })
@@ -171,7 +176,7 @@ fn an_upload_adds_the_session_and_keeps_everything_else_as_it_was() {
     assert_eq!(rig.engine().pending_count(), 0);
     let out = rig.cloud().json();
     let before = site_file();
-    for key in ["zzFutureTopLevel", "blocklist", "settings", "version"] {
+    for key in ["zzFutureTopLevel", "blocklist", "settings", "hardNumbers", "version"] {
         assert_eq!(out[key], before[key], "{key}");
     }
     assert_eq!(out["sessions"][0], before["sessions"][0]);
@@ -181,8 +186,9 @@ fn an_upload_adds_the_session_and_keeps_everything_else_as_it_was() {
     assert_eq!(game["price"], 19.99);
     assert_eq!(game["totalPlaytimeDecimal"].as_f64(), Some(0.1234567890123456 + 1.0));
     assert!(out["exportedAt"].as_i64().unwrap() > 5);
-    // Key order is the site's.
+    // Key order is the site's, and numbers the launcher does not touch come back digit for digit.
     let text = rig.cloud().file.clone().unwrap();
+    assert!(text.contains("[2.638344616030823e-256,0.10000000000000002,123456789.12345678]"), "{text}");
     assert!(text.find("zzFutureTopLevel").unwrap() < text.find("\"games\"").unwrap());
     assert!(text.find("\"title\"").unwrap() < text.find("\"id\":\"g1\"").unwrap());
     assert_eq!(rig.engine().library.as_ref().unwrap(), &out);
@@ -247,7 +253,7 @@ fn sessions_the_site_wrote_over_are_reported_and_come_back_only_when_asked() {
         rig.cloud().write(site_file().to_string()); // "back up my changes first" on the site
         rig.sync().unwrap();
         let missing = rig.engine().missing();
-        assert_eq!((missing.len(), missing[0].title.as_str(), missing[0].hours), (1, "Hades", 1.0));
+        assert_eq!((missing.len(), missing[0].kind, missing[0].title.as_str(), missing[0].hours), (1, "session", "Hades", 1.0));
         assert_eq!(rig.cloud().uploads, 1); // nothing was decided silently
         assert_eq!(rig.engine().merged()["sessions"].as_array().unwrap().len(), 1);
 
@@ -333,7 +339,7 @@ fn network_and_server_errors_keep_the_operations() {
     rig.cloud().status = Some(503);
     assert!(matches!(rig.sync(), Err(SyncError::Failed(_))));
     let offline = Drive { api: "http://127.0.0.1:1".into(), ..rig.drive.clone() };
-    let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(sync(&rig.engine, &offline, "token"));
+    let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(sync(&rig.engine, &offline, "token", false));
     assert_eq!(result, Err(SyncError::Offline));
     assert_eq!(rig.engine().pending_count(), 1);
 }
@@ -430,4 +436,34 @@ fn twenty_snapshots_and_a_broken_library_is_set_aside() {
     let aside: Vec<_> = std::fs::read_dir(tmp.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("library.json.broken-")).collect();
     assert_eq!(aside.len(), 1);
     assert_eq!(std::fs::read_to_string(tmp.path().join(&aside[0])).unwrap(), "{half");
+}
+
+#[test]
+fn a_file_deleted_from_drive_comes_back_only_on_request() {
+    let rig = Rig::new(Some(site_file()));
+    rig.sync().unwrap();
+    rig.play("g1");
+    rig.cloud().file = None;
+    assert_eq!(rig.sync(), Err(SyncError::Gone));
+    // Also after a restart, and with nothing to send.
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake);
+    assert_eq!(rig.sync(), Err(SyncError::Gone));
+    assert_eq!((rig.writes(), rig.engine().pending_count()), ((0, 0), 1));
+    rig.sync_now().unwrap();
+    assert_eq!(rig.writes(), (0, 1));
+    assert_eq!(rig.cloud().json()["sessions"].as_array().unwrap().len(), 2);
+    assert_eq!(rig.engine().pending_count(), 0);
+    assert_eq!(rig.sync().unwrap(), Report::default());
+}
+
+#[test]
+fn an_added_game_without_sessions_is_reported_as_a_game() {
+    let rig = Rig::new(Some(site_file()));
+    rig.sync().unwrap();
+    let id = rig.engine().add_game("Celeste", None, true, None).unwrap();
+    rig.sync().unwrap();
+    rig.cloud().write(site_file().to_string());
+    rig.sync().unwrap();
+    let missing = rig.engine().missing();
+    assert_eq!((missing.len(), missing[0].kind, missing[0].session_id.as_str()), (1, "game", id.as_str()));
 }

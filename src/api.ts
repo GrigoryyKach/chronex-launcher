@@ -30,7 +30,7 @@ export interface SyncView {
   account: { email: string; name: string } | null;
   phase: 'off' | 'idle' | 'syncing' | 'offline' | 'error' | 'expired';
   lastSyncAt?: number; pending: number; error?: string;
-  missing: { sessionId: string; title: string; hours: number; endedAt: number }[];
+  missing: { kind: 'session' | 'game'; sessionId: string; title: string; hours: number; endedAt: number }[];
 }
 export interface Settings { language: 'en' | 'ru' | 'uk'; whenPlaying: 'tray' | 'minimize' | 'stay'; closeToTray: boolean }
 export interface AppState {

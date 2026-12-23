@@ -148,7 +148,7 @@ function firstRun(): HTMLElement {
     h('p', {}, t('first.text')),
     h('div', { class: 'first-actions' },
       button('first-signin', ui.signingIn ? t('set.signing') : t('first.signin'), () => void signIn(), { cls: 'primary big', icon: icons.login, disabled: !sync.configured || !!sync.account || ui.signingIn }),
-      button('first-import', t('first.import'), () => void importFile(), { cls: 'big', icon: icons.upload }),
+      !sync.account && button('first-import', t('first.import'), () => void importFile(), { cls: 'big', icon: icons.upload }),
       button('first-add', t('first.add'), () => addGameDialog(), { cls: 'big', icon: icons.plus })),
     !sync.configured && h('p', { class: 'hint' }, t('set.nokeys')));
 }

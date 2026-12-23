@@ -71,7 +71,7 @@ const state: AppState = {
     lastSyncAt: ['nokeys', 'off', 'first'].includes(scene) ? undefined : at(0, 19, 58),
     pending: scene === 'offline' ? 2 : 0,
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
-    missing: scene === 'missing' ? [{ sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { sessionId: 's3', title: 'Northwind Relay', hours: 1.17, endedAt: at(0, 14, 15) }] : [],
+    missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
   settings: { language: (params.get('lang') as 'en') || 'en', whenPlaying: 'tray', closeToTray: true },
 };

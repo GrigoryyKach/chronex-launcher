@@ -19,6 +19,8 @@ pub enum SyncError {
     /// The file is of a newer version than this build.
     Newer,
     Invalid,
+    /// The file was there and is not any more (deleted on purpose?): only a manual sync creates it again.
+    Gone,
     Failed(String),
 }
 
@@ -113,7 +115,7 @@ fn disk(e: std::io::Error) -> SyncError {
 
 /// One sync. The engine is locked only between network calls; an import or a sign-out in the meantime
 /// (`generation`) makes it give up.
-pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str) -> Result<Report, SyncError> {
+pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bool) -> Result<Report, SyncError> {
     let mut report = Report::default();
     let generation = engine.lock().unwrap().generation;
     let stale = |e: &Engine| e.generation != generation;
@@ -123,6 +125,9 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str) -> Result<
             // No file yet: create it, but only out of a library this computer really has.
             let upload = {
                 let e = engine.lock().unwrap();
+                if !manual && !stale(&e) && e.cursor.file_id.is_some() {
+                    return Err(SyncError::Gone);
+                }
                 if stale(&e) || (e.library.is_none() && e.pending_count() == 0) {
                     None
                 } else {

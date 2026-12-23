@@ -76,7 +76,7 @@ function missingBanner(s: AppState): HTMLElement | null {
     ui.missingOpen && h('ul', {}, ...list.map(m => h('li', {},
       h('span', { class: 'missing-title', title: m.title }, m.title),
       h('span', { class: 'muted' }, `${date(m.endedAt)}, ${time(m.endedAt)}`),
-      h('span', { class: 'num' }, duration(m.hours))))));
+      h('span', { class: 'num' }, m.kind === 'game' ? t('missing.game') : duration(m.hours))))));
 }
 
 let loadError = false;

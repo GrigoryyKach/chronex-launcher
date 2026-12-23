@@ -205,7 +205,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--action); width
 .missing-head > .ico { color: var(--warn); }
 .missing-head p { margin-right: auto; }
 .missing ul { max-height: 120px; overflow-y: auto; margin-top: var(--space-2); }
-.missing li { display: grid; grid-template-columns: minmax(0, 1fr) auto 90px; gap: var(--space-4); font-size: var(--text-s); }
+.missing li { display: grid; grid-template-columns: minmax(0, 1fr) auto 130px; gap: var(--space-4); font-size: var(--text-s); }
 .missing li .num { text-align: right; color: var(--time-ink); }
 .missing-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

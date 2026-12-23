@@ -285,7 +285,14 @@ fn bring_back(handle: &AppHandle) {
 
 fn put_away(handle: &AppHandle) {
     let app = handle.state::<App>();
-    let mode = app.engine.lock().unwrap().settings.when_playing.clone();
+    let mode = {
+        let engine = app.engine.lock().unwrap();
+        // A timer stopped by hand needs the window: nothing would bring a destroyed one back.
+        match engine.settings.when_playing.as_str() {
+            "tray" if !engine.watcher.watching() => "minimize".to_string(),
+            mode => mode.to_string(),
+        }
+    };
     let Some(window) = handle.get_webview_window("main") else { return };
     match mode.as_str() {
         "tray" => {
@@ -389,10 +396,11 @@ fn build_tray(handle: &AppHandle) -> tauri::Result<()> {
 
 // ───────────────────────── sync ─────────────────────────
 
-/// One sync with Drive. `manual` waits for a running one; the others leave it to it.
-async fn run_sync(handle: &AppHandle, manual: bool) -> Result<(), &'static str> {
+/// One sync with Drive. `wait` waits for a running one; the others leave it to it.
+/// `manual`: the user asked, so a file that vanished from Drive is created again.
+async fn run_sync(handle: &AppHandle, wait: bool, manual: bool) -> Result<(), &'static str> {
     let app = handle.state::<App>();
-    let _guard = if manual {
+    let _guard = if wait {
         app.sync_lock.lock().await
     } else {
         match app.sync_lock.try_lock() {
@@ -414,12 +422,13 @@ async fn run_sync(handle: &AppHandle, manual: bool) -> Result<(), &'static str> 
     }
     app.status.lock().unwrap().syncing = true;
     changed(handle);
-    let result = sync_once(&app, &account).await;
+    let result = sync_once(&app, &account, manual).await;
     let (last, error, outcome) = match &result {
         Ok(_) => ("idle", None, Ok(())),
         Err(SyncError::Offline) => ("offline", Some("network"), Err("failed")),
         Err(SyncError::Newer) => ("error", Some("newer"), Err("failed")),
         Err(SyncError::Invalid) => ("error", Some("invalid"), Err("failed")),
+        Err(SyncError::Gone) => ("error", Some("gone"), Err("failed")),
         Err(_) => ("error", Some("http"), Err("failed")),
     };
     let first_failure = {
@@ -438,17 +447,17 @@ async fn run_sync(handle: &AppHandle, manual: bool) -> Result<(), &'static str> 
     outcome
 }
 
-async fn sync_once(app: &App, account: &Account) -> Result<sync::Report, SyncError> {
+async fn sync_once(app: &App, account: &Account, manual: bool) -> Result<sync::Report, SyncError> {
     let token = |e| match e {
         TokenError::Offline => SyncError::Offline,
         _ => SyncError::Failed("sign-in".into()),
     };
     let access = app.auth.access_token(false).await.map_err(token)?;
     app.engine.lock().unwrap().use_account(&account.email).map_err(|e| SyncError::Failed(e.to_string()))?;
-    match sync::sync(&app.engine, &app.drive, &access).await {
+    match sync::sync(&app.engine, &app.drive, &access, manual).await {
         Err(SyncError::Unauthorized) => {
             let access = app.auth.access_token(true).await.map_err(token)?;
-            sync::sync(&app.engine, &app.drive, &access).await
+            sync::sync(&app.engine, &app.drive, &access, manual).await
         }
         result => result,
     }
@@ -457,7 +466,7 @@ async fn sync_once(app: &App, account: &Account) -> Result<sync::Report, SyncErr
 fn spawn_sync(handle: &AppHandle) {
     let handle = handle.clone();
     tauri::async_runtime::spawn(async move {
-        let _ = run_sync(&handle, false).await;
+        let _ = run_sync(&handle, false, false).await;
     });
 }
 
@@ -499,7 +508,7 @@ fn heartbeat(handle: AppHandle) {
                 let handle = handle.clone();
                 tauri::async_runtime::spawn(async move {
                     // The session is in ops.json either way; try to send it before leaving.
-                    let _ = tokio::time::timeout(Duration::from_secs(30), run_sync(&handle, true)).await;
+                    let _ = tokio::time::timeout(Duration::from_secs(30), run_sync(&handle, true, false)).await;
                     quit(&handle);
                 });
             }
@@ -623,7 +632,12 @@ async fn play(handle: AppHandle, game_id: String) -> CmdResult {
 
 #[tauri::command]
 async fn start_timer(handle: AppHandle, game_id: String) -> CmdResult {
-    with(&handle, |e| e.start_timer(&game_id))
+    with(&handle, |e| e.start_timer(&game_id))?;
+    // In "tray" mode a manual timer only minimizes the window (`put_away` sees nothing is watched).
+    if handle.state::<App>().engine.lock().unwrap().settings.when_playing == "tray" {
+        put_away(&handle);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -641,7 +655,11 @@ async fn discard_timer(handle: AppHandle) -> CmdResult {
 }
 
 #[tauri::command]
-async fn import_file(handle: AppHandle) -> CmdResult<Option<usize>> {
+async fn import_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<usize>> {
+    // With Drive connected the library comes from there.
+    if app.auth.account().0.is_some() {
+        return Err("signed_in");
+    }
     let Some(path) = choose(&handle, "Chronex backup", &["json"]).await else { return Ok(None) };
     let text = std::fs::read_to_string(path).map_err(|_| "invalid")?;
     with(&handle, |e| e.import(&text)).map(Some)
@@ -671,7 +689,7 @@ async fn sign_out(handle: AppHandle, app: State<'_, App>) -> CmdResult {
 
 #[tauri::command]
 async fn sync_now(handle: AppHandle) -> CmdResult {
-    run_sync(&handle, true).await
+    run_sync(&handle, true, true).await
 }
 
 #[tauri::command]
@@ -746,7 +764,7 @@ pub fn run() {
                 async move {
                     handle.state::<App>().auth.load().await;
                     changed(&handle);
-                    let _ = run_sync(&handle, false).await;
+                    let _ = run_sync(&handle, false, false).await;
                 }
             });
             std::thread::spawn(move || heartbeat(handle));
