@@ -8,6 +8,9 @@ import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, set
 import { button } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
+import { levelChip, levelPanel } from './ui/level.ts';
+import { celebrate } from './ui/levelup.ts';
+import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
 import { settingsView } from './ui/settings.ts';
@@ -66,11 +69,13 @@ function topbar(s: AppState | null): HTMLElement {
   return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
     h('div', { class: 'top-side', 'data-tauri-drag-region': true },
       h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
-      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'))),
+      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library')),
+      s && button('roll', t('roll.title'), openRandomizer, { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
     search(),
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
     s && running(s),
     s && syncChip(s),
+    s && levelChip(s.level),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
       button('win-min', t('win.minimize'), () => windowAction('minimize'), { cls: 'win', icon: icons.minimize, iconOnly: true }),
@@ -114,7 +119,16 @@ function render(): void {
   if (s) setLang(s.settings.language);
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
 
-  const next = h('div', {}, topbar(s), s && missingBanner(s), h('main', {}, screen()));
+  const busy = loading();
+  const header = topbar(s);
+  const main = h('main', {}, screen());
+  // While a library loads only the window's own buttons answer.
+  if (busy) {
+    main.inert = true;
+    header.querySelectorAll<HTMLElement>('.top-side > :not(.wins), .search').forEach(el => (el.inert = true));
+  }
+  const next = h('div', {}, header, s && missingBanner(s), main, s && levelPanel(s.level),
+    busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library'))));
   morph(root, next);
   // A label must not outlive the square or bar it points at.
   if (ui.view !== 'dashboard') hideTip();
@@ -131,7 +145,19 @@ function render(): void {
   const grid = app.querySelector('.grid');
   const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : ui.columns;
   if (columns !== ui.columns) { ui.columns = columns; render(); }
+  // The new level waits for another dialog, a starting game and a loading library.
+  if (s && !busy) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
 }
+
+/** An import is being read, or an empty library is being filled from Drive. */
+function loading(): boolean {
+  const s = ui.state;
+  return ui.importing || (!!s && !s.games.length && s.sync.phase === 'syncing' && !s.sync.lastSyncAt);
+}
+
+// A dialog that was in the way has closed: draw again, so a waiting level window can open.
+// (A timeout, not a microtask: the dialog's own handler removes it first.)
+document.addEventListener('close', () => setTimeout(render), true);
 
 addEventListener('resize', () => { if (ui.state && ui.view === 'library') render(); });
 
@@ -146,7 +172,8 @@ setToast((text, error) => {
 
 function notice({ code, params = {} }: Notice): void {
   const shown = typeof params.hours === 'number' ? { ...params, hours: duration(params.hours) } : params;
-  toast(t(`notice.${code}` as Key, shown), code === 'sync_failed' || code === 'not_detected' || code === 'delete_kept');
+  const xp = typeof params.xp === 'number' ? ` · +${Math.round(params.xp)} XP` : '';
+  toast(t(`notice.${code}` as Key, shown) + xp, code === 'sync_failed' || code === 'not_detected' || code === 'delete_kept');
 }
 
 async function load(): Promise<void> {

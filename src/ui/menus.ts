@@ -3,7 +3,7 @@ import { api, clipboard, type GameView, type SessionView, type Status } from '..
 import { icons } from '../icons.ts';
 import { t } from '../i18n.ts';
 import { chooseFile, openGame, run, ui } from '../store.ts';
-import { confirmDeleteGame, confirmDeleteSession, editGameDialog } from './dialogs.ts';
+import { confirmDeleteGame, confirmDeleteSession, editGameDialog, pickStatus } from './dialogs.ts';
 import { asContextMenu, closeMenu, openMenu, type Item } from './menu.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
@@ -22,8 +22,8 @@ function gameItems(g: GameView): Item[] {
     ...(onPage ? [] : [{ k: 'menu-open', label: t('menu.open'), icon: icons.open, run: () => openGame(g.id) }]),
     'sep',
     ...STATUSES.map((s): Item => ({
-      k: `menu-status-${s}`, label: t(`status.${s}`), checked: g.status === s, disabled: g.doneLocked && s !== 'DONE',
-      run: () => { if (g.status !== s) void run(api.setStatus(g.id, s)); },
+      k: `menu-status-${s}`, label: t(`status.${s}`), checked: g.current === s, disabled: g.doneBefore && s === 'PLANS',
+      run: () => pickStatus(g, s),
     })),
     'sep',
     { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGameDialog(g) },

@@ -19,7 +19,11 @@ export interface GameView {
   firstLaunchAt?: number; lastPlayedAt?: number; createdAt: number;
   launch: LaunchView | null;
   finishedAt?: number;
-  doneLocked: boolean; // Done in an earlier month: another status would not take effect
+  // `status` is the site's overall one: Done if any month is Done.
+  doneBefore: boolean; // Done in an earlier month
+  doneCount: number;   // months with Done
+  current: Status;     // the newest month's status
+  replaying: boolean;  // doneBefore and current is PLAYING
 }
 export interface SessionView {
   id: string; gameId: string; hours: number;
@@ -40,6 +44,11 @@ export interface AppState {
   version: string; platform: 'windows' | 'linux';
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
+  level: LevelView;
+}
+export interface LevelView {
+  level: number; xp: number; need: number; sessions: number;
+  celebrate: { from: number; to: number; counted: boolean } | null; // until `level_seen`
 }
 export interface Dashboard {
   days: { day: number; hours: number }[];
@@ -95,6 +104,7 @@ export const api = {
   addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined, coverUrl: string | undefined) =>
     call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
   clearLibrary: () => call('clear_library'),
+  levelSeen: () => call('level_seen'),
   deleteSession: (sessionId: string) => call('delete_session', { sessionId }),
   deleteGame: (gameId: string) => call('delete_game', { gameId }),
   dashboard: () => call<Dashboard>('dashboard'),

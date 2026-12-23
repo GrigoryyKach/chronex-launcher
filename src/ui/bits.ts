@@ -2,6 +2,7 @@
 import type { GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
+import { t } from '../i18n.ts';
 
 /** Every control gets `data-k`: unique in the window, and what keeps focus across a re-render. */
 export function button(k: string, label: string, onclick: () => void, opts: { cls?: string; icon?: string; iconOnly?: boolean; disabled?: boolean } = {}): HTMLButtonElement {
@@ -15,6 +16,10 @@ export function button(k: string, label: string, onclick: () => void, opts: { cl
 export function select(attrs: Record<string, unknown>, ...options: HTMLOptionElement[]): HTMLElement {
   return h('span', { class: 'select' }, h('select', attrs, ...options), icon(icons.chevron));
 }
+
+/** A game's status as the site words it: a replay of a finished game says so, a second finish is counted. */
+export const statusText = (g: GameView) => (g.replaying ? t('status.replaying') : g.status === 'DONE' && g.doneCount > 1 ? `${t('status.DONE')} ×${g.doneCount}` : t(`status.${g.status}`));
+export const statusClass = (g: GameView) => `s-${g.replaying ? 'PLAYING' : g.status}`;
 
 /** The cover, or a flat tile with the title when there is none or it fails to load. */
 export function cover(g: GameView): HTMLElement {

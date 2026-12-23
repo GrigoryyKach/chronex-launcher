@@ -5,7 +5,7 @@ import { icons } from '../icons.ts';
 import { clock, date, duration, t, time } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { art, button, cover } from './bits.ts';
-import { confirmDiscard, editGameDialog } from './dialogs.ts';
+import { confirmDiscard, editGameDialog, pickStatus } from './dialogs.ts';
 import { gameMore, sessionMenu, sessionMore } from './menus.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
@@ -61,11 +61,14 @@ function status(g: GameView): HTMLElement {
         button('edit', t('game.edit'), () => editGameDialog(g), { icon: icons.pencil }),
         h('button', { type: 'button', class: 'btn icon-btn', 'data-k': 'more', 'aria-label': t('menu.more'), title: t('menu.more'), 'aria-haspopup': 'menu', onclick: gameMore(g) }, icon(icons.more)))),
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', {
-      type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.status === s),
-      disabled: g.doneLocked && s !== 'DONE',
-      onclick: () => { if (g.status !== s) void run(api.setStatus(g.id, s)); },
-    }, t(`status.${s}`)))),
-    g.doneLocked && h('p', { class: 'hint' }, t('game.locked')));
+      type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.current === s),
+      disabled: g.doneBefore && s === 'PLANS', title: g.doneBefore && s === 'PLANS' ? t('game.noPlans') : undefined,
+      onclick: () => pickStatus(g, s),
+    }, s === 'DONE' && g.doneCount > 1 ? `${t('status.DONE')} ×${g.doneCount}` : t(`status.${s}`)))),
+    g.doneBefore && h('div', { class: 'replay' },
+      g.replaying && h('p', { class: 'replay-now' }, t('status.replaying')),
+      h('p', { class: 'hint' }, t('game.finishedBefore', { date: g.finishedAt ? date(g.finishedAt) : '—' })),
+      g.replaying && h('p', { class: 'hint' }, t('game.pressDone', { year: new Date(now()).getFullYear() }))));
 }
 
 function facts(g: GameView, list: SessionView[] | undefined): HTMLElement {

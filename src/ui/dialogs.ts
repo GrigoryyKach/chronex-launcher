@@ -1,5 +1,5 @@
 // Native <dialog>: focus trap and Esc come with it.
-import { api, type GamePatch, type GameView, type Picked, type SessionView } from '../api.ts';
+import { api, type GamePatch, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, t, time, tn } from '../i18n.ts';
@@ -98,6 +98,26 @@ export function confirmDeleteSession(s: SessionView): void {
   confirmDelete(t('delSession.title'), titleOf(s.gameId),
     [`${when} · ${duration(s.hours)}`, t('delete.site')],
     t('delSession.yes'), () => api.deleteSession(s.id));
+}
+
+/**
+ * A status pressed on the page or in the menu; it belongs to the current month. On a finished game that is
+ * not being replayed, Playing and Done add a month that only the site can remove, so they are asked about.
+ */
+export function pickStatus(g: GameView, status: Status): void {
+  const send = () => void run(api.setStatus(g.id, status));
+  if (!g.doneBefore || g.replaying || (status !== 'PLAYING' && status !== 'DONE')) {
+    if (g.current !== status) send();
+    return;
+  }
+  const start = status === 'PLAYING';
+  const cancel = button('replay-no', t('add.cancel'), () => dialog.close());
+  cancel.autofocus = true;
+  const dialog: HTMLDialogElement = open(t(start ? 'replay.title' : 'again.title'),
+    h('p', {}, h('strong', {}, g.title)),
+    h('ul', { class: 'consequences' }, h('li', {}, t(start ? 'replay.text' : 'again.text'))),
+    h('div', { class: 'actions end' }, cancel,
+      button('replay-yes', t(start ? 'replay.yes' : 'again.yes'), () => { dialog.close(); send(); }, { cls: 'primary', icon: start ? icons.play : icons.check })));
 }
 
 /** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */

@@ -1,6 +1,7 @@
 // Dev-server stand-in for the Rust core: an invented library behind the same contract.
 // URL: ?scene=running|waiting|first|empty|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
 //      (many = 564 games with long titles, blank = signed in with no games)
+//      Level: ?seen=none (counted window) or ?seen=N (levels gained since N); `first` fills up on import.
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
 import { midnight, weekStart } from './days.ts';
@@ -26,22 +27,22 @@ const launch = (file: string, extra: Partial<NonNullable<GameView['launch']>> = 
 function game(i: number, title: string, status: Status, extra: Partial<GameView> = {}): GameView {
   return {
     id: `g${i}`, title, coverUrl: art(title, (i * 47 + 12) % 360), status, hours: 0, hasPlatinum: false, platforms: ['PC'],
-    createdAt: at(800 - i, 12), launch: null, doneLocked: false, ...extra,
+    createdAt: at(800 - i, 12), launch: null, doneBefore: false, doneCount: status === 'DONE' ? 1 : 0, current: status, replaying: false, ...extra,
   };
 }
 
 let games: GameView[] = [
   game(1, 'Lantern Deep', 'PLAYING', { launch: launch('LanternDeep.exe', { steam: true, viaSteam: true }), rating: 9 }),
   game(2, 'Salt Road Courier', 'PLAYING', { launch: launch('courier.exe') }),
-  game(3, 'Northwind Relay', 'DONE', { launch: launch('relay.lnk', { watchable: false }), hasPlatinum: true, rating: 8.5, finishedAt: at(5, 22), platforms: ['PC', 'PS5'] }),
+  game(3, 'Northwind Relay', 'DONE', { launch: launch('relay.lnk', { watchable: false }), hasPlatinum: true, rating: 8.5, finishedAt: at(5, 22), doneCount: 2, platforms: ['PC', 'PS5'] }),
   game(4, 'Paper Citadel', 'PLANS', { launch: launch('citadel.exe', { exists: false }) }),
   game(5, 'Orchard of Glass', 'DONE', { rating: 7, finishedAt: at(70, 21) }),
   game(6, 'Kestrel Nine', 'DROPPED'),
   game(7, 'Mothlight', 'PLANS'),
-  game(8, 'Ferro & Ash', 'DONE', { coverUrl: '', hasPlatinum: true, doneLocked: true, finishedAt: at(90, 20) }),
+  game(8, 'Ferro & Ash', 'DONE', { coverUrl: '', hasPlatinum: true, doneBefore: true, finishedAt: at(90, 20) }),
   game(9, 'Tidewater Keep', 'PLAYING'),
   game(10, 'Small Hours', 'PLANS'),
-  game(11, 'Cinder Parish', 'DONE', { finishedAt: at(380, 20) }),
+  game(11, 'Cinder Parish', 'DONE', { finishedAt: at(380, 20), doneBefore: true, current: 'PLAYING', replaying: true }),
   game(12, 'Vellum', 'PLANS', { coverUrl: '' }),
 ];
 
@@ -77,7 +78,7 @@ if (scene === 'one') games = games.slice(0, 1);
 if (scene === 'many') games = Array.from({ length: 564 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title}: ${['Definitive Edition', 'The Long Way Back to the Lighthouse', 'Remastered'][i % 3]} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
 if (scene === 'first' || scene === 'blank') games = [];
-if (scene === 'empty') games = games.map(g => ({ ...g, status: 'PLANS', hasPlatinum: false, finishedAt: undefined, doneLocked: false, rating: undefined }));
+if (scene === 'empty') games = games.map(g => ({ ...g, status: 'PLANS', hasPlatinum: false, finishedAt: undefined, doneBefore: false, doneCount: 0, current: 'PLANS', replaying: false, rating: undefined }));
 let history = scene === 'first' || scene === 'blank' || scene === 'empty' ? [] : sessions.filter(s => games.some(g => g.id === s.gameId));
 
 const newest = (a: SessionView, b: SessionView) => b.day - a.day || (b.endedAt ?? 0) - (a.endedAt ?? 0);
@@ -129,8 +130,22 @@ function dashboard(): Dashboard {
   };
 }
 
+// The core's formula: a session is worth more per hour when long, a level costs more the higher it is.
+const raw = (hours: number) => { const h = Math.min(hours, 12); return 800 * h * (1 + 0.5 * Math.min(h, 4) / 4); };
+let seen: number | null = 0;
+function level(): AppState['level'] {
+  let left = history.reduce((n, s) => n + raw(s.hours), 0), level = 1;
+  while (left >= 1000 * (1 + 0.55 * (level - 1))) left -= 1000 * (1 + 0.55 * (level++ - 1));
+  const celebrate = history.length && level > (seen ?? 1) ? { from: seen ?? 1, to: level, counted: seen === null } : null;
+  return { level, xp: Math.floor(left / (1 + 0.55 * (level - 1))), need: 1000, sessions: history.length, celebrate };
+}
+const asked = params.get('seen');
+seen = asked === 'none' ? null : asked ? Number(asked) : level().level;
+if (scene === 'first' || scene === 'blank') seen = null;
+
 const state: AppState = {
-  version: '0.4.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  level: level(),
+  version: '0.5.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -145,10 +160,15 @@ const state: AppState = {
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [] };
-const emit = () => listeners.state.forEach(cb => cb(structuredClone(state)));
+const emit = () => { state.level = level(); listeners.state.forEach(cb => cb(structuredClone(state))); };
 const notify = (n: Notice) => listeners.notice.forEach(cb => cb(n));
 const find = (id: unknown) => state.games.find(g => g.id === id)!;
 const calls: [string, unknown?][] = [];
+function fill(): void {
+  state.games.push(game(1, 'Lantern Deep', 'PLAYING'), game(2, 'Salt Road Courier', 'PLANS'));
+  history = sessions.filter(s => s.gameId === 'g1' || s.gameId === 'g2');
+  recount();
+}
 let picks = 0;
 let fake = 'Pasted title';
 
@@ -181,10 +201,14 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   set_status: ({ gameId, status }) => {
     const g = find(gameId);
-    if (g.doneLocked) throw 'locked';
-    g.status = status;
-    g.finishedAt = status === 'DONE' ? now() : undefined;
+    if (g.doneBefore && status === 'PLANS') throw 'locked';
+    if (status === 'DONE') { g.doneCount += g.current === 'DONE' && !g.doneBefore ? 0 : 1; g.finishedAt ??= now(); }
+    g.current = status;
+    g.status = g.doneBefore || status === 'DONE' ? 'DONE' : status;
+    g.replaying = g.doneBefore && status === 'PLAYING';
+    if (!g.doneBefore && status !== 'DONE') { g.finishedAt = undefined; g.doneCount = 0; }
   },
+  level_seen: () => { seen = Math.max(seen ?? 1, level().level); },
   pick_file: () => ({ token: `t${++picks}`, launch: launch('HollowPeak.exe', { steam: true, viaSteam: true }), suggestedTitle: 'Hollow Peak', steamAppId: '0' }),
   bind_file: ({ gameId, viaSteam }) => { find(gameId).launch = launch('HollowPeak.exe', { steam: true, viaSteam }); },
   set_via_steam: ({ gameId, viaSteam }) => { find(gameId).launch!.viaSteam = viaSteam; },
@@ -203,21 +227,27 @@ const commands: Record<string, (a: any) => unknown> = {
     history = [...history, { id: `n${now()}`, gameId: t.gameId, hours, day: midnight(now()), startedAt: t.startedAt, endedAt: now(), pending: true }];
     state.timer = null;
     recount();
-    notify({ code: 'session_saved', params: { title: find(t.gameId).title, hours } });
+    notify({ code: 'session_saved', params: { title: find(t.gameId).title, hours, xp: Math.round(raw(hours) / (1 + 0.55 * (level().level - 1))) } });
   },
   discard_timer: () => { state.timer = null; },
-  import_file: () => 12,
+  // Into an empty library: the games and their history arrive, and the levels are counted at once.
+  import_file: async () => {
+    await new Promise(ok => setTimeout(ok, 700));
+    if (!state.games.length) fill();
+    return 12;
+  },
   sign_in: () => { state.sync.account = { email: 'player@example.com', name: 'Demo Player' }; state.sync.phase = 'idle'; },
   sign_out: () => { state.sync.account = null; state.sync.phase = 'off'; },
   sync_now: () => {
     state.sync.lastSyncAt = now();
     state.sync.phase = scene === 'blank' ? 'syncing' : 'idle';
-    if (scene === 'blank') setTimeout(() => { state.games.push(game(1, 'Lantern Deep', 'PLANS')); state.sync.phase = 'idle'; emit(); }, 1500);
+    if (scene === 'blank') { state.sync.lastSyncAt = undefined; setTimeout(() => { fill(); state.sync.phase = 'idle'; state.sync.lastSyncAt = now(); emit(); }, 1500); }
   },
   clear_library: () => {
     if (state.timer) throw 'busy';
     state.games.splice(0);
     history = [];
+    seen = null;
     Object.assign(state.sync, { account: null, phase: 'off', pending: 0, missing: [], lastSyncAt: undefined, error: undefined });
   },
   resolve_missing: () => { state.sync.missing = []; },
@@ -225,7 +255,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'import_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -250,4 +280,6 @@ export const mock: Backend = {
   },
 };
 
-Object.assign(window, { __calls: calls, __mock: { state, emit, notify } });
+/** For the level window: hours played somewhere else arrive with the next state. */
+const addHours = (n: number) => { for (; n > 0; n -= 4) history = [...history, { id: `x${history.length}`, gameId: state.games[0].id, hours: 4, day: midnight(now()), pending: false }]; };
+Object.assign(window, { __calls: calls, __mock: { state, emit, notify, addHours } });

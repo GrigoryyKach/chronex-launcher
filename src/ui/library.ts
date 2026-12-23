@@ -4,7 +4,7 @@ import { icons } from '../icons.ts';
 import { duration, lang, t } from '../i18n.ts';
 import { pageSlots, ROWS } from '../pages.ts';
 import { go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
-import { button, cover, select } from './bits.ts';
+import { button, cover, select, statusClass, statusText } from './bits.ts';
 import { addGameDialog } from './dialogs.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu } from './menus.ts';
@@ -12,7 +12,7 @@ import { gameMenu } from './menus.ts';
 const FILTERS: Filter[] = ['all', 'ready', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
 const match: Record<Filter, (g: GameView) => boolean> = {
   all: () => true, ready: g => !!g.launch?.exists,
-  PLAYING: g => g.status === 'PLAYING', PLANS: g => g.status === 'PLANS', DONE: g => g.status === 'DONE', DROPPED: g => g.status === 'DROPPED',
+  PLAYING: g => g.status === 'PLAYING' || g.replaying, PLANS: g => g.status === 'PLANS', DONE: g => g.status === 'DONE', DROPPED: g => g.status === 'DROPPED',
 };
 // Each in its usual direction: newest, most hours, A to Z. "Reversed" turns it round.
 const compare: Record<Sort, (a: GameView, b: GameView) => number> = {
@@ -97,7 +97,7 @@ function card(g: GameView): HTMLElement {
         h('span', {}, duration(g.hours)),
         ui.state!.timer?.gameId === g.id
           ? h('span', { class: 'live' }, icon(icons.timer), t('key.running'))
-          : h('span', { class: `s-${g.status}` }, t(`status.${g.status}`)))),
+          : h('span', { class: statusClass(g) }, statusText(g)))),
     g.launch?.exists && h('button', {
       type: 'button', class: 'card-play', 'data-k': `card-play-${g.id}`, 'aria-label': t('lib.playCard', { title: g.title }), disabled: busy,
       onclick: () => { openGame(g.id); void run(api.play(g.id)); },

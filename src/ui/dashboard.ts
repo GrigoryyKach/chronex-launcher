@@ -5,7 +5,7 @@ import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, hoursShort, t, time, tn } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
-import { art, button, cover, gameRow } from './bits.ts';
+import { art, button, cover, gameRow, statusText } from './bits.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
 import { hideTip, playMap, showTip } from './map.ts';
@@ -41,7 +41,7 @@ function recentGames(): HTMLElement {
           h('span', { class: live(first) ? 'plate-note live' : 'plate-note' }, live(first) ? t('key.running')
             : first.lastPlayedAt ? t('dash.last', { date: date(first.lastPlayedAt) }) : label),
           h('span', { class: 'plate-title' }, first.title),
-          h('span', { class: 'plate-note' }, `${duration(first.hours)} · ${t(`status.${first.status}`)}`)))),
+          h('span', { class: 'plate-note' }, `${duration(first.hours)} · ${statusText(first)}`)))),
     ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id), oncontextmenu: gameMenu(g) }, cover(g))));
 }
 

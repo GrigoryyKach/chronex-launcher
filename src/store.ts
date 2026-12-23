@@ -26,6 +26,7 @@ export const ui = {
   back: [] as Origin[],
   missingOpen: false,
   signingIn: false,
+  importing: false,
 };
 
 export let render: () => void = () => {};
@@ -132,6 +133,10 @@ export async function signIn(): Promise<void> {
 }
 
 export async function importFile(): Promise<void> {
+  ui.importing = true;
+  render();
   const n = await run(api.importFile());
+  ui.importing = false;
+  render();
   if (typeof n === 'number') toast(t('notice.imported', { n }));
 }

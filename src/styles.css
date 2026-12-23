@@ -1,6 +1,7 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by spec) · signature: the playtime map */
 @import './fonts.css';
 @import './tokens.css';
+@import './party.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; width: 100%; overflow-x: clip; overflow-y: clip; }
