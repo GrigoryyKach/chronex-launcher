@@ -741,6 +741,8 @@ async fn import_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option
         return Err("signed_in");
     }
     let Some(path) = choose(&handle, "Chronex backup", &["json"]).await else { return Ok(None) };
+    // Only now is there something to wait for: the window shows its loading screen.
+    let _ = handle.emit("importing", ());
     let text = std::fs::read_to_string(path).map_err(|_| "invalid")?;
     with(&handle, |e| e.import(&text)).map(Some)
 }

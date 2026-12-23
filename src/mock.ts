@@ -159,7 +159,7 @@ const state: AppState = {
   settings: { language: (params.get('lang') as 'en') || 'en', whenPlaying: 'tray', closeToTray: true },
 };
 
-const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [] };
+const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };
 const emit = () => { state.level = level(); listeners.state.forEach(cb => cb(structuredClone(state))); };
 const notify = (n: Notice) => listeners.notice.forEach(cb => cb(n));
 const find = (id: unknown) => state.games.find(g => g.id === id)!;
@@ -232,6 +232,7 @@ const commands: Record<string, (a: any) => unknown> = {
   discard_timer: () => { state.timer = null; },
   // Into an empty library: the games and their history arrive, and the levels are counted at once.
   import_file: async () => {
+    listeners.importing.forEach(cb => cb(undefined));
     await new Promise(ok => setTimeout(ok, 700));
     if (!state.games.length) fill();
     return 12;

@@ -1,5 +1,5 @@
 // The window: top bar and the current screen. Everything redraws from `AppState`.
-import { api, now, onNotice, onState, windowAction, type AppState, type Notice } from './api.ts';
+import { api, now, onImporting, onNotice, onState, windowAction, type AppState, type Notice } from './api.ts';
 import { midnight } from './days.ts';
 import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
@@ -209,4 +209,5 @@ setInterval(() => {
 readHash();
 void onState(state => { ui.state = state; invalidate(); render(); });
 void onNotice(notice);
+void onImporting(() => { ui.importing = true; render(); });
 void load();

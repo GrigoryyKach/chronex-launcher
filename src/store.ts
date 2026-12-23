@@ -133,8 +133,7 @@ export async function signIn(): Promise<void> {
 }
 
 export async function importFile(): Promise<void> {
-  ui.importing = true;
-  render();
+  // `importing` is set by the app once a file has been chosen, not while the dialog is open.
   const n = await run(api.importFile());
   ui.importing = false;
   render();

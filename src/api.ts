@@ -67,7 +67,7 @@ export interface Notice { code: string; params?: Record<string, string | number>
 
 export interface Backend {
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
-  on(event: 'state' | 'notice', cb: (payload: any) => void): Promise<unknown>;
+  on(event: 'state' | 'notice' | 'importing', cb: (payload: any) => void): Promise<unknown>;
   window(action: 'minimize' | 'toggleMaximize' | 'close'): void;
   now(): number;
   /** Copy and cut act on the selection; reading happens on "Paste" only and is not kept. */
@@ -89,6 +89,7 @@ const backend: Backend = import.meta.env.DEV && !('__TAURI_INTERNALS__' in windo
 const call = <T = void>(cmd: string, args?: Record<string, unknown>) => backend.invoke<T>(cmd, args);
 
 export const onState = (cb: (s: AppState) => void) => backend.on('state', cb);
+export const onImporting = (cb: () => void) => backend.on('importing', cb);
 export const onNotice = (cb: (n: Notice) => void) => backend.on('notice', cb);
 export const windowAction = backend.window;
 export const now = () => backend.now();
