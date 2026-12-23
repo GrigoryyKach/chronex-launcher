@@ -1,0 +1,728 @@
+//! The launcher's state and everything that changes it. No window and no network in here.
+//! "What the user sees" is always `library.json` plus the operations that are not sent yet.
+
+use crate::data::{self, now_ms};
+use crate::folder::{self, Env, Target};
+use crate::library::{self as lib, Change, Op};
+use crate::watch::{Event, Sys, Timer, Watcher};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Sent operations are remembered this long, to notice that the site wrote over them.
+const KEEP_SENT_MS: i64 = 30 * 24 * 3_600_000;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub language: String,
+    /// `tray` | `minimize` | `stay`
+    pub when_playing: String,
+    pub close_to_tray: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { language: "en".into(), when_playing: "tray".into(), close_to_tray: true }
+    }
+}
+
+impl Settings {
+    pub fn valid(&self) -> bool {
+        ["en", "ru", "uk"].contains(&self.language.as_str()) && ["tray", "minimize", "stay"].contains(&self.when_playing.as_str())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Binding {
+    path: String,
+    via_steam: bool,
+}
+
+/// `sync.json`: which version of the Drive file `library.json` is.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Cursor {
+    /// E-mail of the account the sent operations belong to.
+    pub account: Option<String>,
+    pub file_id: Option<String>,
+    pub modified_time: Option<String>,
+    pub last_sync_at: Option<i64>,
+    /// `library.json` came from an imported file that Drive knows nothing about.
+    pub from_import: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchView {
+    pub path: String,
+    pub name: String,
+    pub exists: bool,
+    pub watchable: bool,
+    pub steam: bool,
+    pub via_steam: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameView {
+    pub id: String,
+    pub title: String,
+    pub cover_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steam_app_id: Option<String>,
+    pub status: String,
+    pub hours: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    pub has_platinum: bool,
+    pub platforms: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_launch_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_played_at: Option<i64>,
+    pub created_at: i64,
+    pub launch: Option<LaunchView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionView {
+    pub id: String,
+    pub game_id: String,
+    pub hours: f64,
+    pub day: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<i64>,
+    pub pending: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerView {
+    pub game_id: String,
+    pub started_at: i64,
+    pub watching: bool,
+    pub phase: &'static str,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Missing {
+    pub session_id: String,
+    pub title: String,
+    pub hours: f64,
+    pub ended_at: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Picked {
+    pub token: String,
+    pub launch: LaunchView,
+    pub suggested_title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steam_app_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Notice {
+    pub code: &'static str,
+    pub params: Value,
+}
+
+impl Notice {
+    pub fn new(code: &'static str, params: Value) -> Self {
+        Notice { code, params }
+    }
+}
+
+/// How to start a game; carried out outside the engine (it may sit at the UAC prompt).
+#[derive(Debug, PartialEq)]
+pub enum Plan {
+    Url(String),
+    File(PathBuf),
+}
+
+pub struct Engine {
+    dir: PathBuf,
+    pub library: Option<Value>,
+    pub ops: Vec<Op>,
+    pub cursor: Cursor,
+    pub settings: Settings,
+    pub watcher: Watcher,
+    launch: BTreeMap<String, Binding>,
+    /// Files returned by the system dialog during this run: the page can only name them by token.
+    picked: HashMap<String, PathBuf>,
+    launching: bool,
+    /// Bumped when the library is replaced by hand (import, sign-out): a sync in flight gives up.
+    pub generation: u64,
+    /// Set when the user's own change was recorded: a sync should follow.
+    pub dirty: bool,
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+fn launch_view(file: &str, via_steam: bool, env: &Env) -> LaunchView {
+    let path = Path::new(file);
+    let target = folder::resolve_target(path, env);
+    let steam = target.as_ref().and_then(|t| t.exe.as_deref()).and_then(folder::steam_id_of).is_some();
+    LaunchView { path: file.into(), name: name_of(path), exists: path.exists(), watchable: target.is_some(), steam, via_steam }
+}
+
+/// The Steam app id behind a launch file, however it points at the game.
+fn app_id_of(target: &Target) -> Option<String> {
+    match (&target.exe, &target.dir) {
+        (Some(exe), _) => folder::steam_id_of(exe),
+        (None, Some(dir)) => folder::steam_id_of(&Path::new(dir).join("x").to_string_lossy()),
+        _ => None,
+    }
+}
+
+impl Engine {
+    pub fn open(dir: PathBuf, sys: Box<dyn Sys>) -> io::Result<Self> {
+        std::fs::create_dir_all(&dir)?;
+        let mut engine = Engine {
+            library: data::read_json(&dir.join("library.json"))?,
+            ops: data::read_json(&dir.join("ops.json"))?.unwrap_or_default(),
+            cursor: data::read_json(&dir.join("sync.json"))?.unwrap_or_default(),
+            settings: data::read_json(&dir.join("settings.json"))?.unwrap_or_default(),
+            launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
+            watcher: Watcher::load(dir.join("watch.json"), sys)?,
+            dir,
+            picked: HashMap::new(),
+            launching: false,
+            generation: 0,
+            dirty: false,
+        };
+        if engine.library.is_none() {
+            engine.cursor.modified_time = None; // whatever sync.json says, there is no copy of that file
+        }
+        Ok(engine)
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn save_ops(&mut self) -> io::Result<()> {
+        let limit = now_ms() - KEEP_SENT_MS;
+        self.ops.retain(|op| op.missing || op.sent_at.is_none_or(|t| t > limit));
+        data::write_json(&self.dir.join("ops.json"), &self.ops)
+    }
+
+    fn save_library(&self) -> io::Result<()> {
+        match &self.library {
+            Some(library) => data::write_json(&self.dir.join("library.json"), library),
+            None => Ok(()),
+        }
+    }
+
+    pub fn save_cursor(&self) -> io::Result<()> {
+        data::write_json(&self.dir.join("sync.json"), &self.cursor)
+    }
+
+    pub fn set_settings(&mut self, settings: Settings) -> io::Result<()> {
+        data::write_json(&self.dir.join("settings.json"), &settings)?;
+        self.settings = settings;
+        Ok(())
+    }
+
+    fn save_launch(&self) -> io::Result<()> {
+        data::write_json(&self.dir.join("launch.json"), &self.launch)
+    }
+
+    // ───────── views ─────────
+
+    /// `library.json` plus the operations still to be sent.
+    pub fn merged(&self) -> Value {
+        let mut merged = self.library.clone().unwrap_or_else(lib::skeleton);
+        for op in self.ops.iter().filter(|op| op.pending()) {
+            lib::apply(&mut merged, op);
+        }
+        merged
+    }
+
+    pub fn games(&self, merged: &Value, env: &Env) -> Vec<GameView> {
+        let mut acts: HashMap<&str, Vec<&Value>> = HashMap::new();
+        for act in lib::list(merged, "activities") {
+            acts.entry(lib::str_of(act, "gameId")).or_default().push(act);
+        }
+        lib::list(merged, "games")
+            .iter()
+            .map(|g| {
+                let id = lib::str_of(g, "id");
+                let acts = acts.get(id).map_or(&[][..], Vec::as_slice);
+                let text = |key| Some(lib::str_of(g, key).to_string()).filter(|s| !s.is_empty());
+                GameView {
+                    id: id.into(),
+                    title: lib::str_of(g, "title").into(),
+                    cover_url: lib::str_of(g, "coverUrl").into(),
+                    steam_app_id: text("steamAppId"),
+                    status: lib::status(acts),
+                    hours: lib::num_of(g, "totalPlaytimeDecimal").unwrap_or(0.0),
+                    rating: lib::num_of(g, "personalRating"),
+                    has_platinum: g.get("hasPlatinum").and_then(Value::as_bool).unwrap_or(false),
+                    platforms: lib::latest_platforms(acts.iter().copied())
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|p| p.as_str().map(String::from))
+                        .collect(),
+                    first_launch_at: lib::ms_of(g, "firstLaunchAt"),
+                    last_played_at: lib::ms_of(g, "lastPlayedAt"),
+                    created_at: lib::ms_of(g, "createdAt").unwrap_or(0),
+                    launch: self.launch.get(id).map(|b| launch_view(&b.path, b.via_steam, env)),
+                }
+            })
+            .collect()
+    }
+
+    fn sessions<'a>(&self, merged: &'a Value, keep: impl Fn(&'a Value) -> bool) -> Vec<SessionView> {
+        let pending: HashSet<&str> = self.ops.iter().filter(|op| op.pending()).map(Op::id).collect();
+        let mut out: Vec<SessionView> = lib::list(merged, "sessions")
+            .iter()
+            .filter(|s| keep(s))
+            .map(|s| {
+                let hours = lib::num_of(s, "durationDecimal").unwrap_or(0.0);
+                let ended_at = lib::ms_of(s, "savedAt");
+                SessionView {
+                    id: lib::str_of(s, "id").into(),
+                    game_id: lib::str_of(s, "gameId").into(),
+                    hours,
+                    day: lib::ms_of(s, "date").unwrap_or(0),
+                    started_at: ended_at.map(|end| end - (hours * 3_600_000.0) as i64),
+                    ended_at,
+                    pending: pending.contains(lib::str_of(s, "id")),
+                }
+            })
+            .collect();
+        out.sort_by_key(|s| std::cmp::Reverse(s.ended_at.unwrap_or(s.day)));
+        out
+    }
+
+    /// Sessions of the last 7 local days.
+    pub fn week(&self, merged: &Value, now: i64) -> Vec<SessionView> {
+        let first = lib::local(now).date_naive() - chrono::Days::new(6);
+        self.sessions(merged, |s| lib::ms_of(s, "date").is_some_and(|d| lib::local(d).date_naive() >= first))
+    }
+
+    pub fn game_sessions(&self, game_id: &str) -> Vec<SessionView> {
+        let merged = self.merged();
+        self.sessions(&merged, |s| lib::str_of(s, "gameId") == game_id)
+    }
+
+    pub fn timer(&self) -> Option<TimerView> {
+        self.watcher.timer.as_ref().map(|t| TimerView {
+            game_id: t.game_id.clone(),
+            started_at: t.started_at,
+            watching: self.watcher.watching(),
+            phase: if self.watcher.waiting() { "waiting" } else { "running" },
+        })
+    }
+
+    pub fn missing(&self) -> Vec<Missing> {
+        let mut out = Vec::new();
+        let mut with_sessions = HashSet::new();
+        for op in self.ops.iter().filter(|op| op.missing) {
+            if let Change::AddSession { session_id, game_id, started_at, ended_at, game } = &op.change {
+                with_sessions.insert(game_id.as_str());
+                out.push(Missing {
+                    session_id: session_id.clone(),
+                    title: lib::str_of(game, "title").into(),
+                    hours: (ended_at - started_at) as f64 / 3_600_000.0,
+                    ended_at: *ended_at,
+                });
+            }
+        }
+        // An added game that disappeared without any session of its own.
+        for op in self.ops.iter().filter(|op| op.missing) {
+            if let Change::AddGame { game } = &op.change {
+                if !with_sessions.contains(op.id()) {
+                    let at = lib::ms_of(game, "createdAt").unwrap_or(0);
+                    out.push(Missing { session_id: op.id().into(), title: lib::str_of(game, "title").into(), hours: 0.0, ended_at: at });
+                }
+            }
+        }
+        out
+    }
+
+    pub fn pending_count(&self) -> usize {
+        self.ops.iter().filter(|op| op.pending()).count()
+    }
+
+    pub fn resolve_missing(&mut self, add_back: bool) -> io::Result<()> {
+        if add_back {
+            for op in self.ops.iter_mut().filter(|op| op.missing) {
+                (op.missing, op.restore, op.sent_at) = (false, true, None);
+            }
+            self.dirty = true;
+        } else {
+            self.ops.retain(|op| !op.missing);
+        }
+        self.save_ops()
+    }
+
+    // ───────── launch files ─────────
+
+    pub fn pick(&mut self, path: PathBuf, env: &Env) -> Result<Picked, &'static str> {
+        if !folder::is_allowed_file(&path, cfg!(windows)) {
+            return Err("unsupported");
+        }
+        let target = folder::resolve_target(&path, env);
+        let steam_app_id = target.as_ref().and_then(app_id_of);
+        let in_steam = steam_app_id.is_some();
+        let title = target
+            .as_ref()
+            .and_then(|t| t.dir.as_deref())
+            .filter(|_| in_steam)
+            .map(|d| name_of(Path::new(d)))
+            .unwrap_or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+        let token = uuid::Uuid::new_v4().to_string();
+        let launch = launch_view(&path.to_string_lossy(), true, env);
+        self.picked.insert(token.clone(), path);
+        Ok(Picked { token, launch, suggested_title: title, steam_app_id })
+    }
+
+    fn picked_file(&self, token: &str) -> Result<String, &'static str> {
+        self.picked.get(token).map(|p| p.to_string_lossy().into_owned()).ok_or("failed")
+    }
+
+    fn has_game(&self, id: &str) -> bool {
+        lib::list(&self.merged(), "games").iter().any(|g| lib::str_of(g, "id") == id)
+    }
+
+    pub fn bind_file(&mut self, game_id: &str, token: &str, via_steam: bool) -> Result<(), &'static str> {
+        let path = self.picked_file(token)?;
+        if !self.has_game(game_id) {
+            return Err("failed");
+        }
+        self.launch.insert(game_id.into(), Binding { path, via_steam });
+        self.save_launch().map_err(|_| "failed")
+    }
+
+    pub fn set_via_steam(&mut self, game_id: &str, via_steam: bool) -> Result<(), &'static str> {
+        self.launch.get_mut(game_id).ok_or("missing")?.via_steam = via_steam;
+        self.save_launch().map_err(|_| "failed")
+    }
+
+    pub fn unbind_file(&mut self, game_id: &str) -> Result<(), &'static str> {
+        self.launch.remove(game_id);
+        self.save_launch().map_err(|_| "failed")
+    }
+
+    pub fn add_game(&mut self, title: &str, token: Option<&str>, via_steam: bool, steam_app_id: Option<&str>) -> Result<String, &'static str> {
+        let title = title.trim();
+        let steam = steam_app_id.filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()));
+        if title.is_empty() {
+            return Err("failed");
+        }
+        let path = token.map(|t| self.picked_file(t)).transpose()?;
+        let merged = self.merged();
+        let duplicate = lib::list(&merged, "games").iter().any(|g| {
+            lib::str_of(g, "title").trim().to_lowercase() == title.to_lowercase() || steam.is_some_and(|id| lib::str_of(g, "steamAppId") == id)
+        });
+        if duplicate {
+            return Err("duplicate");
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = self.watcher.now();
+        let mut game = json!({
+            "id": id,
+            "title": title,
+            "coverUrl": steam.map(|s| format!("https://cdn.akamai.steamstatic.com/steam/apps/{s}/library_600x900.jpg")).unwrap_or_default(),
+            "price": 0,
+            "totalPlaytimeDecimal": 0,
+            "hasPlatinum": false,
+            "createdAt": now,
+            "updatedAt": now,
+        });
+        if let Some(steam) = steam {
+            game["steamAppId"] = json!(steam);
+        }
+        self.record(Op::new(Change::AddGame { game })).map_err(|_| "failed")?;
+        if let Some(path) = path {
+            self.launch.insert(id.clone(), Binding { path, via_steam });
+            self.save_launch().map_err(|_| "failed")?;
+        }
+        Ok(id)
+    }
+
+    /// Adds an operation and writes the journal; on a write error nothing is changed.
+    fn record(&mut self, op: Op) -> io::Result<()> {
+        if self.ops.iter().any(|o| o.id() == op.id()) {
+            return Ok(());
+        }
+        self.ops.push(op);
+        lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
+        if let Err(e) = self.save_ops() {
+            self.ops.pop();
+            return Err(e);
+        }
+        self.dirty = true;
+        Ok(())
+    }
+
+    // ───────── timer and launch ─────────
+
+    fn busy(&self) -> bool {
+        self.watcher.timer.is_some() || self.launching
+    }
+
+    fn start(&mut self, game_id: &str) -> Result<i64, &'static str> {
+        let game = lib::list(&self.merged(), "games").iter().find(|g| lib::str_of(g, "id") == game_id).cloned().ok_or("failed")?;
+        let started_at = self.watcher.now();
+        self.watcher.timer = Some(Timer { game_id: game_id.into(), started_at, session_id: uuid::Uuid::new_v4().to_string(), game });
+        Ok(started_at)
+    }
+
+    /// A game without a file: the timer is stopped by hand.
+    pub fn start_timer(&mut self, game_id: &str) -> Result<(), &'static str> {
+        if self.busy() {
+            return Err("busy");
+        }
+        let started_at = self.start(game_id)?;
+        self.watcher.sync(Some(started_at));
+        Ok(())
+    }
+
+    /// Checks the bound file and remembers what runs already. Follow with `finish_play`.
+    pub fn prepare_play(&mut self, game_id: &str, env: &Env) -> Result<Plan, &'static str> {
+        if self.busy() {
+            return Err("busy");
+        }
+        let binding = self.launch.get(game_id).cloned().ok_or("missing")?;
+        let file = PathBuf::from(&binding.path);
+        if !file.exists() {
+            return Err("missing");
+        }
+        if !folder::is_allowed_file(&file, cfg!(windows)) {
+            return Err("unsupported");
+        }
+        let mut target = folder::resolve_target(&file, env);
+        // A Steam game started by its exe restarts itself through Steam: ask Steam for it instead.
+        let app_id = target.as_ref().filter(|_| binding.via_steam).and_then(|t| t.exe.as_deref()).and_then(folder::steam_id_of);
+        if let (Some(_), Some(t)) = (&app_id, &mut target) {
+            t.store = true;
+        }
+        // Before the start: what already runs in the game's folder is not the game.
+        self.watcher.prepare(game_id, target);
+        self.launching = true;
+        Ok(app_id.map_or(Plan::File(file), |id| Plan::Url(format!("steam://rungameid/{id}"))))
+    }
+
+    /// Starts the timer if the game was started (a refused UAC prompt leaves no timer).
+    pub fn finish_play(&mut self, game_id: &str, launched: Result<(), &'static str>) -> Result<(), &'static str> {
+        self.launching = false;
+        launched?;
+        let started_at = self.start(game_id)?;
+        if !self.watcher.track(game_id, started_at) {
+            self.watcher.sync(Some(started_at));
+        }
+        Ok(())
+    }
+
+    /// Writes the running timer as a session ending at `ended_at` and stops it. A failed write keeps the timer.
+    fn write_session(&mut self, ended_at: i64) -> io::Result<Option<Notice>> {
+        let Some(timer) = self.watcher.timer.clone() else { return Ok(None) };
+        let game = lib::list(&self.merged(), "games")
+            .iter()
+            .find(|g| lib::str_of(g, "id") == timer.game_id)
+            .cloned()
+            .unwrap_or_else(|| timer.game.clone());
+        let title = lib::str_of(&game, "title").to_string();
+        let ended_at = ended_at.max(timer.started_at);
+        self.record(Op::new(Change::AddSession {
+            session_id: timer.session_id,
+            game_id: timer.game_id,
+            started_at: timer.started_at,
+            ended_at,
+            game,
+        }))?;
+        self.watcher.timer = None;
+        let hours = (ended_at - timer.started_at) as f64 / 3_600_000.0;
+        Ok(Some(Notice::new("session_saved", json!({ "title": title, "hours": hours }))))
+    }
+
+    pub fn stop_timer(&mut self) -> Result<Option<Notice>, &'static str> {
+        let notice = self.write_session(self.watcher.now()).map_err(|_| "failed")?;
+        self.watcher.sync(None);
+        Ok(notice)
+    }
+
+    pub fn discard_timer(&mut self) {
+        self.watcher.timer = None;
+        self.watcher.sync(None);
+    }
+
+    fn title_of_timer(&self) -> String {
+        self.watcher.timer.as_ref().map(|t| lib::str_of(&t.game, "title").to_string()).unwrap_or_default()
+    }
+
+    /// Acts on what the watcher found. An event stays in `watch.json` until its session is written.
+    fn process_events(&mut self) -> Vec<Notice> {
+        let mut notices = Vec::new();
+        let events = self.watcher.events();
+        if events.is_empty() {
+            return notices;
+        }
+        for event in events {
+            let ours = |started: i64, timer: &Option<Timer>| timer.as_ref().is_some_and(|t| t.started_at == started);
+            match event {
+                Event::Closed { started_at, ended_at, .. } if ours(started_at, &self.watcher.timer) => {
+                    match self.write_session(ended_at) {
+                        Ok(notice) => notices.extend(notice),
+                        Err(_) => return notices, // try again on the next tick
+                    }
+                    self.watcher.sync(None);
+                }
+                Event::NotDetected { started_at, .. } if ours(started_at, &self.watcher.timer) => {
+                    notices.push(Notice::new("not_detected", json!({ "title": self.title_of_timer() })));
+                }
+                Event::Resumed { game_id, started_at } => match &self.watcher.timer {
+                    None => {
+                        if self.start(&game_id).is_ok() {
+                            if let Some(t) = &mut self.watcher.timer {
+                                t.started_at = started_at;
+                            }
+                            notices.push(Notice::new("resumed", json!({ "title": self.title_of_timer() })));
+                        } else {
+                            self.watcher.sync(None);
+                        }
+                    }
+                    Some(t) => {
+                        let current = t.started_at;
+                        self.watcher.sync(Some(current));
+                    }
+                },
+                _ => {}
+            }
+        }
+        self.watcher.clear_events();
+        notices
+    }
+
+    /// Once a second.
+    pub fn tick(&mut self) -> Vec<Notice> {
+        self.watcher.tick();
+        self.process_events()
+    }
+
+    /// At startup: go on where `watch.json` left off.
+    pub fn resume(&mut self) -> Vec<Notice> {
+        self.watcher.resume();
+        self.process_events()
+    }
+
+    // ───────── import and sync ─────────
+
+    /// Returns the number of games. The former library is kept in `snapshots`.
+    pub fn import(&mut self, text: &str) -> Result<usize, &'static str> {
+        let library = lib::validate(text)?;
+        let count = lib::list(&library, "games").len();
+        self.keep_old_library().map_err(|_| "failed")?;
+        // First forget which Drive file the old copy was: Drive must win over an imported one.
+        self.cursor.modified_time = None;
+        self.cursor.from_import = true;
+        self.save_cursor().map_err(|_| "failed")?;
+        self.library = Some(library);
+        self.save_library().map_err(|_| "failed")?;
+        lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
+        self.save_ops().map_err(|_| "failed")?;
+        self.generation += 1;
+        Ok(count)
+    }
+
+    fn keep_old_library(&self) -> io::Result<()> {
+        match &self.library {
+            Some(old) => data::snapshot(&self.dir, &serde_json::to_vec(old)?),
+            None => Ok(()),
+        }
+    }
+
+    /// The sent operations of another account say nothing about this one's file.
+    pub fn use_account(&mut self, email: &str) -> io::Result<()> {
+        if self.cursor.account.as_deref() == Some(email) {
+            return Ok(());
+        }
+        if self.cursor.account.is_some() {
+            self.ops.retain(|op| op.sent_at.is_none());
+            self.save_ops()?;
+            // The other account's library gives way like an imported one: kept in snapshots, with a notice.
+            self.cursor = Cursor { from_import: true, ..Cursor::default() };
+            self.generation += 1;
+        }
+        self.cursor.account = Some(email.into());
+        self.save_cursor()
+    }
+
+    /// Takes the file downloaded from Drive as the new library. Returns true when it replaced an imported one.
+    pub fn adopt(&mut self, text: &str, library: Value, file_id: &str, modified_time: &str) -> io::Result<bool> {
+        let changed = self.cursor.modified_time.as_deref() != Some(modified_time) || self.cursor.file_id.as_deref() != Some(file_id);
+        if changed {
+            data::snapshot(&self.dir, text.as_bytes())?;
+        }
+        let mut replaced = false;
+        if self.cursor.from_import {
+            let same = |v: &Value| {
+                let mut v = v.clone();
+                if let Some(o) = v.as_object_mut() {
+                    o.remove("exportedAt");
+                }
+                v
+            };
+            replaced = self.library.as_ref().is_some_and(|old| same(old) != same(&library));
+            if replaced {
+                self.keep_old_library()?;
+            }
+        }
+        // Order matters: the library, then the journal, and only then the version they stand for.
+        self.library = Some(library);
+        self.save_library()?;
+        lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
+        self.save_ops()?;
+        self.cursor.file_id = Some(file_id.into());
+        self.cursor.modified_time = Some(modified_time.into());
+        self.cursor.from_import = false;
+        self.save_cursor()?;
+        Ok(replaced)
+    }
+
+    /// The downloaded library with the pending operations in it, and their ids. None: nothing to send.
+    pub fn build_upload(&self, now: i64) -> Option<(Value, Vec<String>)> {
+        let ids: Vec<String> = self.ops.iter().filter(|op| op.pending()).map(|op| op.id().to_string()).collect();
+        if ids.is_empty() {
+            return None;
+        }
+        let mut body = self.merged();
+        body["exportedAt"] = json!(now);
+        Some((body, ids))
+    }
+
+    /// After a successful upload. `keep`: the body is still what the library should be.
+    pub fn commit(&mut self, body: Value, ids: &[String], file_id: &str, modified_time: &str, keep: bool) -> io::Result<()> {
+        if keep {
+            self.library = Some(body);
+            self.save_library()?;
+        }
+        let now = now_ms();
+        for op in self.ops.iter_mut().filter(|op| ids.iter().any(|id| id == op.id())) {
+            op.sent_at = Some(now);
+            (op.missing, op.restore) = (false, false);
+        }
+        self.save_ops()?;
+        if keep {
+            self.cursor.file_id = Some(file_id.into());
+            self.cursor.modified_time = Some(modified_time.into());
+            self.cursor.from_import = false;
+            self.save_cursor()?;
+        }
+        Ok(())
+    }
+}
