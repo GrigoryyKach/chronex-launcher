@@ -657,7 +657,9 @@ impl Engine {
             Some(from) => from == status,
             None => !done_before && lib::status(&acts) == status,
         };
-        if same {
+        // While its timer runs, Done or Dropped is said again: the session would turn the month back to Playing.
+        let running = matches!(status, "DONE" | "DROPPED") && self.watcher.timer.as_ref().is_some_and(|t| t.game_id == game_id);
+        if same && !running {
             return Ok(());
         }
         let change = Change::SetStatus { game_id: game_id.into(), status: status.into(), from, at, id: uuid::Uuid::new_v4().to_string() };

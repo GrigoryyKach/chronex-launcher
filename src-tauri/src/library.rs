@@ -315,6 +315,8 @@ fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, 
                 }
                 changed = true;
             }
+            // Chosen again while a session ran: the date of the choice is what makes it outlast the session.
+            changed |= from == Some(status) && current == Some(status);
         }
         None => {
             acts.push(json!({
@@ -435,9 +437,9 @@ pub fn apply(lib: &mut Value, op: &Op) {
             let act = acts.iter_mut().find(|a| str_of(a, "gameId") == game_id && year_month(a) == month);
             match act.and_then(Value::as_object_mut) {
                 Some(act) => {
-                    // Finished or dropped on the site after this session ended: that stays.
+                    // Finished or dropped while the session ran, or on the site since: that stays.
                     let status = act.get("status").and_then(Value::as_str);
-                    if !(matches!(status, Some("DONE" | "DROPPED")) && changed_at > end as f64) {
+                    if !(matches!(status, Some("DONE" | "DROPPED")) && changed_at > *started_at as f64) {
                         act.insert("status".into(), json!("PLAYING"));
                     }
                     set_max(act, "lastPlayedAt", end);

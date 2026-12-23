@@ -1296,3 +1296,43 @@ fn a_deletion_taken_back_by_loading_a_file_brings_the_unsent_hour_back() {
     assert!(!ids(&merged, "sessions").contains(&"s0".to_string()));
     assert_eq!(rig.engine().pending_count(), 2);
 }
+
+#[test]
+fn done_or_dropped_during_a_session_outlasts_it() {
+    let during = |rig: &Rig, status: &str| {
+        rig.engine().start_timer("g1").unwrap();
+        rig.fake.advance(HOUR / 2);
+        rig.engine().set_status("g1", status).unwrap();
+        rig.fake.advance(HOUR / 2);
+        rig.engine().stop_timer().unwrap().unwrap();
+    };
+    for status in ["DONE", "DROPPED"] {
+        let rig = synced(site_file());
+        during(&rig, status);
+        assert_eq!(view(&rig).1, status);
+        // The site has a fresher file meanwhile: the order of the journal holds there too.
+        let mut site = site_file();
+        site["games"][0]["title"] = json!("Renamed there");
+        rig.cloud().write(site.to_string());
+        rig.sync().unwrap();
+        let out = rig.cloud().json();
+        assert_eq!((&out["activities"][0]["status"], out["activities"].as_array().unwrap().len()), (&json!(status), 1));
+        assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
+        // A session started afterwards is playing again.
+        rig.fake.advance(1000);
+        rig.play("g1");
+        assert_eq!(view(&rig).1, "PLAYING");
+    }
+
+    // A replay finished during its session, and finished once more in the same month.
+    let rig = synced(finished_last_year());
+    during(&rig, "DONE");
+    assert_eq!(view(&rig), is("DONE", "DONE", 2, true, false));
+    rig.fake.advance(1000);
+    during(&rig, "DONE");
+    assert_eq!(view(&rig), is("DONE", "DONE", 2, true, false));
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["activities"][1]["status"], "DONE");
+    assert_eq!(out["games"][0]["finishDateAt"], 1000);
+}
