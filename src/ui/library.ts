@@ -2,7 +2,7 @@ import { api, type GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { duration, lang, t } from '../i18n.ts';
-import { go, run, ui, type Filter, type Sort } from '../store.ts';
+import { go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover } from './bits.ts';
 import { addGameDialog } from './dialogs.ts';
 
@@ -46,7 +46,7 @@ export function libraryView(): HTMLElement {
 function card(g: GameView): HTMLElement {
   const busy = !!ui.state!.timer;
   return h('li', { class: 'card' },
-    h('button', { type: 'button', class: 'card-open', 'data-k': `card-${g.id}`, title: g.title, onclick: () => go({ view: 'play', selected: g.id }) },
+    h('button', { type: 'button', class: 'card-open', 'data-k': `card-${g.id}`, title: g.title, onclick: () => openGame(g.id) },
       cover(g),
       h('span', { class: 'card-title' }, g.title),
       h('span', { class: 'card-meta' },
@@ -56,6 +56,6 @@ function card(g: GameView): HTMLElement {
           : h('span', { class: `s-${g.status}` }, t(`status.${g.status}`)))),
     g.launch?.exists && h('button', {
       type: 'button', class: 'card-play', 'data-k': `card-play-${g.id}`, 'aria-label': t('lib.playCard', { title: g.title }), disabled: busy,
-      onclick: () => { go({ view: 'play', selected: g.id }); void run(api.play(g.id)); },
+      onclick: () => { openGame(g.id); void run(api.play(g.id)); },
     }, icon(icons.play)));
 }

@@ -18,6 +18,14 @@
   --time: #9b5cf6;
   --time-ink: #c0a0fb;
   --time-dim: #8352d6;
+  /* the playtime map: empty, then one violet hue getting brighter (checked with the dataviz validator, --ordinal) */
+  --heat-0: #1d232c;
+  --heat-1: #503695;
+  --heat-2: #6c44c0;
+  --heat-3: #895af0;
+  --heat-4: #b08cfc;
+  --heat-5: #e2d3ff;
+  --plate: #0d1117e6;
   --done: #3dd68c;
   --gold: #f5c518;
   --dropped: #ff6b6b;
@@ -38,7 +46,7 @@
   --text-l: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.875rem;
-  --text-clock: 3.5rem;
+  --text-clock: 2.75rem;
 
   --space-1: 4px;
   --space-2: 8px;

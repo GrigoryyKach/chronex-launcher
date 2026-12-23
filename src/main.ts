@@ -1,14 +1,15 @@
-// The window: top bar, the current screen, the day strip. Everything redraws from `AppState`.
+// The window: top bar and the current screen. Everything redraws from `AppState`.
 import { api, now, onNotice, onState, windowAction, type AppState, type Notice } from './api.ts';
-import { midnight } from './day.ts';
+import { midnight } from './days.ts';
 import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
-import { current, go, readHash, run, setRender, setToast, toast, ui } from './store.ts';
+import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui } from './store.ts';
 import { button } from './ui/bits.ts';
-import { daybar, tickDaybar } from './ui/daybar.ts';
+import { dashboardView } from './ui/dashboard.ts';
+import { gameView } from './ui/game.ts';
 import { found, libraryView } from './ui/library.ts';
-import { playView, shelfStep } from './ui/play.ts';
+import { hideTip } from './ui/map.ts';
 import { settingsView } from './ui/settings.ts';
 
 const app = document.getElementById('app')!;
@@ -24,7 +25,7 @@ const search = () => h('label', { class: 'search' }, icon(icons.search), h('inpu
   oninput: (e: Event) => { const q = (e.target as HTMLInputElement).value; go({ query: q, view: q ? 'library' : ui.view }); },
   onkeydown: (e: KeyboardEvent) => {
     const first = e.key === 'Enter' && ui.state && found()[0];
-    if (first) go({ query: '', view: 'play', selected: first.id });
+    if (first) openGame(first.id);
     if (e.key === 'Escape') { e.preventDefault(); go({ query: '' }); (e.target as HTMLElement).blur(); }
   },
 }));
@@ -46,15 +47,27 @@ function syncChip(s: AppState): HTMLElement {
     icon(glyph), h('span', { class: 'sync-text' }, label));
 }
 
+/** The running timer, on every screen but that game's own page. */
+function running(s: AppState): HTMLElement | null {
+  const timer = s.timer;
+  if (!timer || (ui.view === 'game' && ui.selected === timer.gameId)) return null;
+  const title = titleOf(timer.gameId);
+  return h('button', { type: 'button', class: 'running-chip', 'data-k': 'running', title, onclick: () => openGame(timer.gameId) },
+    icon(icons.timer),
+    h('span', { class: 'running-title' }, title),
+    h('span', { class: 'num', 'data-clock': timer.startedAt }, clock(now() - timer.startedAt)));
+}
+
 function topbar(s: AppState | null): HTMLElement {
-  const tab = (view: 'play' | 'library') => h('button', {
-    type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view }),
+  const tab = (view: 'dashboard' | 'library') => h('button', {
+    type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view, query: '', back: [] }),
   }, t(`nav.${view}`));
-  return h('header', { class: 'topbar', 'data-tauri-drag-region': true },
+  return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
     h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
-    h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('play'), tab('library')),
+    h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library')),
     h('div', { class: 'drag', 'data-tauri-drag-region': true }),
     search(),
+    s && running(s),
     s && syncChip(s),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
@@ -85,46 +98,29 @@ function screen(): HTMLElement {
   if (!ui.state) {
     return loadError
       ? h('div', { class: 'first' }, h('h1', {}, t('load.error')), button('retry', t('load.retry'), () => void load(), { cls: 'primary big', icon: icons.refresh }))
-      : h('div', { class: 'loading', role: 'status', 'aria-label': t('load.label') },
-        h('div', { class: 'stage' }, h('div', { class: 'console' }, h('div', { class: 'skeleton title' }), h('div', { class: 'skeleton line' }), h('div', { class: 'skeleton key-shape' }), h('div', { class: 'skeleton lines' })), h('div', { class: 'skeleton art' })),
-        h('div', { class: 'skeleton shelf-shape' }));
+      : h('div', { class: 'page', role: 'status', 'aria-label': t('load.label') }, h('div', { class: 'page-col loading' },
+        h('div', { class: 'skeleton mid' }), h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton tall' })));
   }
   if (ui.view === 'settings') return settingsView();
   if (ui.view === 'library') return libraryView();
-  return playView(current());
+  const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
+  return game ? gameView(game) : dashboardView();
 }
-
-/** Arrows only when the covers do not fit the row. */
-function fitShelf(): void {
-  const shelf = app.querySelector<HTMLElement>('.shelf');
-  const items = shelf?.querySelectorAll<HTMLElement>('li');
-  if (!shelf || !items?.length) return;
-  const width = items[items.length - 1].getBoundingClientRect().right - items[0].getBoundingClientRect().left;
-  shelf.classList.toggle('fits', width + 8 <= shelf.clientWidth);
-}
-addEventListener('resize', fitShelf);
-
-let shown = '';
 
 function render(): void {
   const s = ui.state;
   if (s) setLang(s.settings.language);
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
-  const selected = s && ui.view === 'play' ? current()?.id : undefined;
 
-  const next = h('div', {}, topbar(s), s && missingBanner(s), h('main', {}, screen()), s && daybar(selected));
+  const next = h('div', {}, topbar(s), s && missingBanner(s), h('main', {}, screen()));
   morph(root, next);
-  fitShelf();
+  // A label must not outlive the square or bar it points at.
+  if (ui.view !== 'dashboard') hideTip();
 
-  // Scroll the shelf only when the choice changes, never under the user's own scrolling.
-  if ((selected ?? '') !== shown) {
-    shown = selected ?? '';
-    if (selected) app.querySelector(`[data-k="shelf-${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
   if (focused && !document.querySelector('dialog')) {
-    // The control may be gone or disabled now: fall back to the neighbour arrow or the big key.
+    // The control may be gone or disabled now: fall back to its neighbour or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
-    const neighbour: Record<string, string> = { 'day-next': 'day-prev', 'day-prev': 'day-next', 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all' };
+    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key' };
     const target = again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${neighbour[focused] ?? 'key'}"]`);
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   }
@@ -133,7 +129,7 @@ function render(): void {
 setRender(render);
 setToast((text, error) => {
   const box = h('div', { class: `toast ${error ? 'error' : ''}` }, h('p', {}, text));
-  box.append(button(`toast-${Math.random().toString(36).slice(2)}`, t('notice.close'), () => box.remove(), { cls: 'ghost arrow small', icon: icons.close, iconOnly: true }));
+  box.append(button(`toast-${Math.random().toString(36).slice(2)}`, t('notice.close'), () => box.remove(), { cls: 'ghost square', icon: icons.close, iconOnly: true }));
   toasts.append(box);
   while (toasts.children.length > 3) toasts.firstChild!.remove();
   if (!error) setTimeout(() => box.remove(), 5000); // errors stay until dismissed
@@ -158,26 +154,23 @@ async function load(): Promise<void> {
 
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); searchBox().focus(); searchBox().select(); return; }
-  if (ui.view !== 'play' || !ui.state?.games.length || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog')) return;
-  const on = document.activeElement as HTMLElement | null;
-  // Arrows change the game from the body, the shelf or the key; other controls keep their own keys.
-  const free = !on || on === document.body || /^(shelf-|key$)/.test(on.dataset.k ?? '');
-  if (!free) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); shelfStep(e.key === 'ArrowLeft' ? -1 : 1, true); }
-  if (e.key === 'Enter' && (!on || on === document.body)) { e.preventDefault(); app.querySelector<HTMLElement>('[data-k="key"]')?.click(); }
+  if (ui.view !== 'game' || e.ctrlKey || e.metaKey || document.querySelector('dialog')) return;
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'checkbox';
+  if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Escape' && !typing && !e.defaultPrevented)) { e.preventDefault(); goBack(); }
 });
 addEventListener('hashchange', () => { readHash(); render(); });
 
 let today = midnight(now());
+let seconds = 0;
 setInterval(() => {
   if (!ui.state) return;
   for (const el of app.querySelectorAll<HTMLElement>('[data-clock]')) el.textContent = clock(now() - Number(el.dataset.clock));
-  if (midnight(now()) !== today) { today = midnight(now()); render(); return; }
-  const bar = app.querySelector<HTMLElement>('.daybar');
-  if (bar) tickDaybar(bar);
+  if (midnight(now()) !== today) { today = midnight(now()); invalidate(); render(); return; }
+  // Today's square and the sums grow with the running timer.
+  if (ui.state.timer && ui.view === 'dashboard' && ++seconds % 30 === 0) render();
 }, 1000);
 
 readHash();
-void onState(state => { ui.state = state; render(); });
+void onState(state => { ui.state = state; invalidate(); render(); });
 void onNotice(notice);
 void load();

@@ -17,6 +17,8 @@ export interface GameView {
   hours: number; rating?: number; hasPlatinum: boolean; platforms: string[];
   firstLaunchAt?: number; lastPlayedAt?: number; createdAt: number;
   launch: LaunchView | null;
+  finishedAt?: number;
+  doneLocked: boolean; // Done in an earlier month: another status would not take effect
 }
 export interface SessionView {
   id: string; gameId: string; hours: number;
@@ -35,9 +37,21 @@ export interface SyncView {
 export interface Settings { language: 'en' | 'ru' | 'uk'; whenPlaying: 'tray' | 'minimize' | 'stay'; closeToTray: boolean }
 export interface AppState {
   version: string; platform: 'windows' | 'linux';
-  games: GameView[]; week: SessionView[];
+  games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
 }
+export interface Dashboard {
+  days: { day: number; hours: number }[];
+  week: number; prevWeek: number; year: number; total: number;
+  streak: number; bestStreak: number;
+  doneThisYear: number; platinum: number;
+  mostPlayed: { all: GameHours[]; year: GameHours[] };
+  recent: SessionView[];
+  hoursOfDay: number[];
+  onThisDay: { gameId: string; event: 'firstLaunch' | 'firstFinish' | 'lastPlayed'; year: number }[];
+}
+export interface GameHours { gameId: string; hours: number }
+export interface GamePatch { title?: string; coverUrl?: string; rating?: number }
 export interface Picked { token: string; launch: LaunchView; suggestedTitle: string; steamAppId?: string }
 export interface Notice { code: string; params?: Record<string, string | number> }
 
@@ -73,8 +87,12 @@ export const api = {
   bindFile: (gameId: string, token: string, viaSteam: boolean) => call('bind_file', { gameId, token, viaSteam }),
   setViaSteam: (gameId: string, viaSteam: boolean) => call('set_via_steam', { gameId, viaSteam }),
   unbindFile: (gameId: string) => call('unbind_file', { gameId }),
-  addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined) =>
-    call<string>('add_game', { title, token, viaSteam, steamAppId }),
+  addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined, coverUrl: string | undefined) =>
+    call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
+  dashboard: () => call<Dashboard>('dashboard'),
+  dayGames: (day: number) => call<GameHours[]>('day_games', { day }),
+  editGame: (gameId: string, patch: GamePatch) => call('edit_game', { gameId, patch }),
+  setStatus: (gameId: string, status: Status) => call('set_status', { gameId, status }),
   play: (gameId: string) => call('play', { gameId }),
   startTimer: (gameId: string) => call('start_timer', { gameId }),
   stopTimer: () => call('stop_timer'),

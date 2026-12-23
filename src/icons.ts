@@ -5,8 +5,6 @@ import minimize from 'lucide-static/icons/minus.svg?raw';
 import close from 'lucide-static/icons/x.svg?raw';
 import search from 'lucide-static/icons/search.svg?raw';
 import settings from 'lucide-static/icons/settings.svg?raw';
-import left from 'lucide-static/icons/chevron-left.svg?raw';
-import right from 'lucide-static/icons/chevron-right.svg?raw';
 import cloud from 'lucide-static/icons/cloud.svg?raw';
 import cloudCheck from 'lucide-static/icons/cloud-check.svg?raw';
 import cloudOff from 'lucide-static/icons/cloud-off.svg?raw';
@@ -24,8 +22,11 @@ import external from 'lucide-static/icons/external-link.svg?raw';
 import login from 'lucide-static/icons/log-in.svg?raw';
 import logout from 'lucide-static/icons/log-out.svg?raw';
 import heart from 'lucide-static/icons/heart.svg?raw';
+import back from 'lucide-static/icons/arrow-left.svg?raw';
+import pencil from 'lucide-static/icons/pencil.svg?raw';
+import image from 'lucide-static/icons/image.svg?raw';
 
 export const icons = {
-  play, square, maximize: square, minimize, close, search, settings, left, right, cloud, cloudCheck, cloudOff, cloudAlert,
+  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

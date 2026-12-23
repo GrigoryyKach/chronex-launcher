@@ -1,20 +1,26 @@
-// What the screens share: the last AppState, what is selected, and how a command reports an error.
-import { api, now, type AppState, type GameView } from './api.ts';
-import { midnight } from './day.ts';
+// What the screens share: the last AppState, where the user is, and how a command reports an error.
+import { api, now, type AppState } from './api.ts';
+import { midnight, type Period } from './days.ts';
 import { t, type Key } from './i18n.ts';
 
-export type View = 'play' | 'library' | 'settings';
+export type View = 'dashboard' | 'library' | 'game' | 'settings';
 export type Filter = 'all' | 'ready' | 'PLAYING' | 'PLANS' | 'DONE' | 'DROPPED';
 export type Sort = 'last' | 'hours' | 'title';
+interface Origin { view: View; selected: string; query: string; scroll: number; focus?: string }
 
 export const ui = {
   state: null as AppState | null,
-  view: 'play' as View,
+  view: 'dashboard' as View,
   selected: '',
   filter: 'all' as Filter,
   sort: 'last' as Sort,
   query: '',
-  dayBack: 0,
+  period: 'last' as Period,
+  cursor: 0, // the day of the map that holds the tab stop
+  day: 0, // the chosen day, 0 = none
+  topAll: false,
+  allSessions: false,
+  back: [] as Origin[],
   missingOpen: false,
   signingIn: false,
 };
@@ -26,7 +32,7 @@ export const setRender = (fn: () => void) => { render = fn; };
 export function readHash(): void {
   const [view, query] = location.hash.slice(1).split('?');
   const p = new URLSearchParams(query);
-  ui.view = view === 'library' || view === 'settings' ? view : 'play';
+  ui.view = view === 'library' || view === 'settings' || view === 'game' ? view : 'dashboard';
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
@@ -35,40 +41,70 @@ export function readHash(): void {
 export function go(patch: Partial<typeof ui>): void {
   Object.assign(ui, patch);
   const p = new URLSearchParams();
-  if (ui.view === 'play' && ui.selected) p.set('game', ui.selected);
+  if (ui.view === 'game') p.set('game', ui.selected);
   if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);
   render();
 }
 
-/** Games with a launch file first, then by last launch. */
-export function shelfOrder(games: GameView[]): GameView[] {
-  return [...games].sort((a, b) => Number(!!b.launch) - Number(!!a.launch)
-    || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || b.createdAt - a.createdAt);
+const scroller = () => document.querySelector<HTMLElement>('main [data-scroll]');
+
+/** A game's page, remembering where it was opened from. */
+export function openGame(id: string): void {
+  if (ui.view === 'game' && ui.selected === id) return;
+  ui.back.push({ view: ui.view, selected: ui.selected, query: ui.query, scroll: scroller()?.scrollTop ?? 0, focus: (document.activeElement as HTMLElement | null)?.dataset.k });
+  go({ view: 'game', selected: id, query: '', allSessions: false });
+  document.querySelector<HTMLElement>('[data-k="key"]')?.focus({ preventScroll: true });
 }
 
-/** The chosen game, else the one being timed, else the first on the shelf. */
-export function current(): GameView | undefined {
-  const s = ui.state!;
-  return s.games.find(g => g.id === ui.selected)
-    ?? s.games.find(g => g.id === s.timer?.gameId)
-    ?? shelfOrder(s.games)[0];
+export function goBack(): void {
+  const from = ui.back.pop();
+  go(from ? { view: from.view, selected: from.selected, query: from.query, allSessions: false } : { view: 'dashboard' });
+  const box = scroller();
+  if (box && from) box.scrollTop = from.scroll;
+  if (from?.focus) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(from.focus)}"]`)?.focus({ preventScroll: true });
 }
 
-export const titleOf = (id: string) => ui.state?.games.find(g => g.id === id)?.title ?? '';
+export const gameOf = (id: string) => ui.state?.games.find(g => g.id === id);
+export const titleOf = (id: string) => gameOf(id)?.title ?? '';
 export const today = () => midnight(now());
+
+// Answers that follow the state: asked again after every `state` event, drawn from the last one meanwhile.
+let version = 0;
+export const invalidate = () => { version++; };
+const answers = new Map<string, { version: number; value?: unknown }>();
+
+export function cached<T>(key: string, ask: () => Promise<T>): T | 'error' | undefined {
+  const entry = answers.get(key) ?? { version: -1 };
+  answers.set(key, entry);
+  if (entry.version !== version) {
+    entry.version = version;
+    const keep = (value: unknown) => {
+      if (JSON.stringify(value) === JSON.stringify(entry.value)) return;
+      entry.value = value;
+      render();
+    };
+    void ask().then(keep, () => keep('error'));
+  }
+  return entry.value as T | 'error' | undefined;
+}
 
 let toastHost: (text: string, error: boolean) => void = () => {};
 export const setToast = (fn: typeof toastHost) => { toastHost = fn; };
 export const toast = (text: string, error = false) => toastHost(text, error);
+
+/** A command's error code as a sentence. */
+export function errorText(e: unknown): string {
+  const key = `err.${String(e)}` as Key;
+  return t(key) === key ? t('err.failed') : t(key);
+}
 
 /** Runs a command; a rejected one becomes a readable message. Resolves to undefined on failure. */
 export async function run<T>(command: Promise<T>): Promise<T | undefined> {
   try {
     return await command;
   } catch (e) {
-    const key = `err.${String(e)}` as Key;
-    toast(t(key) === key ? t('err.failed') : t(key), true);
+    toast(errorText(e), true);
     return undefined;
   }
 }

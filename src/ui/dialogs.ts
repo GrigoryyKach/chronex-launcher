@@ -1,9 +1,9 @@
 // Native <dialog>: focus trap and Esc come with it.
-import { api, type Picked } from '../api.ts';
+import { api, type GamePatch, type GameView, type Picked } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { t, type Key } from '../i18n.ts';
-import { go, run } from '../store.ts';
+import { t } from '../i18n.ts';
+import { errorText, openGame, run } from '../store.ts';
 import { button } from './bits.ts';
 
 function open(title: string, ...body: Node[]): HTMLDialogElement {
@@ -28,6 +28,65 @@ export function confirmDiscard(): void {
       button('discard-yes', t('discard.yes'), () => { dialog.close(); void run(api.discardTimer()); }, { cls: 'danger' })));
 }
 
+/** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */
+async function toJpeg(file: File): Promise<string> {
+  const picture = await createImageBitmap(file);
+  let scale = Math.min(1, 600 / picture.width, 900 / picture.height);
+  const canvas = document.createElement('canvas');
+  for (let quality = 0.86; ; quality > 0.5 ? (quality -= 0.12) : (scale *= 0.8)) {
+    canvas.width = Math.max(1, Math.round(picture.width * scale));
+    canvas.height = Math.max(1, Math.round(picture.height * scale));
+    canvas.getContext('2d')!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL('image/jpeg', quality);
+    if (url.length <= 150 * 1024) return url;
+  }
+}
+
+/** Link, file or nothing, with a 2:3 preview. `value()` is what to save. */
+function coverField(initial: string): { el: HTMLElement; value: () => string } {
+  let value = initial;
+  const preview = h('div', { class: 'preview' });
+  const note = h('p', { class: 'hint', role: 'status' });
+  const link = h('input', { type: 'url', 'data-k': 'cover-url', autocomplete: 'off', spellcheck: 'false', maxlength: 2000, placeholder: 'https://', value: initial.startsWith('data:') ? '' : initial });
+  const file = h('input', { type: 'file', accept: 'image/*', 'data-k': 'cover-input', hidden: true });
+  const remove = button('cover-remove', t('cover.remove'), () => { link.value = ''; set(''); file.value = ''; }, { cls: 'ghost' });
+
+  const set = (next: string) => {
+    value = next;
+    remove.disabled = !next;
+    note.textContent = /^data:image\/(jpeg|png|webp);/.test(next) ? t('cover.fromFile') : '';
+    preview.replaceChildren(h('span', {}, t('cover.none')));
+    if (!next) return;
+    const img = h('img', { src: next, alt: t('cover.preview') });
+    img.addEventListener('error', () => {
+      if (value !== next) return;
+      img.remove();
+      note.textContent = t('cover.broken');
+    });
+    preview.append(img);
+  };
+  link.addEventListener('input', () => set(link.value.trim()));
+  file.addEventListener('change', async () => {
+    const picked = file.files?.[0];
+    if (!picked) return;
+    try {
+      set(await toJpeg(picked));
+      link.value = '';
+    } catch {
+      note.textContent = t('cover.broken');
+    }
+  });
+  set(initial);
+  return {
+    el: h('div', { class: 'cover-field' }, preview,
+      h('div', {},
+        h('label', { class: 'field' }, h('span', {}, t('cover.link')), link),
+        h('div', { class: 'actions' }, button('cover-file', t('cover.file'), () => file.click(), { icon: icons.image }), remove),
+        file, note)),
+    value: () => value,
+  };
+}
+
 export function addGameDialog(): void {
   let picked: Picked | null = null;
   const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off', autofocus: true });
@@ -35,6 +94,7 @@ export function addGameDialog(): void {
   const steamRow = h('label', { class: 'check', hidden: true }, viaSteam, h('span', {}, t('file.steam')));
   const fileName = h('p', { class: 'muted' }, t('add.fileOptional'));
   const error = h('p', { class: 'error', role: 'alert' });
+  const picture = coverField('');
   const choose = button('add-file', t('add.file'), async () => {
     const next = await run(api.pickFile());
     if (!next) return;
@@ -52,11 +112,11 @@ export function addGameDialog(): void {
     if (!title) { error.textContent = t('add.needName'); name.focus(); return; }
     save.disabled = true;
     try {
-      const id = await api.addGame(title, picked?.token, !!picked?.launch.steam && viaSteam.checked, picked?.steamAppId);
+      const id = await api.addGame(title, picked?.token, !!picked?.launch.steam && viaSteam.checked, picked?.steamAppId, picture.value() || undefined);
       dialog.close();
-      go({ view: 'play', selected: id });
+      openGame(id);
     } catch (err) {
-      error.textContent = t(String(err) === 'duplicate' ? 'err.duplicate' : ('err.failed' as Key));
+      error.textContent = errorText(err);
       save.disabled = false;
     }
   };
@@ -65,6 +125,44 @@ export function addGameDialog(): void {
     h('form', { onsubmit: submit, novalidate: true },
       h('div', { class: 'field' }, choose, fileName),
       h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
-      steamRow, error,
+      steamRow, picture.el, error,
       h('div', { class: 'actions end' }, button('add-cancel', t('add.cancel'), () => dialog.close()), save)));
+}
+
+export function editGameDialog(g: GameView): void {
+  const name = h('input', { type: 'text', 'data-k': 'edit-name', maxlength: 200, autocomplete: 'off', value: g.title, autofocus: true });
+  const rating = h('input', { type: 'number', 'data-k': 'edit-rating', min: 0, max: 10, step: 0.1, value: g.rating ?? '', placeholder: '—' });
+  const picture = coverField(g.coverUrl);
+  const error = h('p', { class: 'error', role: 'alert' });
+  const save = h('button', { type: 'submit', class: 'btn primary', 'data-k': 'edit-save' }, t('edit.save'));
+
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    const title = name.value.trim();
+    if (!title) { error.textContent = t('add.needName'); name.focus(); return; }
+    // Only what was changed is sent, so the rest stays as the site has it.
+    const patch: GamePatch = {};
+    if (title !== g.title) patch.title = title;
+    if (picture.value() !== g.coverUrl) patch.coverUrl = picture.value();
+    const stars = Math.min(10, Math.max(0, Math.round(Number(rating.value) * 10) / 10));
+    if (rating.validity.badInput) { error.textContent = t('edit.badRating'); rating.focus(); return; }
+    if (stars !== (g.rating ?? 0)) patch.rating = stars;
+    if (!Object.keys(patch).length) { dialog.close(); return; }
+    save.disabled = true;
+    try {
+      await api.editGame(g.id, patch);
+      dialog.close();
+    } catch (err) {
+      error.textContent = errorText(err);
+      save.disabled = false;
+    }
+  };
+
+  const dialog: HTMLDialogElement = open(t('edit.title'),
+    h('form', { onsubmit: submit, novalidate: true },
+      h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
+      picture.el,
+      h('label', { class: 'field rating' }, h('span', {}, t('edit.rating')), rating),
+      error,
+      h('div', { class: 'actions end' }, button('edit-cancel', t('add.cancel'), () => dialog.close()), save)));
 }

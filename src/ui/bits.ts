@@ -1,8 +1,6 @@
 // Small pieces shared by the screens.
 import type { GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
-import { icons } from '../icons.ts';
-import { t } from '../i18n.ts';
 
 /** Every control gets `data-k`: unique in the window, and what keeps focus across a re-render. */
 export function button(k: string, label: string, onclick: () => void, opts: { cls?: string; icon?: string; iconOnly?: boolean; disabled?: boolean } = {}): HTMLButtonElement {
@@ -23,8 +21,29 @@ export function cover(g: GameView): HTMLElement {
   return box;
 }
 
-export function statusTag(g: GameView): HTMLElement {
-  return h('span', { class: 'tags' },
-    h('span', { class: `tag s-${g.status}` }, t(`status.${g.status}`)),
-    g.hasPlatinum && h('span', { class: 'tag platinum' }, icon(icons.trophy), t('platinum')));
+/** Picture behind a game: Steam's wide art, else the cover dimmed, else nothing (a flat panel). */
+export function art(g: GameView): HTMLElement {
+  const box = h('div', { class: 'art', 'aria-hidden': 'true', 'data-keep': `${g.id} ${g.steamAppId} ${g.coverUrl}` });
+  const hero = g.steamAppId && /^\d+$/.test(g.steamAppId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamAppId}/library_hero.jpg` : '';
+  const sources = [{ src: hero, cls: 'hero' }, { src: g.coverUrl, cls: 'dim' }].filter(s => s.src);
+  const next = () => {
+    const source = sources.shift();
+    if (!source) return;
+    const img = h('img', { src: source.src, class: source.cls, alt: '', draggable: 'false' });
+    img.addEventListener('error', () => { img.remove(); next(); });
+    box.append(img);
+  };
+  next();
+  return box;
+}
+
+/** A small cover with a title and one line of detail; opens the game. */
+export function gameRow(k: string, g: GameView, detail: string, value: string, open: () => void, share?: number): HTMLElement {
+  const row = h('button', { type: 'button', class: 'row-game', 'data-k': k, onclick: open },
+    cover(g),
+    h('span', { class: 'row-text' }, h('span', { class: 'row-title', title: g.title }, g.title), detail && h('span', { class: 'row-detail' }, detail),
+      share !== undefined && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', {}))),
+    h('span', { class: 'row-value num' }, value));
+  if (share !== undefined) row.querySelector<HTMLElement>('.meter > span')!.style.width = `${Math.max(2, share * 100)}%`;
+  return h('li', {}, row);
 }

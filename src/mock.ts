@@ -1,68 +1,135 @@
 // Dev-server stand-in for the Rust core: an invented library behind the same contract.
-// URL: ?scene=running|waiting|first|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
-//      &lang=ru|uk  &now=21:40. Sent commands are listed in window.__calls.
-import type { AppState, Backend, GameView, Notice, SessionView, Status } from './api.ts';
-import { midnight } from './day.ts';
+// URL: ?scene=running|waiting|first|empty|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
+//      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
+import type { AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
+import { midnight, weekStart } from './days.ts';
 
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'default';
+const fails = new Map((params.get('fail') ?? '').split(',').filter(Boolean).map(f => [f.split(':')[0], f.split(':')[1]] as const));
 const [hh, mm] = (params.get('now') ?? '21:40').split(':').map(Number);
 const offset = new Date().setHours(hh, mm, 0, 0) - Date.now();
 const now = () => Date.now() + offset;
-const HOUR = 3_600_000, DAY = 24 * HOUR;
+const HOUR = 3_600_000;
 const at = (back: number, h: number, m = 0) => new Date(midnight(now(), back)).setHours(h, m);
 
 function art(title: string, hue: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="hsl(${hue} 32% 24%)"/><circle cx="290" cy="170" r="130" fill="hsl(${hue} 42% 40%)"/><path d="M0 420 130 290 250 410 330 340 400 400V600H0Z" fill="hsl(${hue} 38% 14%)"/><text x="30" y="555" font-family="sans-serif" font-size="34" font-weight="700" fill="hsl(${hue} 30% 90%)">${title.slice(0, 18)}</text></svg>`;
+  const name = title.slice(0, 18).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="hsl(${hue} 32% 24%)"/><circle cx="290" cy="170" r="130" fill="hsl(${hue} 42% 40%)"/><path d="M0 420 130 290 250 410 330 340 400 400V600H0Z" fill="hsl(${hue} 38% 14%)"/><text x="30" y="555" font-family="sans-serif" font-size="34" font-weight="700" fill="hsl(${hue} 30% 90%)">${name}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 const launch = (file: string, extra: Partial<NonNullable<GameView['launch']>> = {}) =>
   ({ path: `D:\\Games\\${file.replace(/\.\w+$/, '')}\\${file}`, name: file, exists: true, watchable: true, steam: false, viaSteam: false, ...extra });
 
-function game(i: number, title: string, status: Status, hours: number, back: number | null, extra: Partial<GameView> = {}): GameView {
+function game(i: number, title: string, status: Status, extra: Partial<GameView> = {}): GameView {
   return {
-    id: `g${i}`, title, coverUrl: art(title, (i * 47 + 12) % 360), status, hours, hasPlatinum: false, platforms: ['PC'],
-    lastPlayedAt: back === null ? undefined : at(back, 20), createdAt: at(100 + i, 12), launch: null, ...extra,
+    id: `g${i}`, title, coverUrl: art(title, (i * 47 + 12) % 360), status, hours: 0, hasPlatinum: false, platforms: ['PC'],
+    createdAt: at(800 - i, 12), launch: null, doneLocked: false, ...extra,
   };
 }
 
 let games: GameView[] = [
-  game(1, 'Lantern Deep', 'PLAYING', 46.5, 0, { launch: launch('LanternDeep.exe', { steam: true, viaSteam: true }), rating: 9 }),
-  game(2, 'Salt Road Courier', 'PLAYING', 12.2, 1, { launch: launch('courier.exe') }),
-  game(3, 'Northwind Relay', 'DONE', 81, 3, { launch: launch('relay.lnk', { watchable: false }), hasPlatinum: true, rating: 8 }),
-  game(4, 'Paper Citadel', 'PLANS', 0, null, { launch: launch('citadel.exe', { exists: false }) }),
-  game(5, 'Orchard of Glass', 'DONE', 23.7, 6, { rating: 7 }),
-  game(6, 'Kestrel Nine', 'DROPPED', 3.4, 40),
-  game(7, 'Mothlight', 'PLANS', 0, null),
-  game(8, 'Ferro & Ash', 'DONE', 55.1, 90, { hasPlatinum: true }),
-  game(9, 'Tidewater Keep', 'PLAYING', 8.6, 9),
-  game(10, 'Small Hours', 'PLANS', 0, null),
-  game(11, 'Cinder Parish', 'DONE', 31, 120),
-  game(12, 'Vellum', 'PLANS', 0, null),
+  game(1, 'Lantern Deep', 'PLAYING', { launch: launch('LanternDeep.exe', { steam: true, viaSteam: true }), rating: 9 }),
+  game(2, 'Salt Road Courier', 'PLAYING', { launch: launch('courier.exe') }),
+  game(3, 'Northwind Relay', 'DONE', { launch: launch('relay.lnk', { watchable: false }), hasPlatinum: true, rating: 8.5, finishedAt: at(5, 22), platforms: ['PC', 'PS5'] }),
+  game(4, 'Paper Citadel', 'PLANS', { launch: launch('citadel.exe', { exists: false }) }),
+  game(5, 'Orchard of Glass', 'DONE', { rating: 7, finishedAt: at(70, 21) }),
+  game(6, 'Kestrel Nine', 'DROPPED'),
+  game(7, 'Mothlight', 'PLANS'),
+  game(8, 'Ferro & Ash', 'DONE', { coverUrl: '', hasPlatinum: true, doneLocked: true, finishedAt: at(90, 20) }),
+  game(9, 'Tidewater Keep', 'PLAYING'),
+  game(10, 'Small Hours', 'PLANS'),
+  game(11, 'Cinder Parish', 'DONE', { finishedAt: at(380, 20) }),
+  game(12, 'Vellum', 'PLANS', { coverUrl: '' }),
 ];
+
+// Two years of play, the same on every load. Each game has a span of days (ago) when it was played.
+let seed = 7;
+const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const spans: [string, number, number, number][] = [ // game, from days ago, to, weight
+  ['g1', 75, 0, 5], ['g2', 130, 1, 2], ['g3', 320, 4, 2], ['g5', 260, 70, 2], ['g6', 500, 420, 1], ['g8', 640, 90, 2], ['g9', 420, 8, 1], ['g11', 760, 380, 3],
+];
+const sessions: SessionView[] = [];
+const add = (gameId: string, back: number, h: number, m: number, minutes: number, extra: Partial<SessionView> = {}) => {
+  const startedAt = at(back, h, m), endedAt = startedAt + minutes * 60_000;
+  sessions.push({ id: `s${sessions.length + 1}`, gameId, hours: minutes / 60, day: midnight(endedAt), startedAt, endedAt, pending: false, ...extra });
+};
+for (let back = 760; back > 0; back--) {
+  const open = spans.filter(([, from, to]) => back <= from && back >= to);
+  const weekend = [0, 6].includes(new Date(at(back, 12)).getDay());
+  if (!open.length || (back > 12 && random() > (weekend ? 0.85 : 0.55))) continue;
+  const pool = open.flatMap(([id, , , w]) => Array<string>(w).fill(id));
+  const count = random() > 0.75 ? 2 : 1;
+  for (let i = 0; i < count; i++) {
+    const long = weekend && random() > 0.7;
+    add(pool[Math.floor(random() * pool.length)], back, i ? 9 + Math.floor(random() * 6) : 18 + Math.floor(random() * 4), Math.floor(random() * 60),
+      25 + Math.floor(random() * (long ? 330 : 110)));
+  }
+}
+add('g2', 0, 8, 15, 40);
+add('g3', 0, 13, 5, 70);
+add('g1', 0, 18, 20, 95, { pending: true });
+sessions.push({ id: 'untimed', gameId: 'g2', hours: 1.5, day: at(0, 0), pending: false });
+
 if (scene === 'one') games = games.slice(0, 1);
-if (scene === 'many') games = Array.from({ length: 300 }, (_, i) => game(i + 1, `${games[i % 12].title} ${Math.floor(i / 12) + 1}`, games[i % 12].status, games[i % 12].hours, i % 9 ? i % 200 : null, { launch: i < 12 ? games[i].launch : null }));
+if (scene === 'many') games = Array.from({ length: 300 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
 if (scene === 'first') games = [];
+if (scene === 'empty') games = games.map(g => ({ ...g, status: 'PLANS', hasPlatinum: false, finishedAt: undefined, doneLocked: false, rating: undefined }));
+let history = scene === 'first' || scene === 'empty' ? [] : sessions.filter(s => games.some(g => g.id === s.gameId));
 
-const session = (id: string, gameId: string, back: number, h: number, m: number, minutes: number, pending = false): SessionView => {
-  const startedAt = at(back, h, m), endedAt = startedAt + minutes * 60_000;
-  return { id, gameId, hours: minutes / 60, day: midnight(endedAt), startedAt, endedAt, pending };
-};
-let week: SessionView[] = scene === 'first' ? [] : [
-  session('s1', 'g1', 1, 23, 10, 105),
-  session('s2', 'g2', 0, 8, 15, 40),
-  session('s3', 'g3', 0, 13, 5, 70),
-  session('s4', 'g1', 0, 18, 20, 95, true),
-  { id: 's5', gameId: 'g2', hours: 1.5, day: at(0, 0), pending: false },
-  session('s6', 'g2', 1, 19, 0, 60),
-  session('s7', 'g3', 3, 16, 30, 180),
-  session('s8', 'g5', 6, 21, 0, 45),
-].filter(s => games.some(g => g.id === s.gameId));
+const newest = (a: SessionView, b: SessionView) => b.day - a.day || (b.endedAt ?? 0) - (a.endedAt ?? 0);
+function recount(): void {
+  for (const g of games) {
+    const own = history.filter(s => s.gameId === g.id);
+    g.hours = own.reduce((n, s) => n + s.hours, 0);
+    g.firstLaunchAt = own.length ? Math.min(...own.map(s => s.startedAt ?? s.day)) : undefined;
+    g.lastPlayedAt = own.length ? Math.max(...own.map(s => s.endedAt ?? s.day)) : undefined;
+  }
+}
+recount();
+
+function sumBy(list: SessionView[]): GameHours[] {
+  const by = new Map<string, number>();
+  for (const s of list) by.set(s.gameId, (by.get(s.gameId) ?? 0) + s.hours);
+  return [...by].map(([gameId, hours]) => ({ gameId, hours })).sort((a, b) => b.hours - a.hours);
+}
+
+function dashboard(): Dashboard {
+  const days = new Map<number, number>();
+  const hoursOfDay = Array<number>(24).fill(0);
+  for (const s of history) {
+    days.set(s.day, (days.get(s.day) ?? 0) + s.hours);
+    for (let t = s.startedAt ?? 0; t < (s.endedAt ?? 0);) {
+      const d = new Date(t), next = Math.min(s.endedAt!, t + (60 - d.getMinutes()) * 60_000);
+      hoursOfDay[d.getHours()] += (next - t) / HOUR;
+      t = next;
+    }
+  }
+  const sorted = [...days].map(([day, hours]) => ({ day, hours })).sort((a, b) => a.day - b.day);
+  const sum = (from: number, to = Infinity) => sorted.filter(d => d.day >= from && d.day < to).reduce((n, d) => n + d.hours, 0);
+  const year = new Date(now()).getFullYear(), january = new Date(year, 0, 1).getTime(), monday = weekStart(now());
+  let streak = 0, best = 0, run = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    run = i && midnight(sorted[i].day, 1) === sorted[i - 1].day ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  if (sorted.length && sorted[sorted.length - 1].day >= midnight(now(), 1)) streak = run;
+  return {
+    days: sorted, week: sum(monday), prevWeek: sum(midnight(monday, 7), monday), year: sum(january), total: sum(0),
+    streak, bestStreak: best,
+    doneThisYear: games.filter(g => g.finishedAt && g.finishedAt >= january).length,
+    platinum: games.filter(g => g.hasPlatinum).length,
+    mostPlayed: { all: sumBy(history).slice(0, 5), year: sumBy(history.filter(s => s.day >= january)).slice(0, 5) },
+    recent: [...history].sort(newest).slice(0, 5),
+    hoursOfDay,
+    onThisDay: history.length && games.length > 8 ? [{ gameId: 'g8', event: 'firstLaunch', year: year - 2 }, { gameId: 'g5', event: 'firstFinish', year: year - 1 }] : [],
+  };
+}
 
 const state: AppState = {
-  version: '0.1.0', platform: scene === 'linux' ? 'linux' : 'windows', games, week,
+  version: '0.2.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -89,14 +156,31 @@ const commands: Record<string, (a: any) => unknown> = {
     if (scene === 'loadfail' && calls.length === 1) throw 'failed';
     return structuredClone(state);
   },
-  game_sessions: ({ gameId }) => state.week.filter(s => s.gameId === gameId).sort((a, b) => b.day - a.day || (b.endedAt ?? 0) - (a.endedAt ?? 0)),
+  game_sessions: ({ gameId }) => history.filter(s => s.gameId === gameId).sort(newest),
+  dashboard,
+  day_games: ({ day }) => sumBy(history.filter(s => s.day === day)),
+  edit_game: ({ gameId, patch }) => {
+    const g = find(gameId);
+    if (patch.title !== undefined) {
+      if (state.games.some(o => o !== g && o.title.toLowerCase() === patch.title.toLowerCase())) throw 'duplicate';
+      g.title = patch.title;
+    }
+    if (patch.coverUrl !== undefined) g.coverUrl = patch.coverUrl;
+    if (patch.rating !== undefined) g.rating = patch.rating || undefined;
+  },
+  set_status: ({ gameId, status }) => {
+    const g = find(gameId);
+    if (g.doneLocked) throw 'locked';
+    g.status = status;
+    g.finishedAt = status === 'DONE' ? now() : undefined;
+  },
   pick_file: () => ({ token: `t${++picks}`, launch: launch('HollowPeak.exe', { steam: true, viaSteam: true }), suggestedTitle: 'Hollow Peak', steamAppId: '0' }),
   bind_file: ({ gameId, viaSteam }) => { find(gameId).launch = launch('HollowPeak.exe', { steam: true, viaSteam }); },
   set_via_steam: ({ gameId, viaSteam }) => { find(gameId).launch!.viaSteam = viaSteam; },
   unbind_file: ({ gameId }) => { find(gameId).launch = null; },
-  add_game: ({ title, token, viaSteam }) => {
+  add_game: ({ title, token, viaSteam, coverUrl }) => {
     if (state.games.some(g => g.title.toLowerCase() === title.toLowerCase())) throw 'duplicate';
-    const g = game(state.games.length + 1, title, 'PLANS', 0, null, { launch: token ? launch('HollowPeak.exe', { steam: true, viaSteam }) : null });
+    const g = game(state.games.length + 1, title, 'PLANS', { coverUrl: coverUrl ?? '', createdAt: now(), launch: token ? launch('HollowPeak.exe', { steam: true, viaSteam }) : null });
     state.games.push(g);
     return g.id;
   },
@@ -104,10 +188,11 @@ const commands: Record<string, (a: any) => unknown> = {
   start_timer: ({ gameId }) => { if (state.timer) throw 'busy'; state.timer = { gameId, startedAt: now(), watching: false, phase: 'running' }; },
   stop_timer: () => {
     const t = state.timer!;
-    const s: SessionView = { id: `n${now()}`, gameId: t.gameId, hours: (now() - t.startedAt) / HOUR, day: midnight(now()), startedAt: t.startedAt, endedAt: now(), pending: true };
-    state.week.push(s);
+    const hours = (now() - t.startedAt) / HOUR;
+    history = [...history, { id: `n${now()}`, gameId: t.gameId, hours, day: midnight(now()), startedAt: t.startedAt, endedAt: now(), pending: true }];
     state.timer = null;
-    notify({ code: 'session_saved', params: { title: find(t.gameId).title, hours: s.hours } });
+    recount();
+    notify({ code: 'session_saved', params: { title: find(t.gameId).title, hours } });
   },
   discard_timer: () => { state.timer = null; },
   import_file: () => 12,
@@ -119,18 +204,19 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'game_sessions', 'pick_file', 'import_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'import_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
     calls.push([cmd, args]);
+    if (fails.has(cmd)) throw fails.get(cmd) ?? 'failed';
     const result = await commands[cmd](args ?? {});
     if (!READ_ONLY.includes(cmd)) emit();
-    return result as T;
+    return structuredClone(result) as T;
   },
   on: async (event, cb) => void listeners[event].push(cb),
   window: action => void calls.push([`window.${action}`]),
   now,
 };
 
-Object.assign(window, { __calls: calls, __mock: { state, emit, notify, DAY } });
+Object.assign(window, { __calls: calls, __mock: { state, emit, notify } });
