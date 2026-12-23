@@ -1,0 +1,23 @@
+{
+  "name": "chronex-launcher",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "tauri": "tauri",
+    "test:ui": "node --experimental-strip-types --test tests/day.test.ts"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "5.3.2",
+    "@fontsource-variable/tektur": "5.3.1",
+    "@tauri-apps/api": "2.13.0",
+    "lucide-static": "1.88.0"
+  }
+}
