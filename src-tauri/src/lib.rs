@@ -13,6 +13,7 @@ pub mod data;
 pub mod engine;
 pub mod folder;
 pub mod launch;
+pub mod level;
 pub mod library;
 pub mod procs;
 pub mod secret;

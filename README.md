@@ -58,6 +58,7 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | `launch.json` | launch files bound to games (of this computer only) |
 | `watch.json` | the running timer and the watched game |
 | `settings.json`, `window.json` | settings and window position |
+| `level.json` | the last level shown (see [Level](#level)) |
 | `google-auth.bin` | the refresh token, encrypted with DPAPI (Linux: the Secret Service) |
 
 A cover picked from a file is stored inside the backup file as a small picture, so the website shows it too.
@@ -67,6 +68,15 @@ sent yet and the sync state. A copy of the library with those changes goes to `s
 Drive, the settings and the launch files stay: after signing in or importing again the games are ready to start.
 
 A broken file is renamed to `*.broken-<time>`, never silently overwritten.
+
+## Level
+
+The level is counted from the sessions of the library and is never written into the backup file: the same library
+gives the same level on every computer, and a deleted session takes its experience back.
+
+A session of `h` hours (12 at most are counted) is worth `800 · h · (1 + 0.5 · min(h, 4) / 4)` points, so an hour
+in a long session counts for more. A level is 1000 XP, and at level `L` a point gives `1 / (1 + 0.55 · (L − 1))`
+XP: with 2-hour sessions level 10 takes about 30 hours, level 25 about 175, level 50 about 700.
 
 ## How sync works
 
@@ -86,8 +96,10 @@ The website writes `chronex-backup.json` as a whole, so the launcher never sends
 ### Edits of a game
 
 Status, title, cover and rating are written field by field into the freshly downloaded file. A field changed on
-the website after you changed it here keeps the website's value. Done and Dropped work like on the website; a
-game finished in an earlier month stays Done, because the launcher does not rewrite past months. An edit of a
+the website after you changed it here keeps the website's value. A status is that of the current month, as on the
+website; past months are never rewritten. A game finished in an earlier month stays Done for the website: Playing
+starts a new playthrough, Done counts it as finished again this month (its first finish date stays), Dropped gives
+the new playthrough up, and Plans is not offered. An edit of a
 game deleted on the website is dropped. Once sent, an edit is forgotten: if the website later saves its own copy
 over it, the launcher cannot tell that from a change made there and does not ask.
 

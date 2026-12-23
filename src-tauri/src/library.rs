@@ -202,10 +202,8 @@ pub fn status(acts: &[&Value]) -> String {
     if acts.iter().any(|a| str_of(a, "status") == "DONE") {
         return "DONE".into();
     }
-    // Like the site's stable sort: the first of the newest month.
-    let latest = acts.iter().rev().max_by_key(|a| year_month(a));
-    match latest.map(|a| str_of(a, "status")) {
-        Some(s @ ("PLANS" | "PLAYING" | "DROPPED")) => s.into(),
+    match newest_status(acts) {
+        s @ ("PLANS" | "PLAYING" | "DROPPED") => s.into(),
         _ => "PLANS".into(),
     }
 }
@@ -270,12 +268,23 @@ fn edit_game(lib: &mut Value, game_id: &str, at: i64, changes: &BTreeMap<String,
     }
 }
 
+/// Is there a Done month before this one?
+fn done_before_month(lib: &Value, game_id: &str, month: (i64, i64)) -> bool {
+    list(lib, "activities").iter().any(|a| str_of(a, "gameId") == game_id && str_of(a, "status") == "DONE" && year_month(a) < month)
+}
+
+/// The status of the newest month, the first of them as in the site's stable sort.
+pub fn newest_status<'a>(acts: &[&'a Value]) -> &'a str {
+    acts.iter().rev().max_by_key(|a| year_month(a)).map_or("", |a| str_of(a, "status"))
+}
+
 /// `finishGame` of the site for Done and Dropped, dated `at`; Plans and Playing change the month the same way.
 fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, at: i64) {
     let month = month_at(at);
     let current = month_activity(lib, game_id, month).map(|a| str_of(a, "status").to_string());
     let current = current.as_deref();
     let platforms_for = platforms_for(lib, game_id);
+    let again = done_before_month(lib, game_id, month);
     let Some(game) = game_mut(lib, game_id) else { return };
     let site_is_newer = game.get("updatedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64);
     if site_is_newer && current != from && current != Some(status) {
@@ -285,7 +294,8 @@ fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, 
     let finished = game.get("finishDateAt").and_then(Value::as_f64).filter(|t| *t != 0.0);
     let date = midnight(at);
     let mut changed = false;
-    if status == "DONE" && finished.is_none_or(|t| (date as f64) < t) {
+    // The date is that of the first time: playing again never makes one up.
+    if status == "DONE" && finished.map_or(!again, |t| (date as f64) < t) {
         game.insert("finishDateAt".into(), json!(date));
         changed = true;
     }

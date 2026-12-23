@@ -3,6 +3,7 @@
 
 use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
+use crate::level::{self, Celebrate, LevelView};
 use crate::library::{self as lib, Change, Delta, Op};
 use crate::stats::{self, Dashboard, GameHours};
 use crate::watch::{Event, Sys, Timer, Watcher};
@@ -42,6 +43,13 @@ impl Settings {
 struct Binding {
     path: String,
     via_steam: bool,
+}
+
+/// `level.json`: the last level the user was shown.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Shown {
+    seen: Option<u64>,
 }
 
 /// `sync.json`: which version of the Drive file `library.json` is.
@@ -129,7 +137,13 @@ pub struct GameView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<i64>,
     /// Done in another month: the site counts the game as Done whatever this month says.
-    pub done_locked: bool,
+    pub done_before: bool,
+    /// Months with Done: the "×2" of the site.
+    pub done_count: usize,
+    /// The status of the newest month: what the player does with the game now.
+    pub current: String,
+    /// Finished before and played again.
+    pub replaying: bool,
     pub launch: Option<LaunchView>,
 }
 
@@ -204,6 +218,7 @@ pub struct Engine {
     pub settings: Settings,
     pub watcher: Watcher,
     launch: BTreeMap<String, Binding>,
+    shown: Shown,
     /// Files returned by the system dialog during this run: the page can only name them by token.
     picked: HashMap<String, PathBuf>,
     launching: bool,
@@ -213,6 +228,17 @@ pub struct Engine {
     pub dirty: bool,
     /// What a sync has to tell the user.
     pub notices: Vec<Notice>,
+}
+
+/// The status of the newest month. A game finished before and merely planned again still reads as Done.
+fn current_status(acts: &[&Value], done_before: bool) -> &'static str {
+    match lib::newest_status(acts) {
+        "PLAYING" => "PLAYING",
+        "DROPPED" => "DROPPED",
+        "DONE" => "DONE",
+        _ if done_before => "DONE",
+        _ => "PLANS",
+    }
 }
 
 fn done_elsewhere(acts: &[&Value], month: (i64, i64)) -> bool {
@@ -248,6 +274,7 @@ impl Engine {
             cursor: data::read_json(&dir.join("sync.json"))?.unwrap_or_default(),
             settings: data::read_json(&dir.join("settings.json"))?.unwrap_or_default(),
             launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
+            shown: data::read_json(&dir.join("level.json"))?.unwrap_or_default(),
             watcher: Watcher::load(dir.join("watch.json"), sys)?,
             dir,
             picked: HashMap::new(),
@@ -316,6 +343,9 @@ impl Engine {
                 let id = lib::str_of(g, "id");
                 let acts = acts.get(id).map_or(&[][..], Vec::as_slice);
                 let text = |key| Some(lib::str_of(g, key).to_string()).filter(|s| !s.is_empty());
+                let done_before = done_elsewhere(acts, this_month);
+                let current = current_status(acts, done_before);
+                let done_months: HashSet<_> = acts.iter().filter(|a| lib::str_of(a, "status") == "DONE").map(|a| lib::year_month(a)).collect();
                 GameView {
                     id: id.into(),
                     title: lib::str_of(g, "title").into(),
@@ -334,7 +364,10 @@ impl Engine {
                     last_played_at: lib::ms_of(g, "lastPlayedAt"),
                     created_at: lib::ms_of(g, "createdAt").unwrap_or(0),
                     finished_at: lib::ms_of(g, "finishDateAt"),
-                    done_locked: done_elsewhere(acts, this_month),
+                    done_before,
+                    done_count: done_months.len(),
+                    current: current.into(),
+                    replaying: done_before && current == "PLAYING",
                     launch: self.launch.get(id).map(|b| launch_view(&b.path, b.via_steam, env)),
                 }
             })
@@ -378,6 +411,31 @@ impl Engine {
     pub fn game_sessions(&self, game_id: &str) -> Vec<SessionView> {
         let merged = self.merged();
         self.sessions(&merged, |s| lib::str_of(s, "gameId") == game_id)
+    }
+
+    /// The level of `merged` and what there is to congratulate on.
+    pub fn level(&mut self, merged: &Value) -> LevelView {
+        let (points, sessions) = level::sessions(merged);
+        let now = level::of(points);
+        let seen = self.shown.seen;
+        // Level 1 is nothing to celebrate, but it is remembered: the next one is then a level-up.
+        if now.level == 1 && sessions > 0 && seen.is_none() {
+            self.show_level(1);
+        }
+        let celebrate = (now.level > seen.unwrap_or(1)).then(|| Celebrate { from: seen.unwrap_or(1), to: now.level, counted: seen.is_none() });
+        LevelView { level: now.level, xp: now.xp, need: level::NEED, sessions, celebrate }
+    }
+
+    /// The user closed the window of the new level. A level that fell does not take `seen` with it.
+    pub fn level_seen(&mut self) {
+        let now = level::of(level::sessions(&self.merged()).0).level;
+        self.show_level(now.max(self.shown.seen.unwrap_or(1)));
+    }
+
+    fn show_level(&mut self, seen: u64) {
+        self.shown.seen = Some(seen);
+        // Not written: the worst is a congratulation shown twice.
+        let _ = data::write_json(&self.dir.join("level.json"), &self.shown);
     }
 
     pub fn timer(&self) -> Option<TimerView> {
@@ -586,14 +644,22 @@ impl Engine {
         }
         let merged = self.merged();
         let acts: Vec<&Value> = lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).collect();
-        if lib::status(&acts) == status {
-            return Ok(());
-        }
         let at = self.watcher.now();
-        if done_elsewhere(&acts, lib::month_at(at)) {
+        let month = lib::month_at(at);
+        let done_before = done_elsewhere(&acts, month);
+        // Its status for the site stays Done whatever the month says, so "Plans" would do nothing visible.
+        if done_before && status == "PLANS" {
             return Err("locked");
         }
-        let from = lib::month_activity(&merged, game_id, lib::month_at(at)).map(|a| lib::str_of(a, "status").to_string());
+        // It is the month's status that changes; without one, nothing to do if the game reads so already.
+        let from = lib::month_activity(&merged, game_id, month).map(|a| lib::str_of(a, "status").to_string());
+        let same = match &from {
+            Some(from) => from == status,
+            None => !done_before && lib::status(&acts) == status,
+        };
+        if same {
+            return Ok(());
+        }
         let change = Change::SetStatus { game_id: game_id.into(), status: status.into(), from, at, id: uuid::Uuid::new_v4().to_string() };
         self.record(Op::new(change)).map_err(|_| "failed")
     }
@@ -797,7 +863,13 @@ impl Engine {
     /// Writes the running timer as a session ending at `ended_at` and stops it. A failed write keeps the timer.
     fn write_session(&mut self, ended_at: i64) -> io::Result<Option<Notice>> {
         let Some(timer) = self.watcher.timer.clone() else { return Ok(None) };
-        let game = lib::list(&self.merged(), "games")
+        let merged = self.merged();
+        let (points, sessions) = level::sessions(&merged);
+        // The very first session: a level it brings is a level-up, not sessions "found in the library".
+        if sessions == 0 && self.shown.seen.is_none() {
+            self.show_level(1);
+        }
+        let game = lib::list(&merged, "games")
             .iter()
             .find(|g| lib::str_of(g, "id") == timer.game_id)
             .cloned()
@@ -813,7 +885,8 @@ impl Engine {
         }))?;
         self.watcher.timer = None;
         let hours = (ended_at - timer.started_at) as f64 / 3_600_000.0;
-        Ok(Some(Notice::new("session_saved", json!({ "title": title, "hours": hours }))))
+        let xp = level::gain(points, level::raw(hours));
+        Ok(Some(Notice::new("session_saved", json!({ "title": title, "hours": hours, "xp": xp }))))
     }
 
     pub fn stop_timer(&mut self) -> Result<Option<Notice>, &'static str> {
@@ -899,13 +972,14 @@ impl Engine {
             data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
         }
         // The library goes last: without it nothing is left that could be sent or reported as missing.
-        for name in ["sync.json", "ops.json", "library.json"] {
+        for name in ["level.json", "sync.json", "ops.json", "library.json"] {
             match std::fs::remove_file(self.dir.join(name)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err("failed"),
                 _ => {}
             }
         }
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
+        self.shown = Shown::default();
         self.ops.clear();
         self.generation += 1;
         self.watcher.sync(None);

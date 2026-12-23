@@ -637,27 +637,93 @@ fn done_taken_back_within_the_month_takes_its_date_back() {
     });
 }
 
-#[test]
-fn done_in_a_past_month_locks_the_status() {
+/// Finished in March of last year, on 24 September of it for the site's date.
+fn finished_last_year() -> Value {
     let (year, _) = month_at(NOW);
-    let rig = synced(site_with(|f| f["activities"] = json!([{ "id": "a0", "gameId": "g1", "year": year - 1, "month": 3, "status": "DONE" }])));
-    let mut e = rig.engine();
-    let merged = e.merged();
-    assert!(e.games(&merged, &common::env())[0].done_locked);
-    for status in ["PLANS", "PLAYING", "DROPPED"] {
-        assert_eq!(e.set_status("g1", status), Err("locked"));
-    }
-    assert_eq!(e.set_status("g1", "DONE"), Ok(()));
-    assert_eq!(e.set_status("g1", "FINISHED"), Err("failed"));
-    assert_eq!(e.set_status("nope", "PLANS"), Err("failed"));
-    assert!(e.ops.is_empty());
-    drop(e);
+    site_with(|f| {
+        f["activities"] = json!([{ "id": "a0", "gameId": "g1", "year": year - 1, "month": 3, "status": "DONE" }]);
+        f["games"][0]["finishDateAt"] = json!(1000);
+    })
+}
 
+fn view(rig: &Rig) -> (String, String, usize, bool, bool) {
+    let e = rig.engine();
+    let g = &e.games(&e.merged(), &common::env())[0];
+    (g.status.clone(), g.current.clone(), g.done_count, g.done_before, g.replaying)
+}
+
+fn is(status: &str, current: &str, count: usize, before: bool, replaying: bool) -> (String, String, usize, bool, bool) {
+    (status.into(), current.into(), count, before, replaying)
+}
+
+#[test]
+fn a_finished_game_is_played_again_and_finished_again() {
+    let past = finished_last_year();
+    let rig = synced(past.clone());
+    assert_eq!(view(&rig), is("DONE", "DONE", 1, true, false));
+    let done_this_year = |rig: &Rig| rig.engine().dashboard().done_this_year;
+    assert_eq!(done_this_year(&rig), 0);
+    assert_eq!(rig.engine().set_status("g1", "PLANS"), Err("locked"));
+    assert_eq!(rig.engine().set_status("g1", "FINISHED"), Err("failed"));
+    assert_eq!(rig.engine().set_status("nope", "PLANS"), Err("failed"));
+    assert!(rig.engine().ops.is_empty());
+
+    // A session starts the new playthrough.
+    rig.play("g1");
+    assert_eq!(view(&rig), is("DONE", "PLAYING", 1, true, true));
+    rig.engine().set_status("g1", "DONE").unwrap();
+    assert_eq!(view(&rig), is("DONE", "DONE", 2, true, false));
+    assert_eq!(done_this_year(&rig), 1);
+    // The site has a fresher file meanwhile.
+    let mut site = past.clone();
+    site["games"][0]["title"] = json!("Renamed there");
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["games"][0]["title"], "Renamed there");
+    assert_eq!(out["games"][0]["finishDateAt"], 1000);
+    assert_eq!(out["activities"][0], past["activities"][0]);
+    let (year, month) = month_at(NOW);
+    let act = &out["activities"][1];
+    assert_eq!((&act["year"], &act["month"], &act["status"]), (&json!(year), &json!(month), &json!("DONE")));
+    assert_eq!((view(&rig), done_this_year(&rig)), (is("DONE", "DONE", 2, true, false), 1));
+
+    // Done again in the same month: nothing to do.
+    let ops = rig.engine().ops.len();
+    assert_eq!(rig.engine().set_status("g1", "DONE"), Ok(()));
+    assert_eq!(rig.engine().ops.len(), ops);
+}
+
+#[test]
+fn a_new_playthrough_can_be_started_and_dropped_without_a_session() {
+    let past = finished_last_year();
+    let rig = synced(past.clone());
+    assert_eq!(rig.engine().set_status("g1", "DONE"), Ok(())); // no activity this month yet: finished once more
+    assert_eq!(view(&rig).2, 2);
+
+    let rig = synced(past.clone());
+    rig.engine().set_status("g1", "PLAYING").unwrap();
+    assert_eq!(view(&rig), is("DONE", "PLAYING", 1, true, true));
+    rig.engine().set_status("g1", "DROPPED").unwrap();
+    assert_eq!(view(&rig), is("DONE", "DROPPED", 1, true, false));
+    assert_eq!(rig.engine().set_status("g1", "PLANS"), Err("locked"));
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["games"][0]["finishDateAt"], 1000);
+    assert_eq!((&out["activities"][0], &out["activities"][1]["status"]), (&past["activities"][0], &json!("DROPPED")));
+
+    // A file that lost the date of the first time does not get this year's instead.
+    let mut undated = past.clone();
+    undated["games"][0].as_object_mut().unwrap().remove("finishDateAt");
+    let rig = synced(undated);
+    rig.engine().set_status("g1", "DONE").unwrap();
+    rig.sync().unwrap();
+    assert!(rig.cloud().json()["games"][0].get("finishDateAt").is_none());
+
+    // Done in this month only is not "before": back to Plans is allowed.
     let rig = synced(site_with(|f| f["activities"] = json!([this_month("DONE")])));
-    let mut e = rig.engine();
-    let merged = e.merged();
-    assert!(!e.games(&merged, &common::env())[0].done_locked);
-    assert_eq!(e.set_status("g1", "PLAYING"), Ok(()));
+    assert_eq!(view(&rig), is("DONE", "DONE", 1, false, false));
+    assert_eq!(rig.engine().set_status("g1", "PLANS"), Ok(()));
 }
 
 #[test]

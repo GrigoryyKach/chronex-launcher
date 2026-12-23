@@ -4,6 +4,7 @@
 
 use crate::auth::{Account, Auth, Endpoints, TokenError};
 use crate::data::{self, now_ms};
+use crate::level::LevelView;
 use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
 use crate::stats::{Dashboard, GameHours};
 use crate::folder::Env;
@@ -69,6 +70,7 @@ struct StateView {
     version: &'static str,
     platform: &'static str,
     games: Vec<GameView>,
+    level: LevelView,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -76,7 +78,7 @@ struct StateView {
 
 fn state_view(app: &App) -> StateView {
     let (account, expired) = app.auth.account();
-    let engine = app.engine.lock().unwrap();
+    let mut engine = app.engine.lock().unwrap();
     let merged = engine.merged();
     let status = app.status.lock().unwrap();
     let phase = match &account {
@@ -89,6 +91,7 @@ fn state_view(app: &App) -> StateView {
         version: env!("CARGO_PKG_VERSION"),
         platform: if cfg!(windows) { "windows" } else { "linux" },
         games: engine.games(&merged, &Env::system()),
+        level: engine.level(&merged),
         timer: engine.timer(),
         sync: SyncView {
             configured: app.auth.configured(),
@@ -185,7 +188,8 @@ fn notify(handle: &AppHandle, notice: Notice) {
         let body = match notice.code {
             "session_saved" => {
                 let minutes = (notice.params["hours"].as_f64().unwrap_or(0.0) * 60.0).round() as i64;
-                Some(format!("{}: {title}, {}", t.saved, duration_text(minutes, &t)))
+                let xp = notice.params["xp"].as_u64().unwrap_or(0);
+                Some(format!("{}: {title}, {} · +{xp} XP", t.saved, duration_text(minutes, &t)))
             }
             "not_detected" => Some(format!("{}: {title}", t.not_detected)),
             "resumed" => Some(format!("{}: {title}", t.resumed)),
@@ -689,6 +693,12 @@ async fn delete_game(handle: AppHandle, game_id: String) -> CmdResult {
 }
 
 #[tauri::command]
+async fn level_seen(handle: AppHandle) -> CmdResult {
+    with(&handle, Engine::level_seen);
+    Ok(())
+}
+
+#[tauri::command]
 async fn play(handle: AppHandle, game_id: String) -> CmdResult {
     let plan = with(&handle, |e| e.prepare_play(&game_id, &Env::system()))?;
     let launched = tauri::async_runtime::spawn_blocking(move || launch::run(&plan)).await.unwrap_or(Err("failed"));
@@ -825,7 +835,7 @@ pub fn run() {
             get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
-            delete_session, delete_game
+            delete_session, delete_game, level_seen
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
