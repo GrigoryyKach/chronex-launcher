@@ -1,0 +1,91 @@
+// The only place that talks to Rust. Outside Tauri the dev server uses src/mock.ts (never in a build).
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export type Status = 'PLANS' | 'PLAYING' | 'DROPPED' | 'DONE';
+
+export interface LaunchView {
+  path: string; name: string;
+  exists: boolean;
+  watchable: boolean;
+  steam: boolean; viaSteam: boolean;
+}
+export interface GameView {
+  id: string; title: string; coverUrl: string; steamAppId?: string;
+  status: Status;
+  hours: number; rating?: number; hasPlatinum: boolean; platforms: string[];
+  firstLaunchAt?: number; lastPlayedAt?: number; createdAt: number;
+  launch: LaunchView | null;
+}
+export interface SessionView {
+  id: string; gameId: string; hours: number;
+  day: number;
+  startedAt?: number; endedAt?: number;
+  pending: boolean;
+}
+export interface TimerView { gameId: string; startedAt: number; watching: boolean; phase: 'waiting' | 'running' }
+export interface SyncView {
+  configured: boolean;
+  account: { email: string; name: string } | null;
+  phase: 'off' | 'idle' | 'syncing' | 'offline' | 'error' | 'expired';
+  lastSyncAt?: number; pending: number; error?: string;
+  missing: { sessionId: string; title: string; hours: number; endedAt: number }[];
+}
+export interface Settings { language: 'en' | 'ru' | 'uk'; whenPlaying: 'tray' | 'minimize' | 'stay'; closeToTray: boolean }
+export interface AppState {
+  version: string; platform: 'windows' | 'linux';
+  games: GameView[]; week: SessionView[];
+  timer: TimerView | null; sync: SyncView; settings: Settings;
+}
+export interface Picked { token: string; launch: LaunchView; suggestedTitle: string; steamAppId?: string }
+export interface Notice { code: string; params?: Record<string, string | number> }
+
+export interface Backend {
+  invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  on(event: 'state' | 'notice', cb: (payload: any) => void): Promise<unknown>;
+  window(action: 'minimize' | 'toggleMaximize' | 'close'): void;
+  now(): number;
+}
+
+const tauri: Backend = {
+  invoke,
+  on: (event, cb) => listen(event, e => cb(e.payload)),
+  window: action => void getCurrentWindow()[action](),
+  now: Date.now,
+};
+
+const backend: Backend = import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)
+  ? (await import('./mock.ts')).mock
+  : tauri;
+
+const call = <T = void>(cmd: string, args?: Record<string, unknown>) => backend.invoke<T>(cmd, args);
+
+export const onState = (cb: (s: AppState) => void) => backend.on('state', cb);
+export const onNotice = (cb: (n: Notice) => void) => backend.on('notice', cb);
+export const windowAction = backend.window;
+export const now = () => backend.now();
+
+export const api = {
+  getState: () => call<AppState>('get_state'),
+  gameSessions: (gameId: string) => call<SessionView[]>('game_sessions', { gameId }),
+  pickFile: () => call<Picked | null>('pick_file'),
+  bindFile: (gameId: string, token: string, viaSteam: boolean) => call('bind_file', { gameId, token, viaSteam }),
+  setViaSteam: (gameId: string, viaSteam: boolean) => call('set_via_steam', { gameId, viaSteam }),
+  unbindFile: (gameId: string) => call('unbind_file', { gameId }),
+  addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined) =>
+    call<string>('add_game', { title, token, viaSteam, steamAppId }),
+  play: (gameId: string) => call('play', { gameId }),
+  startTimer: (gameId: string) => call('start_timer', { gameId }),
+  stopTimer: () => call('stop_timer'),
+  discardTimer: () => call('discard_timer'),
+  importFile: () => call<number | null>('import_file'),
+  signIn: () => call('sign_in'),
+  signOut: () => call('sign_out'),
+  syncNow: () => call('sync_now'),
+  resolveMissing: (addBack: boolean) => call('resolve_missing', { addBack }),
+  setSettings: (settings: Settings) => call('set_settings', { settings }),
+  openDataFolder: () => call('open_data_folder'),
+  openSite: () => call('open_site'),
+  openSupport: () => call('open_support'),
+};
