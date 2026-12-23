@@ -1,0 +1,192 @@
+//! Sync with `chronex-backup.json` in the Drive `appDataFolder`. The site writes the file as a whole,
+//! so the launcher never sends an old copy over a newer one: it downloads, adds its own changes to what
+//! it downloaded and checks right before the upload that nobody wrote in between.
+
+use crate::data::now_ms;
+use crate::engine::Engine;
+use crate::library as lib;
+use reqwest::{RequestBuilder, StatusCode};
+use serde::Deserialize;
+use std::sync::Mutex;
+
+pub const FILE_NAME: &str = "chronex-backup.json";
+
+#[derive(Debug, PartialEq)]
+pub enum SyncError {
+    Offline,
+    /// The access token was not accepted.
+    Unauthorized,
+    /// The file is of a newer version than this build.
+    Newer,
+    Invalid,
+    Failed(String),
+}
+
+/// Addresses are fields only so that tests can point them at a fake server.
+#[derive(Clone)]
+pub struct Drive {
+    pub http: reqwest::Client,
+    pub api: String,
+    pub upload: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meta {
+    pub id: String,
+    pub modified_time: String,
+}
+
+#[derive(Deserialize)]
+struct Files {
+    #[serde(default)]
+    files: Vec<Meta>,
+}
+
+pub fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .expect("HTTP client")
+}
+
+fn network(e: reqwest::Error) -> SyncError {
+    if e.is_decode() { SyncError::Failed("bad response".into()) } else { SyncError::Offline }
+}
+
+async fn send(request: RequestBuilder) -> Result<reqwest::Response, SyncError> {
+    let response = request.send().await.map_err(network)?;
+    match response.status() {
+        s if s.is_success() => Ok(response),
+        StatusCode::UNAUTHORIZED => Err(SyncError::Unauthorized),
+        s => Err(SyncError::Failed(format!("HTTP {}", s.as_u16()))),
+    }
+}
+
+impl Drive {
+    pub fn google() -> Self {
+        Drive { http: client(), api: "https://www.googleapis.com/drive/v3".into(), upload: "https://www.googleapis.com/upload/drive/v3".into() }
+    }
+
+    async fn find(&self, token: &str) -> Result<Option<Meta>, SyncError> {
+        let url = format!("{}/files?spaces=appDataFolder&q=name%3D%22{FILE_NAME}%22&fields=files(id%2CmodifiedTime)&pageSize=1", self.api);
+        let files: Files = send(self.http.get(url).bearer_auth(token)).await?.json().await.map_err(network)?;
+        Ok(files.files.into_iter().next())
+    }
+
+    async fn download(&self, token: &str, id: &str) -> Result<String, SyncError> {
+        let url = format!("{}/files/{id}?alt=media", self.api);
+        send(self.http.get(url).bearer_auth(token)).await?.text().await.map_err(network)
+    }
+
+    async fn update(&self, token: &str, id: &str, body: String) -> Result<Meta, SyncError> {
+        let url = format!("{}/files/{id}?uploadType=media&fields=id%2CmodifiedTime", self.upload);
+        let request = self.http.patch(url).bearer_auth(token).header("Content-Type", "application/json").body(body);
+        send(request).await?.json().await.map_err(network)
+    }
+
+    async fn create(&self, token: &str, body: String) -> Result<Meta, SyncError> {
+        let boundary = format!("chronex-{}", uuid::Uuid::new_v4().simple());
+        let metadata = serde_json::json!({ "name": FILE_NAME, "parents": ["appDataFolder"] });
+        let multipart = format!(
+            "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
+             --{boundary}\r\nContent-Type: application/json\r\n\r\n{body}\r\n--{boundary}--"
+        );
+        let url = format!("{}/files?uploadType=multipart&fields=id%2CmodifiedTime", self.upload);
+        let request = self.http.post(url).bearer_auth(token).header("Content-Type", format!("multipart/related; boundary={boundary}")).body(multipart);
+        send(request).await?.json().await.map_err(network)
+    }
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Report {
+    /// The library on this computer changed or something was sent.
+    pub changed: bool,
+    /// An imported library gave way to the file on Drive.
+    pub replaced: bool,
+}
+
+fn disk(e: std::io::Error) -> SyncError {
+    SyncError::Failed(e.to_string())
+}
+
+/// One sync. The engine is locked only between network calls; an import or a sign-out in the meantime
+/// (`generation`) makes it give up.
+pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str) -> Result<Report, SyncError> {
+    let mut report = Report::default();
+    let generation = engine.lock().unwrap().generation;
+    let stale = |e: &Engine| e.generation != generation;
+    for _ in 0..3 {
+        let found = drive.find(token).await?;
+        let Some(meta) = found else {
+            // No file yet: create it, but only out of a library this computer really has.
+            let upload = {
+                let e = engine.lock().unwrap();
+                if stale(&e) || (e.library.is_none() && e.pending_count() == 0) {
+                    None
+                } else {
+                    let mut body = e.merged();
+                    body["exportedAt"] = serde_json::json!(now_ms());
+                    let ids = e.build_upload(now_ms()).map(|(_, ids)| ids).unwrap_or_default();
+                    Some((body, ids))
+                }
+            };
+            let Some((body, ids)) = upload else { return done(engine, generation, report) };
+            if drive.find(token).await?.is_some() {
+                continue;
+            }
+            let created = drive.create(token, body.to_string()).await?;
+            let mut e = engine.lock().unwrap();
+            let keep = !stale(&e);
+            e.commit(body, &ids, &created.id, &created.modified_time, keep).map_err(disk)?;
+            report.changed = true;
+            drop(e);
+            return done(engine, generation, report);
+        };
+
+        // With something to send, always start from a fresh download, whatever the cached copy claims to be.
+        let need = {
+            let e = engine.lock().unwrap();
+            e.pending_count() > 0
+                || e.cursor.file_id.as_deref() != Some(&meta.id)
+                || e.cursor.modified_time.as_deref() != Some(&meta.modified_time)
+        };
+        if !need {
+            return done(engine, generation, report);
+        }
+        let text = drive.download(token, &meta.id).await?;
+        let library = lib::validate(&text).map_err(|code| if code == "newer" { SyncError::Newer } else { SyncError::Invalid })?;
+        let upload = {
+            let mut e = engine.lock().unwrap();
+            if stale(&e) {
+                return Ok(report);
+            }
+            report.changed |= e.cursor.modified_time.as_deref() != Some(&meta.modified_time);
+            report.replaced |= e.adopt(&text, library, &meta.id, &meta.modified_time).map_err(disk)?;
+            e.build_upload(now_ms())
+        };
+        let Some((body, ids)) = upload else { return done(engine, generation, report) };
+        // Right before the upload: did the site write meanwhile?
+        if drive.find(token).await?.as_ref() != Some(&meta) {
+            continue;
+        }
+        let updated = drive.update(token, &meta.id, body.to_string()).await?;
+        let mut e = engine.lock().unwrap();
+        let keep = !stale(&e);
+        e.commit(body, &ids, &updated.id, &updated.modified_time, keep).map_err(disk)?;
+        report.changed = true;
+        drop(e);
+        return done(engine, generation, report);
+    }
+    Err(SyncError::Failed("the file on Drive keeps changing".into()))
+}
+
+fn done(engine: &Mutex<Engine>, generation: u64, report: Report) -> Result<Report, SyncError> {
+    let mut e = engine.lock().unwrap();
+    if e.generation == generation {
+        e.cursor.last_sync_at = Some(now_ms());
+        e.save_cursor().map_err(disk)?;
+    }
+    Ok(report)
+}
