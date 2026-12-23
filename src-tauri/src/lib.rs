@@ -1,0 +1,23 @@
+//! Chronex Launcher: starts a game together with its Chronex timer.
+//!
+//! - `engine`  - the state and everything that changes it (no window, no network);
+//! - `library` - the site's backup file and the launcher's operations on it;
+//! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
+//! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
+//! - `shell`   - commands, window and tray.
+//!
+//! Errors returned to the page are codes; the page translates them.
+
+pub mod auth;
+pub mod data;
+pub mod engine;
+pub mod folder;
+pub mod launch;
+pub mod library;
+pub mod procs;
+pub mod secret;
+mod shell;
+pub mod sync;
+pub mod watch;
+
+pub use shell::run;

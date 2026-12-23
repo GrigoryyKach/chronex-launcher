@@ -1,0 +1,795 @@
+//! The Tauri side: commands of the page, the window, the tray, notifications and the once-a-second loop.
+//! Rule: the engine is never locked while a window or menu function is called (they go to the main thread,
+//! which may itself be waiting for the engine).
+
+use crate::auth::{Account, Auth, Endpoints, TokenError};
+use crate::data::{self, now_ms};
+use crate::engine::{Engine, GameView, Missing, Notice, Picked, SessionView, Settings, TimerView};
+use crate::folder::Env;
+use crate::sync::{self, Drive, SyncError};
+use crate::{launch, watch};
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
+
+const SITE_URL: &str = "https://mychronex.vercel.app";
+const SUPPORT_URL: &str = "https://donatello.to/MicsGame";
+const SYNC_AFTER_CHANGE_MS: i64 = 5_000;
+const SYNC_ON_FOCUS_MS: i64 = 5 * 60_000;
+const SYNC_EVERY_MS: i64 = 15 * 60_000;
+
+#[derive(Default)]
+struct SyncStatus {
+    syncing: bool,
+    /// `idle`, `offline` or `error` of the last attempt.
+    last: Option<&'static str>,
+    error: Option<&'static str>,
+    last_attempt: i64,
+    next_at: Option<i64>,
+}
+
+struct App {
+    engine: Mutex<Engine>,
+    auth: Auth,
+    drive: Drive,
+    sync_lock: tokio::sync::Mutex<()>,
+    status: Mutex<SyncStatus>,
+    /// The window was put away for a game: bring it back when the game closes.
+    put_away: AtomicBool,
+    /// The window was closed with "close to tray" off while a game was watched: exit after it.
+    quit_after_game: AtomicBool,
+    /// Notices that happened while there was no page to show them.
+    queued: Mutex<Vec<Notice>>,
+    /// Menu of the tray as it is built now, and its "running game" line.
+    tray: Mutex<(String, Option<MenuItem<tauri::Wry>>)>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncView {
+    configured: bool,
+    account: Option<Account>,
+    phase: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_sync_at: Option<i64>,
+    pending: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<&'static str>,
+    missing: Vec<Missing>,
+}
+
+#[derive(Serialize)]
+struct StateView {
+    version: &'static str,
+    platform: &'static str,
+    games: Vec<GameView>,
+    week: Vec<SessionView>,
+    timer: Option<TimerView>,
+    sync: SyncView,
+    settings: Settings,
+}
+
+fn state_view(app: &App) -> StateView {
+    let (account, expired) = app.auth.account();
+    let engine = app.engine.lock().unwrap();
+    let merged = engine.merged();
+    let status = app.status.lock().unwrap();
+    let phase = match &account {
+        None => "off",
+        Some(_) if expired => "expired",
+        Some(_) if status.syncing => "syncing",
+        Some(_) => status.last.unwrap_or("idle"),
+    };
+    StateView {
+        version: env!("CARGO_PKG_VERSION"),
+        platform: if cfg!(windows) { "windows" } else { "linux" },
+        games: engine.games(&merged, &Env::system()),
+        week: engine.week(&merged, now_ms()),
+        timer: engine.timer(),
+        sync: SyncView {
+            configured: app.auth.configured(),
+            account,
+            phase,
+            last_sync_at: engine.cursor.last_sync_at,
+            pending: engine.pending_count(),
+            error: status.error.filter(|_| phase == "error" || phase == "offline"),
+            missing: engine.missing(),
+        },
+        settings: engine.settings.clone(),
+    }
+}
+
+/// Tells the page and the tray that something changed.
+fn changed(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    if handle.get_webview_window("main").is_some() {
+        let _ = handle.emit("state", &state_view(&app));
+    }
+    update_tray(handle);
+}
+
+// ───────────────────────── texts of the tray and of system notifications ─────────────────────────
+
+struct Texts {
+    stop: &'static str,
+    open: &'static str,
+    support: &'static str,
+    exit: &'static str,
+    saved: &'static str,
+    not_detected: &'static str,
+    resumed: &'static str,
+    hour: &'static str,
+    minute: &'static str,
+}
+
+fn texts(language: &str) -> Texts {
+    match language {
+        "ru" => Texts {
+            stop: "Остановить таймер",
+            open: "Открыть",
+            support: "Поддержать автора ♥",
+            exit: "Выход",
+            saved: "Сессия сохранена",
+            not_detected: "Игра не найдена, таймер идёт",
+            resumed: "Игра снова запущена, новый таймер",
+            hour: "ч",
+            minute: "мин",
+        },
+        "uk" => Texts {
+            stop: "Зупинити таймер",
+            open: "Відкрити",
+            support: "Підтримати автора ♥",
+            exit: "Вихід",
+            saved: "Сесію збережено",
+            not_detected: "Гру не знайдено, таймер триває",
+            resumed: "Гру знову запущено, новий таймер",
+            hour: "год",
+            minute: "хв",
+        },
+        _ => Texts {
+            stop: "Stop timer",
+            open: "Open",
+            support: "Support the author ♥",
+            exit: "Exit",
+            saved: "Session saved",
+            not_detected: "Game not detected, the timer keeps running",
+            resumed: "Game is running again, new timer",
+            hour: "h",
+            minute: "min",
+        },
+    }
+}
+
+fn duration_text(minutes: i64, t: &Texts) -> String {
+    match minutes / 60 {
+        0 => format!("{minutes} {}", t.minute),
+        h => format!("{h} {} {} {}", t.hour, minutes % 60, t.minute),
+    }
+}
+
+/// Shows a notice in the page; without a window as a system notification, and in the page when it is back.
+fn notify(handle: &AppHandle, notice: Notice) {
+    let app = handle.state::<App>();
+    let visible = handle.get_webview_window("main").is_some_and(|w| !w.is_minimized().unwrap_or(false));
+    if !visible {
+        let t = texts(&app.engine.lock().unwrap().settings.language);
+        let title = notice.params.get("title").and_then(|v| v.as_str()).unwrap_or_default();
+        let body = match notice.code {
+            "session_saved" => {
+                let minutes = (notice.params["hours"].as_f64().unwrap_or(0.0) * 60.0).round() as i64;
+                Some(format!("{}: {title}, {}", t.saved, duration_text(minutes, &t)))
+            }
+            "not_detected" => Some(format!("{}: {title}", t.not_detected)),
+            "resumed" => Some(format!("{}: {title}", t.resumed)),
+            _ => None,
+        };
+        if let Some(body) = body {
+            let _ = handle.notification().builder().title("Chronex Launcher").body(body).show();
+        }
+    }
+    if handle.get_webview_window("main").is_some() {
+        let _ = handle.emit("notice", notice);
+    } else {
+        app.queued.lock().unwrap().push(notice);
+    }
+}
+
+// ───────────────────────── window ─────────────────────────
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Bounds {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    maximized: bool,
+}
+
+fn bounds_file() -> std::path::PathBuf {
+    data::data_dir().join("window.json")
+}
+
+fn save_bounds(window: &WebviewWindow) {
+    if window.is_minimized().unwrap_or(true) {
+        return;
+    }
+    let mut bounds: Bounds = data::read_json(&bounds_file()).ok().flatten().unwrap_or_default();
+    bounds.maximized = window.is_maximized().unwrap_or(false);
+    if !bounds.maximized {
+        let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) else { return };
+        (bounds.x, bounds.y, bounds.width, bounds.height) = (position.x, position.y, size.width, size.height);
+    }
+    let _ = data::write_json(&bounds_file(), &bounds);
+}
+
+/// Creates the window (it is destroyed, not hidden, so that nothing of the web view stays in memory).
+/// Not to be called on the main thread: creating a window there deadlocks on Windows.
+fn create_window(handle: &AppHandle, focus: bool) {
+    let Some(config) = handle.config().app.windows.first().cloned() else { return };
+    let Ok(mut builder) = WebviewWindowBuilder::from_config(handle, &config) else { return };
+    builder = builder.focused(focus);
+    if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
+        builder = builder.data_directory(data::data_dir().join("webview"));
+    }
+    if let Some(b) = data::read_json::<Bounds>(&bounds_file()).ok().flatten() {
+        // Only where the title bar is still on a connected display.
+        let on_screen = handle.available_monitors().unwrap_or_default().into_iter().find(|m| {
+            let (p, s) = (m.position(), m.size());
+            b.x < p.x + s.width as i32 - 40 && b.x + b.width as i32 > p.x + 40 && b.y >= p.y - 10 && b.y < p.y + s.height as i32 - 40
+        });
+        if let Some(monitor) = on_screen.filter(|_| b.width > 0 && b.height > 0) {
+            let scale = monitor.scale_factor();
+            builder = builder
+                .position(f64::from(b.x) / scale, f64::from(b.y) / scale)
+                .inner_size(f64::from(b.width) / scale, f64::from(b.height) / scale);
+        }
+        builder = builder.maximized(b.maximized);
+    }
+    let _ = builder.build(); // an error: the window is already there
+}
+
+fn open_window(handle: &AppHandle) {
+    let handle = handle.clone();
+    std::thread::spawn(move || match handle.get_webview_window("main") {
+        Some(window) => {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        None => create_window(&handle, true),
+    });
+}
+
+/// Back after the game, without taking the focus from whatever is in front now.
+fn bring_back(handle: &AppHandle) {
+    match handle.get_webview_window("main") {
+        Some(window) if window.is_minimized().unwrap_or(false) => {
+            #[cfg(windows)]
+            if let Ok(hwnd) = window.hwnd() {
+                use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_SHOWNOACTIVATE};
+                let _ = unsafe { ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE) };
+            }
+            #[cfg(not(windows))]
+            let _ = window.unminimize();
+        }
+        Some(_) => {}
+        None => create_window(handle, false),
+    }
+}
+
+fn put_away(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    let mode = app.engine.lock().unwrap().settings.when_playing.clone();
+    let Some(window) = handle.get_webview_window("main") else { return };
+    match mode.as_str() {
+        "tray" => {
+            save_bounds(&window);
+            let _ = window.destroy();
+        }
+        "minimize" => {
+            let _ = window.minimize();
+        }
+        _ => return,
+    }
+    app.put_away.store(true, Ordering::SeqCst);
+}
+
+fn quit(handle: &AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        save_bounds(&window);
+    }
+    // A running timer is in watch.json and goes on at the next start.
+    handle.state::<App>().engine.lock().unwrap().watcher.save();
+    handle.exit(0);
+}
+
+// ───────────────────────── tray ─────────────────────────
+
+fn update_tray(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    let (language, timer) = {
+        let engine = app.engine.lock().unwrap();
+        let timer = engine.watcher.timer.as_ref().map(|t| {
+            let title = crate::library::str_of(&t.game, "title").to_string();
+            (title, (now_ms() - t.started_at).max(0) / 1000)
+        });
+        (engine.settings.language.clone(), timer)
+    };
+    let Some(tray) = handle.tray_by_id("main") else { return };
+    let t = texts(&language);
+    let line = timer.as_ref().map(|(title, s)| format!("{title}  {}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60));
+    let signature = format!("{language}|{}", timer.as_ref().map_or("", |(title, _)| title.as_str()));
+    let mut built = app.tray.lock().unwrap();
+    if built.0 == signature {
+        if let (Some(item), Some(line)) = (&built.1, &line) {
+            let _ = item.set_text(line.replace('&', "&&"));
+        }
+    } else {
+        let item = |id: &str, text: &str| MenuItem::with_id(handle, id, text, true, None::<&str>);
+        let running = line.as_ref().and_then(|l| MenuItem::with_id(handle, "running", l.replace('&', "&&"), false, None::<&str>).ok());
+        let menu = (|| {
+            let menu = Menu::new(handle)?;
+            if let Some(running) = &running {
+                menu.append(running)?;
+                menu.append(&item("stop", t.stop)?)?;
+                menu.append(&PredefinedMenuItem::separator(handle)?)?;
+            }
+            menu.append(&item("open", t.open)?)?;
+            menu.append(&item("support", t.support)?)?;
+            menu.append(&item("exit", t.exit)?)?;
+            tauri::Result::Ok(menu)
+        })();
+        if let Ok(menu) = menu {
+            let _ = tray.set_menu(Some(menu));
+            *built = (signature, running);
+        }
+    }
+    let _ = tray.set_tooltip(Some(line.as_deref().unwrap_or("Chronex Launcher")));
+}
+
+fn build_tray(handle: &AppHandle) -> tauri::Result<()> {
+    let mut tray = TrayIconBuilder::with_id("main")
+        .show_menu_on_left_click(false)
+        .on_menu_event(|handle, event| match event.id().as_ref() {
+            "stop" => {
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    let result = handle.state::<App>().engine.lock().unwrap().stop_timer();
+                    if let Ok(Some(notice)) = result {
+                        notify(&handle, notice);
+                    }
+                    changed(&handle);
+                });
+            }
+            "open" => open_window(handle),
+            "support" => {
+                let _ = launch::open(SUPPORT_URL);
+            }
+            "exit" => quit(handle),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                open_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = handle.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(handle)?;
+    update_tray(handle);
+    Ok(())
+}
+
+// ───────────────────────── sync ─────────────────────────
+
+/// One sync with Drive. `manual` waits for a running one; the others leave it to it.
+async fn run_sync(handle: &AppHandle, manual: bool) -> Result<(), &'static str> {
+    let app = handle.state::<App>();
+    let _guard = if manual {
+        app.sync_lock.lock().await
+    } else {
+        match app.sync_lock.try_lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                app.status.lock().unwrap().next_at = Some(now_ms() + SYNC_AFTER_CHANGE_MS);
+                return Ok(());
+            }
+        }
+    };
+    {
+        let mut status = app.status.lock().unwrap();
+        status.last_attempt = now_ms();
+        status.next_at = None;
+    }
+    let (Some(account), false) = app.auth.account() else { return Ok(()) };
+    if !app.auth.configured() {
+        return Ok(());
+    }
+    app.status.lock().unwrap().syncing = true;
+    changed(handle);
+    let result = sync_once(&app, &account).await;
+    let (last, error, outcome) = match &result {
+        Ok(_) => ("idle", None, Ok(())),
+        Err(SyncError::Offline) => ("offline", Some("network"), Err("failed")),
+        Err(SyncError::Newer) => ("error", Some("newer"), Err("failed")),
+        Err(SyncError::Invalid) => ("error", Some("invalid"), Err("failed")),
+        Err(_) => ("error", Some("http"), Err("failed")),
+    };
+    let first_failure = {
+        let mut status = app.status.lock().unwrap();
+        let first = last == "error" && status.error != error;
+        (status.syncing, status.last, status.error) = (false, Some(last), error);
+        first
+    };
+    if first_failure && !app.auth.account().1 {
+        notify(handle, Notice::new("sync_failed", serde_json::json!({})));
+    }
+    if result.is_ok_and(|r| r.replaced) {
+        notify(handle, Notice::new("library_replaced", serde_json::json!({})));
+    }
+    changed(handle);
+    outcome
+}
+
+async fn sync_once(app: &App, account: &Account) -> Result<sync::Report, SyncError> {
+    let token = |e| match e {
+        TokenError::Offline => SyncError::Offline,
+        _ => SyncError::Failed("sign-in".into()),
+    };
+    let access = app.auth.access_token(false).await.map_err(token)?;
+    app.engine.lock().unwrap().use_account(&account.email).map_err(|e| SyncError::Failed(e.to_string()))?;
+    match sync::sync(&app.engine, &app.drive, &access).await {
+        Err(SyncError::Unauthorized) => {
+            let access = app.auth.access_token(true).await.map_err(token)?;
+            sync::sync(&app.engine, &app.drive, &access).await
+        }
+        result => result,
+    }
+}
+
+fn spawn_sync(handle: &AppHandle) {
+    let handle = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = run_sync(&handle, false).await;
+    });
+}
+
+// ───────────────────────── once a second ─────────────────────────
+
+fn heartbeat(handle: AppHandle) {
+    loop {
+        std::thread::sleep(Duration::from_millis(watch::POLL_MS as u64));
+        let app = handle.state::<App>();
+        let (notices, before, after, watching, lingering) = {
+            let mut engine = app.engine.lock().unwrap();
+            let key = |t: Option<TimerView>| t.map(|t| (t.started_at, t.watching, t.phase));
+            let before = key(engine.timer());
+            let notices = engine.tick();
+            let after = key(engine.timer());
+            (notices, before, after, engine.watcher.watching(), engine.watcher.lingering())
+        };
+        let closed = before.is_some() && after.is_none();
+        let lost = notices.iter().any(|n| n.code == "not_detected");
+        if closed && app.put_away.swap(false, Ordering::SeqCst) && !app.quit_after_game.load(Ordering::SeqCst) {
+            bring_back(&handle);
+        }
+        // Not found: the timer goes on, so the user has to see it.
+        if lost && (app.put_away.swap(false, Ordering::SeqCst) || app.quit_after_game.swap(false, Ordering::SeqCst)) {
+            bring_back(&handle);
+        }
+        let had_news = !notices.is_empty();
+        for notice in notices {
+            notify(&handle, notice);
+        }
+        if had_news || before != after {
+            changed(&handle);
+        } else if after.is_some() {
+            update_tray(&handle);
+        }
+        if app.quit_after_game.load(Ordering::SeqCst) && !watching && !lingering {
+            app.quit_after_game.store(false, Ordering::SeqCst);
+            if handle.get_webview_window("main").is_none() {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    // The session is in ops.json either way; try to send it before leaving.
+                    let _ = tokio::time::timeout(Duration::from_secs(30), run_sync(&handle, true)).await;
+                    quit(&handle);
+                });
+            }
+        }
+        let due = {
+            let dirty = std::mem::take(&mut app.engine.lock().unwrap().dirty);
+            let mut status = app.status.lock().unwrap();
+            let now = now_ms();
+            if dirty {
+                status.next_at = Some(now + SYNC_AFTER_CHANGE_MS);
+            }
+            status.next_at.is_some_and(|at| at <= now) || now - status.last_attempt >= SYNC_EVERY_MS
+        };
+        if due {
+            {
+                let mut status = app.status.lock().unwrap();
+                (status.next_at, status.last_attempt) = (None, now_ms());
+            }
+            spawn_sync(&handle);
+        }
+    }
+}
+
+// ───────────────────────── commands ─────────────────────────
+
+type CmdResult<T = ()> = Result<T, &'static str>;
+
+/// Runs a change of the engine and tells the page about it (also after a refusal: something may have changed).
+fn with<T>(handle: &AppHandle, f: impl FnOnce(&mut Engine) -> T) -> T {
+    let out = f(&mut handle.state::<App>().engine.lock().unwrap());
+    changed(handle);
+    out
+}
+
+#[tauri::command]
+async fn get_state(handle: AppHandle, app: State<'_, App>) -> CmdResult<StateView> {
+    let queued = std::mem::take(&mut *app.queued.lock().unwrap());
+    if !queued.is_empty() {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(500)).await; // the page is listening by then
+            for notice in queued {
+                let _ = handle.emit("notice", notice);
+            }
+        });
+    }
+    Ok(state_view(&app))
+}
+
+#[tauri::command]
+async fn game_sessions(app: State<'_, App>, game_id: String) -> CmdResult<Vec<SessionView>> {
+    Ok(app.engine.lock().unwrap().game_sessions(&game_id))
+}
+
+/// The system dialog, away from the async workers.
+async fn choose(handle: &AppHandle, name: &'static str, extensions: &'static [&'static str]) -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        let owner = handle.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
+        let pattern = extensions.iter().map(|e| format!("*.{e}")).collect::<Vec<_>>().join(";");
+        tauri::async_runtime::spawn_blocking(move || launch::pick_file(owner, name, &pattern)).await.ok().flatten()
+    }
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let handle = handle.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = handle.dialog().file();
+            if let Some(window) = handle.get_webview_window("main") {
+                dialog = dialog.set_parent(&window);
+            }
+            // Linux binaries often have no extension: a launch file is not filtered.
+            if !extensions.is_empty() {
+                dialog = dialog.add_filter(name, extensions);
+            }
+            dialog.blocking_pick_file().and_then(|f| f.into_path().ok())
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+}
+
+#[tauri::command]
+async fn pick_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<Picked>> {
+    let extensions: &[&str] = if cfg!(windows) { &crate::folder::WIN_EXTENSIONS } else { &[] };
+    let Some(path) = choose(&handle, "Games and shortcuts", extensions).await else { return Ok(None) };
+    app.engine.lock().unwrap().pick(path, &Env::system()).map(Some)
+}
+
+#[tauri::command]
+async fn bind_file(handle: AppHandle, game_id: String, token: String, via_steam: bool) -> CmdResult {
+    with(&handle, |e| e.bind_file(&game_id, &token, via_steam))
+}
+
+#[tauri::command]
+async fn set_via_steam(handle: AppHandle, game_id: String, via_steam: bool) -> CmdResult {
+    with(&handle, |e| e.set_via_steam(&game_id, via_steam))
+}
+
+#[tauri::command]
+async fn unbind_file(handle: AppHandle, game_id: String) -> CmdResult {
+    with(&handle, |e| e.unbind_file(&game_id))
+}
+
+#[tauri::command]
+async fn add_game(handle: AppHandle, title: String, token: Option<String>, via_steam: bool, steam_app_id: Option<String>) -> CmdResult<String> {
+    with(&handle, |e| e.add_game(&title, token.as_deref(), via_steam, steam_app_id.as_deref()))
+}
+
+#[tauri::command]
+async fn play(handle: AppHandle, game_id: String) -> CmdResult {
+    let plan = with(&handle, |e| e.prepare_play(&game_id, &Env::system()))?;
+    let launched = tauri::async_runtime::spawn_blocking(move || launch::run(&plan)).await.unwrap_or(Err("failed"));
+    with(&handle, |e| e.finish_play(&game_id, launched))?;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await; // let the page get its answer
+        put_away(&handle);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+async fn start_timer(handle: AppHandle, game_id: String) -> CmdResult {
+    with(&handle, |e| e.start_timer(&game_id))
+}
+
+#[tauri::command]
+async fn stop_timer(handle: AppHandle) -> CmdResult {
+    if let Some(notice) = with(&handle, Engine::stop_timer)? {
+        notify(&handle, notice);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn discard_timer(handle: AppHandle) -> CmdResult {
+    with(&handle, Engine::discard_timer);
+    Ok(())
+}
+
+#[tauri::command]
+async fn import_file(handle: AppHandle) -> CmdResult<Option<usize>> {
+    let Some(path) = choose(&handle, "Chronex backup", &["json"]).await else { return Ok(None) };
+    let text = std::fs::read_to_string(path).map_err(|_| "invalid")?;
+    with(&handle, |e| e.import(&text)).map(Some)
+}
+
+#[tauri::command]
+async fn sign_in(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    let account = app
+        .auth
+        .sign_in(|url| {
+            let _ = launch::open(url);
+        })
+        .await?;
+    app.status.lock().unwrap().error = None;
+    with(&handle, |e| e.use_account(&account.email)).map_err(|_| "failed")?;
+    spawn_sync(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+async fn sign_out(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    app.auth.sign_out().await;
+    *app.status.lock().unwrap() = SyncStatus { last_attempt: now_ms(), ..Default::default() };
+    with(&handle, |e| e.generation += 1);
+    Ok(())
+}
+
+#[tauri::command]
+async fn sync_now(handle: AppHandle) -> CmdResult {
+    run_sync(&handle, true).await
+}
+
+#[tauri::command]
+async fn resolve_missing(handle: AppHandle, add_back: bool) -> CmdResult {
+    with(&handle, |e| e.resolve_missing(add_back)).map_err(|_| "failed")
+}
+
+#[tauri::command]
+async fn set_settings(handle: AppHandle, settings: Settings) -> CmdResult {
+    if !settings.valid() {
+        return Err("failed");
+    }
+    with(&handle, |e| e.set_settings(settings)).map_err(|_| "failed")
+}
+
+#[tauri::command]
+async fn open_data_folder(app: State<'_, App>) -> CmdResult {
+    let dir = app.engine.lock().unwrap().dir().to_string_lossy().into_owned();
+    launch::open(&dir)
+}
+
+#[tauri::command]
+async fn open_site() -> CmdResult {
+    launch::open(SITE_URL)
+}
+
+#[tauri::command]
+async fn open_support() -> CmdResult {
+    launch::open(SUPPORT_URL)
+}
+
+// ───────────────────────── start ─────────────────────────
+
+pub fn run() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|handle, _, _| open_window(handle)))
+        .plugin(tauri_plugin_notification::init());
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
+    builder
+        .invoke_handler(tauri::generate_handler![
+            get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
+            stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
+            open_data_folder, open_site, open_support
+        ])
+        .setup(|tauri_app| {
+            let dir = data::data_dir();
+            let auth = Auth::new(
+                option_env!("GOOGLE_DESKTOP_CLIENT_ID").unwrap_or(""),
+                option_env!("GOOGLE_DESKTOP_CLIENT_SECRET").unwrap_or(""),
+                Endpoints::google(),
+                dir.clone(),
+            );
+            let mut engine = Engine::open(dir, Box::new(watch::System))?;
+            let notices = engine.resume();
+            tauri_app.manage(App {
+                engine: Mutex::new(engine),
+                auth,
+                drive: Drive::google(),
+                sync_lock: Default::default(),
+                status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
+                put_away: Default::default(),
+                quit_after_game: Default::default(),
+                queued: Mutex::new(notices),
+                tray: Default::default(),
+            });
+            let handle = tauri_app.handle().clone();
+            build_tray(&handle)?;
+            create_window(&handle, true); // setup runs before the event loop: no deadlock here
+            tauri::async_runtime::spawn({
+                let handle = handle.clone();
+                async move {
+                    handle.state::<App>().auth.load().await;
+                    changed(&handle);
+                    let _ = run_sync(&handle, false).await;
+                }
+            });
+            std::thread::spawn(move || heartbeat(handle));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let handle = window.app_handle();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if let Some(w) = handle.get_webview_window("main") {
+                        save_bounds(&w);
+                    }
+                    let app = handle.state::<App>();
+                    let (to_tray, watching) = {
+                        let engine = app.engine.lock().unwrap();
+                        (engine.settings.close_to_tray, engine.watcher.watching() || engine.watcher.lingering())
+                    };
+                    app.put_away.store(false, Ordering::SeqCst); // closed by the user: do not bring it back
+                    if !to_tray {
+                        if watching {
+                            // Stay until the game closes, to record the session, then exit.
+                            app.quit_after_game.store(true, Ordering::SeqCst);
+                        } else {
+                            api.prevent_close();
+                            quit(handle);
+                        }
+                    }
+                }
+                WindowEvent::Focused(true) => {
+                    let due = now_ms() - handle.state::<App>().status.lock().unwrap().last_attempt >= SYNC_ON_FOCUS_MS;
+                    if due {
+                        spawn_sync(handle);
+                    }
+                }
+                _ => {}
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("cannot start Chronex Launcher")
+        .run(|_, event| {
+            // Closing the window must not end the program: the tray and the timer live on.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
+}
