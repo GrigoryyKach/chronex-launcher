@@ -1,6 +1,7 @@
 // Small pieces shared by the screens.
 import type { GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
+import { icons } from '../icons.ts';
 
 /** Every control gets `data-k`: unique in the window, and what keeps focus across a re-render. */
 export function button(k: string, label: string, onclick: () => void, opts: { cls?: string; icon?: string; iconOnly?: boolean; disabled?: boolean } = {}): HTMLButtonElement {
@@ -8,6 +9,11 @@ export function button(k: string, label: string, onclick: () => void, opts: { cl
     type: 'button', class: `btn ${opts.cls ?? ''}`, 'data-k': k, onclick, disabled: opts.disabled,
     'aria-label': opts.iconOnly ? label : undefined, title: opts.iconOnly ? label : undefined,
   }, opts.icon && icon(opts.icon), !opts.iconOnly && h('span', {}, label));
+}
+
+/** A drop-down with the program's own arrow; the list itself is styled in CSS. */
+export function select(attrs: Record<string, unknown>, ...options: HTMLOptionElement[]): HTMLElement {
+  return h('span', { class: 'select' }, h('select', attrs, ...options), icon(icons.chevron));
 }
 
 /** The cover, or a flat tile with the title when there is none or it fails to load. */

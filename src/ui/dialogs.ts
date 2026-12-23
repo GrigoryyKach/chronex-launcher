@@ -2,8 +2,8 @@
 import { api, type GamePatch, type GameView, type Picked } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { t } from '../i18n.ts';
-import { errorText, openGame, run } from '../store.ts';
+import { t, tn } from '../i18n.ts';
+import { errorText, go, openGame, run, toast, ui } from '../store.ts';
 import { button } from './bits.ts';
 
 function open(title: string, ...body: Node[]): HTMLDialogElement {
@@ -13,7 +13,7 @@ function open(title: string, ...body: Node[]): HTMLDialogElement {
     dialog.remove();
     // The opener may be gone (timer discarded, game added): then the big key.
     const find = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
-    ((opener && find(opener)) || find('key'))?.focus();
+    ((opener && find(opener)) || find('key') || find('first-add'))?.focus();
   });
   document.body.append(dialog);
   dialog.showModal();
@@ -26,6 +26,37 @@ export function confirmDiscard(): void {
     h('div', { class: 'actions end' },
       button('discard-no', t('discard.no'), () => dialog.close()),
       button('discard-yes', t('discard.yes'), () => { dialog.close(); void run(api.discardTimer()); }, { cls: 'danger' })));
+}
+
+/** Says what goes and what stays before the library is deleted from this computer. */
+export function confirmClear(): void {
+  const { games, sync } = ui.state!;
+  const lines = [
+    sync.account ? t('clear.drive') : '',
+    t('clear.files'),
+    t('clear.snapshot'),
+    sync.pending ? tn('clear.pending', sync.pending) : '',
+  ].filter(Boolean);
+  const cancel = button('clear-no', t('add.cancel'), () => dialog.close());
+  cancel.autofocus = true;
+  const yes = button('clear-yes', t('clear.yes'), async () => {
+    yes.disabled = true;
+    try {
+      await api.clearLibrary();
+    } catch (err) {
+      dialog.close();
+      toast(errorText(err), true);
+      return;
+    }
+    dialog.close();
+    go({ view: 'dashboard', back: [], first: 0, day: 0, query: '', filter: 'all' });
+    toast(t('clear.done'));
+    document.querySelector<HTMLElement>('[data-k="first-add"]')?.focus();
+  }, { cls: 'danger', icon: icons.trash });
+  const dialog: HTMLDialogElement = open(t('clear.title'),
+    h('p', {}, h('strong', {}, tn('clear.count', games.length))),
+    h('ul', { class: 'consequences' }, ...lines.map(line => h('li', {}, line))),
+    h('div', { class: 'actions end' }, cancel, yes));
 }
 
 /** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */

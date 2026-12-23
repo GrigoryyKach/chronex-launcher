@@ -6,7 +6,7 @@ import { t, type Key } from './i18n.ts';
 export type View = 'dashboard' | 'library' | 'game' | 'settings';
 export type Filter = 'all' | 'ready' | 'PLAYING' | 'PLANS' | 'DONE' | 'DROPPED';
 export type Sort = 'last' | 'hours' | 'title';
-interface Origin { view: View; selected: string; query: string; scroll: number; focus?: string }
+interface Origin { view: View; selected: string; query: string; first: number; scroll: number; focus?: string }
 
 export const ui = {
   state: null as AppState | null,
@@ -19,6 +19,8 @@ export const ui = {
   cursor: 0, // the day of the map that holds the tab stop
   day: 0, // the chosen day, 0 = none
   topAll: false,
+  first: 0, // index of the game the library's page is kept on
+  columns: 7, // covers in a row, measured after each draw
   allSessions: false,
   back: [] as Origin[],
   missingOpen: false,
@@ -36,13 +38,16 @@ export function readHash(): void {
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
+  ui.first = Number(p.get('from')) || ui.first;
 }
 
 export function go(patch: Partial<typeof ui>): void {
-  Object.assign(ui, patch);
+  // Another filter, order or search starts from the first page.
+  const narrowed = (['filter', 'sort', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
+  Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   const p = new URLSearchParams();
   if (ui.view === 'game') p.set('game', ui.selected);
-  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); }
+  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.first) p.set('from', String(ui.first)); }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);
   render();
 }
@@ -52,14 +57,14 @@ const scroller = () => document.querySelector<HTMLElement>('main [data-scroll]')
 /** A game's page, remembering where it was opened from. */
 export function openGame(id: string): void {
   if (ui.view === 'game' && ui.selected === id) return;
-  ui.back.push({ view: ui.view, selected: ui.selected, query: ui.query, scroll: scroller()?.scrollTop ?? 0, focus: (document.activeElement as HTMLElement | null)?.dataset.k });
+  ui.back.push({ view: ui.view, selected: ui.selected, query: ui.query, first: ui.first, scroll: scroller()?.scrollTop ?? 0, focus: (document.activeElement as HTMLElement | null)?.dataset.k });
   go({ view: 'game', selected: id, query: '', allSessions: false });
   document.querySelector<HTMLElement>('[data-k="key"]')?.focus({ preventScroll: true });
 }
 
 export function goBack(): void {
   const from = ui.back.pop();
-  go(from ? { view: from.view, selected: from.selected, query: from.query, allSessions: false } : { view: 'dashboard' });
+  go(from ? { view: from.view, selected: from.selected, query: from.query, first: from.first, allSessions: false } : { view: 'dashboard' });
   const box = scroller();
   if (box && from) box.scrollTop = from.scroll;
   if (from?.focus) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(from.focus)}"]`)?.focus({ preventScroll: true });

@@ -1,15 +1,11 @@
 import { api, type Settings } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, t, time, type Key } from '../i18n.ts';
+import { date, t, time } from '../i18n.ts';
 import { importFile, run, signIn, ui } from '../store.ts';
-import { button } from './bits.ts';
-
-/** `SyncView.error` is a code; an unknown one gets the general message. */
-function syncError(code: string | undefined): string {
-  const key = `syncerr.${code}` as Key;
-  return t(key) === key ? t('sync.error') : t(key);
-}
+import { button, select } from './bits.ts';
+import { confirmClear } from './dialogs.ts';
+import { syncError } from './empty.ts';
 
 export function settingsView(): HTMLElement {
   const s = ui.state!;
@@ -21,7 +17,7 @@ export function settingsView(): HTMLElement {
     h('span', {}, t(`set.${value}`)));
   const account = s.sync.account;
 
-  return h('div', { class: 'settings', 'data-scroll': 'settings' }, h('div', { class: 'settings-col' },
+  return h('div', { class: 'page', 'data-scroll': 'settings' }, h('div', { class: 'settings-col' },
     h('h1', {}, t('nav.settings')),
     row(t('set.drive'),
       !s.sync.configured && h('p', {}, t('set.nokeys')),
@@ -44,10 +40,13 @@ export function settingsView(): HTMLElement {
         h('input', { type: 'checkbox', 'data-k': 'close-to-tray', checked: s.settings.closeToTray, onchange: (e: Event) => set({ closeToTray: (e.target as HTMLInputElement).checked }) }),
         h('span', {}, t('set.closeToTray')))),
     row(t('set.language'),
-      h('select', { 'data-k': 'language', 'aria-label': t('set.language'), onchange: (e: Event) => set({ language: (e.target as HTMLSelectElement).value as Settings['language'] }) },
+      select({ 'data-k': 'language', 'aria-label': t('set.language'), onchange: (e: Event) => set({ language: (e.target as HTMLSelectElement).value as Settings['language'] }) },
         ...([['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська']] as const).map(([v, name]) => h('option', { value: v, selected: s.settings.language === v, lang: v }, name)))),
     row(t('set.data'), h('p', {}, t('set.dataText')),
-      h('div', { class: 'actions' }, button('open-data', t('set.openData'), () => void run(api.openDataFolder()), { icon: icons.folder }))),
+      h('div', { class: 'actions' },
+        button('open-data', t('set.openData'), () => void run(api.openDataFolder()), { icon: icons.folder }),
+        button('clear', t('set.clear'), () => confirmClear(), { cls: 'danger', icon: icons.trash, disabled: !!s.timer || !s.games.length })),
+      !!s.timer && h('p', { class: 'hint' }, t('set.clearBusy'))),
     row(t('set.support'),
       h('div', { class: 'support' },
         h('div', {}, h('p', {}, t('set.supportText')),

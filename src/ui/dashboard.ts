@@ -1,16 +1,16 @@
 // The start screen: recent games, a line of numbers, the playtime map, then what there is to say about them.
 import { api, now, type Dashboard, type GameView } from '../api.ts';
 import { withTimer } from '../days.ts';
-import { h, icon } from '../dom.ts';
+import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, hoursShort, t, time, tn } from '../i18n.ts';
-import { cached, gameOf, go, importFile, invalidate, openGame, render, signIn, ui } from '../store.ts';
+import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
 import { art, button, cover, gameRow } from './bits.ts';
-import { addGameDialog } from './dialogs.ts';
+import { emptyView } from './empty.ts';
 import { hideTip, playMap, showTip } from './map.ts';
 
 export function dashboardView(): HTMLElement {
-  if (!ui.state!.games.length) return firstRun();
+  if (!ui.state!.games.length) return emptyView();
   const answer = cached<Dashboard>('dashboard', api.dashboard);
   const data = answer === 'error' ? undefined : answer;
   return h('div', { class: 'page dash', 'data-scroll': 'dash' }, h('div', { class: 'page-col' },
@@ -58,7 +58,10 @@ function numbers(data: Dashboard): HTMLElement {
 }
 
 const block = (cls: string, title: string, head: Node | false, ...body: (Node | false)[]) =>
-  h('section', { class: `block ${cls}` }, h('div', { class: 'block-head' }, h('h2', {}, title), head), ...body);
+  // The title and a text beside it share a baseline; a control goes to the right, centred.
+  h('section', { class: `block ${cls}` }, h('div', { class: 'block-head' },
+    h('div', { class: 'block-title' }, h('h2', {}, title), head instanceof HTMLParagraphElement && head),
+    !(head instanceof HTMLParagraphElement) && head), ...body);
 
 function mostPlayed(data: Dashboard): HTMLElement {
   const list = ui.topAll ? data.mostPlayed.all : data.mostPlayed.year;
@@ -118,17 +121,4 @@ function onThisDay(data: Dashboard): HTMLElement {
       const g = gameOf(m.gameId);
       return g ? gameRow(`otd-${m.event}-${g.id}`, g, t(`otd.${m.event}`), String(m.year), () => openGame(g.id)) : null;
     })));
-}
-
-function firstRun(): HTMLElement {
-  const sync = ui.state!.sync;
-  return h('div', { class: 'first' },
-    h('span', { class: 'first-icon' }, icon(icons.timer)),
-    h('h1', {}, t('first.title')),
-    h('p', {}, t('first.text')),
-    h('div', { class: 'first-actions' },
-      button('first-signin', ui.signingIn ? t('set.signing') : t('first.signin'), () => void signIn(), { cls: 'primary big', icon: icons.login, disabled: !sync.configured || !!sync.account || ui.signingIn }),
-      !sync.account && button('first-import', t('first.import'), () => void importFile(), { cls: 'big', icon: icons.upload }),
-      button('first-add', t('first.add'), () => addGameDialog(), { cls: 'big', icon: icons.plus })),
-    !sync.configured && h('p', { class: 'hint' }, t('set.nokeys')));
 }

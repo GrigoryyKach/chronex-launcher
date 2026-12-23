@@ -25,8 +25,12 @@ import heart from 'lucide-static/icons/heart.svg?raw';
 import back from 'lucide-static/icons/arrow-left.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
 import image from 'lucide-static/icons/image.svg?raw';
+import chevron from 'lucide-static/icons/chevron-down.svg?raw';
+import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
+import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
+import trash from 'lucide-static/icons/trash-2.svg?raw';
 
 export const icons = {
-  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, cloud, cloudCheck, cloudOff, cloudAlert,
+  play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

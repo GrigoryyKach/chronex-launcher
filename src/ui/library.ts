@@ -2,9 +2,11 @@ import { api, type GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { duration, lang, t } from '../i18n.ts';
+import { pageSlots, ROWS } from '../pages.ts';
 import { go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
-import { button, cover } from './bits.ts';
+import { button, cover, select } from './bits.ts';
 import { addGameDialog } from './dialogs.ts';
+import { emptyView } from './empty.ts';
 
 const FILTERS: Filter[] = ['all', 'ready', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
 const match: Record<Filter, (g: GameView) => boolean> = {
@@ -24,23 +26,47 @@ export function found(): GameView[] {
 
 export function libraryView(): HTMLElement {
   const games = ui.state!.games;
+  if (!games.length) return emptyView();
   const list = found();
+  // `ui.first` is the game that keeps its place when the width, and with it the page size, changes.
+  const size = ROWS * ui.columns;
+  const pages = Math.ceil(list.length / size);
+  const page = Math.max(0, Math.min(pages - 1, Math.floor(ui.first / size)));
   const label = (f: Filter) => (f === 'all' || f === 'ready' ? t(`filter.${f}`) : t(`status.${f}`));
   return h('div', { class: 'library' },
     h('div', { class: 'toolbar' },
       h('h1', { class: 'sr' }, t('nav.library')),
       h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter') }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
-      }, h('span', {}, label(f)), h('span', { class: 'count' }, games.filter(match[f]).length)))),
+      }, h('span', {}, label(f), h('span', { class: 'count' }, games.filter(match[f]).length))))),
       h('label', { class: 'sort' },
         h('span', {}, t('lib.sort')),
-        h('select', { 'data-k': 'sort', onchange: (e: Event) => go({ sort: (e.target as HTMLSelectElement).value as Sort }) },
+        select({ 'data-k': 'sort', onchange: (e: Event) => go({ sort: (e.target as HTMLSelectElement).value as Sort }) },
           ...(['last', 'hours', 'title'] as Sort[]).map(s => h('option', { value: s, selected: ui.sort === s }, t(`sort.${s}`))))),
       button('add', t('lib.add'), () => addGameDialog(), { cls: 'primary', icon: icons.plus })),
-    list.length
-      ? h('ul', { class: 'grid', 'data-scroll': 'grid' }, ...list.map(card))
-      : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
-        button('reset', t('lib.reset'), () => go({ query: '', filter: 'all' }))));
+    h('div', { class: 'library-scroll', 'data-scroll': 'grid' },
+      list.length
+        ? h('ul', { class: 'grid' }, ...list.slice(page * size, (page + 1) * size).map(card))
+        : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
+          button('reset', t('lib.reset'), () => go({ query: '', filter: 'all' })))),
+    pages > 1 && pager(page, pages, size, list.length));
+}
+
+function pager(page: number, pages: number, size: number, total: number): HTMLElement {
+  const to = (n: number) => {
+    go({ first: n * size });
+    document.querySelector('.library-scroll')!.scrollTop = 0;
+  };
+  return h('nav', { class: 'pager', 'aria-label': t('page.label') },
+    h('div', { class: 'pages' },
+      button('page-prev', t('page.prev'), () => to(page - 1), { cls: 'ghost', icon: icons.chevronLeft, disabled: page === 0 }),
+      ...pageSlots(page + 1, pages).map((n, i) => n
+        ? h('button', {
+          type: 'button', class: 'page-n num', 'data-k': `page-${n}`, 'aria-current': n === page + 1 ? 'page' : undefined, onclick: () => to(n - 1),
+        }, n)
+        : h('span', { class: 'page-gap', 'data-k': `gap-${i}`, 'aria-hidden': 'true' }, '…')),
+      button('page-next', t('page.next'), () => to(page + 1), { cls: 'ghost next', icon: icons.chevronRight, disabled: page === pages - 1 })),
+    h('p', { class: 'page-range num', role: 'status' }, t('page.range', { from: page * size + 1, to: Math.min(total, (page + 1) * size), total })));
 }
 
 function card(g: GameView): HTMLElement {

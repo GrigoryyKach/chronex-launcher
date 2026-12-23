@@ -1,5 +1,6 @@
 // Dev-server stand-in for the Rust core: an invented library behind the same contract.
 // URL: ?scene=running|waiting|first|empty|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
+//      (many = 564 games with long titles, blank = signed in with no games)
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
 import { midnight, weekStart } from './days.ts';
@@ -73,11 +74,11 @@ add('g1', 0, 18, 20, 95, { pending: true });
 sessions.push({ id: 'untimed', gameId: 'g2', hours: 1.5, day: at(0, 0), pending: false });
 
 if (scene === 'one') games = games.slice(0, 1);
-if (scene === 'many') games = Array.from({ length: 300 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
+if (scene === 'many') games = Array.from({ length: 564 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title}: ${['Definitive Edition', 'The Long Way Back to the Lighthouse', 'Remastered'][i % 3]} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
-if (scene === 'first') games = [];
+if (scene === 'first' || scene === 'blank') games = [];
 if (scene === 'empty') games = games.map(g => ({ ...g, status: 'PLANS', hasPlatinum: false, finishedAt: undefined, doneLocked: false, rating: undefined }));
-let history = scene === 'first' || scene === 'empty' ? [] : sessions.filter(s => games.some(g => g.id === s.gameId));
+let history = scene === 'first' || scene === 'blank' || scene === 'empty' ? [] : sessions.filter(s => games.some(g => g.id === s.gameId));
 
 const newest = (a: SessionView, b: SessionView) => b.day - a.day || (b.endedAt ?? 0) - (a.endedAt ?? 0);
 function recount(): void {
@@ -129,7 +130,7 @@ function dashboard(): Dashboard {
 }
 
 const state: AppState = {
-  version: '0.2.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.3.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -198,7 +199,17 @@ const commands: Record<string, (a: any) => unknown> = {
   import_file: () => 12,
   sign_in: () => { state.sync.account = { email: 'player@example.com', name: 'Demo Player' }; state.sync.phase = 'idle'; },
   sign_out: () => { state.sync.account = null; state.sync.phase = 'off'; },
-  sync_now: () => { state.sync.lastSyncAt = now(); state.sync.phase = 'idle'; },
+  sync_now: () => {
+    state.sync.lastSyncAt = now();
+    state.sync.phase = scene === 'blank' ? 'syncing' : 'idle';
+    if (scene === 'blank') setTimeout(() => { state.games.push(game(1, 'Lantern Deep', 'PLANS')); state.sync.phase = 'idle'; emit(); }, 1500);
+  },
+  clear_library: () => {
+    if (state.timer) throw 'busy';
+    state.games.splice(0);
+    history = [];
+    Object.assign(state.sync, { account: null, phase: 'off', pending: 0, missing: [], lastSyncAt: undefined, error: undefined });
+  },
   resolve_missing: () => { state.sync.missing = []; },
   set_settings: ({ settings }) => { state.settings = settings; },
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},

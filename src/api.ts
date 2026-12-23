@@ -89,6 +89,7 @@ export const api = {
   unbindFile: (gameId: string) => call('unbind_file', { gameId }),
   addGame: (title: string, token: string | undefined, viaSteam: boolean, steamAppId: string | undefined, coverUrl: string | undefined) =>
     call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
+  clearLibrary: () => call('clear_library'),
   dashboard: () => call<Dashboard>('dashboard'),
   dayGames: (day: number) => call<GameHours[]>('day_games', { day }),
   editGame: (gameId: string, patch: GamePatch) => call('edit_game', { gameId, patch }),

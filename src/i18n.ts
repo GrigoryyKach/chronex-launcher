@@ -1,6 +1,24 @@
 export type Lang = 'en' | 'ru' | 'uk';
 
 const en = {
+  'first.drive': 'Import from Google Drive',
+  'first.loading': 'Loading from Google Drive…',
+  'page.label': 'Pages',
+  'page.prev': 'Back',
+  'page.next': 'Next',
+  'page.range': '{from}–{to} of {total}',
+  'set.clear': 'Delete library from this computer',
+  'set.clearBusy': 'Stop the timer first: the library cannot be deleted while it runs.',
+  'clear.title': 'Delete the library from this computer?',
+  'clear.count.one': '{n} game will be deleted.',
+  'clear.count.other': '{n} games will be deleted.',
+  'clear.drive': 'The copy on Google Drive stays. The launcher signs out of Google.',
+  'clear.files': 'Chosen launch files are kept.',
+  'clear.snapshot': 'The current library is saved in the snapshots folder.',
+  'clear.pending.one': '{n} change has not been sent and will not reach Drive.',
+  'clear.pending.other': '{n} changes have not been sent and will not reach Drive.',
+  'clear.yes': 'Delete library',
+  'clear.done': 'The library is deleted from this computer.',
   'nav.dashboard': 'Dashboard',
   'dash.recent': 'Recent games',
   'dash.added': 'Recently added',
@@ -92,7 +110,7 @@ const en = {
   'add.name': 'Title', 'add.save': 'Add', 'add.cancel': 'Cancel', 'add.needName': 'Enter a title.',
   'discard.title': 'Discard this session?', 'discard.text': 'The time on the timer will not be saved.', 'discard.yes': 'Discard time', 'discard.no': 'Keep timing',
   'first.title': 'Your library is empty', 'first.text': 'The Chronex site stays as it is. The launcher reads and writes the same backup file.',
-  'first.signin': 'Sign in with Google', 'first.import': 'Open a backup file', 'first.add': 'Add your first game',
+  'first.import': 'Open a backup file', 'first.add': 'Add your first game',
   'missing.title.one': 'The site’s copy is missing {n} entry from this launcher',
   'missing.title.other': 'The site’s copy is missing {n} entries from this launcher',
   'missing.game': 'added game', 'set.backupDrive': 'Google Drive is connected, so the library comes from there.', 'err.signed_in': 'Google Drive is connected: the library comes from there, so a file is not opened.', 'syncerr.gone': 'The copy is no longer on Drive. “Sync now” uploads the library from this launcher there.', 'missing.show': 'Show the list', 'missing.hide': 'Hide the list', 'missing.add': 'Add them back', 'missing.leave': 'Leave them out',
@@ -124,6 +142,28 @@ export type Key = keyof typeof en;
 type Dict = Record<Key, string> & Partial<Record<`${string}.${'few' | 'many'}`, string>>;
 
 const ru: Dict = {
+  'first.drive': 'Импорт из Google Диска',
+  'first.loading': 'Загружаем с Google Диска…',
+  'page.label': 'Страницы',
+  'page.prev': 'Назад',
+  'page.next': 'Вперёд',
+  'page.range': '{from}–{to} из {total}',
+  'set.clear': 'Удалить библиотеку с этого компьютера',
+  'set.clearBusy': 'Сначала остановите таймер: пока он идёт, библиотеку удалить нельзя.',
+  'clear.title': 'Удалить библиотеку с этого компьютера?',
+  'clear.count.one': 'Будет удалена {n} игра.',
+  'clear.count.few': 'Будут удалены {n} игры.',
+  'clear.count.many': 'Будет удалено {n} игр.',
+  'clear.count.other': 'Будет удалено {n} игры.',
+  'clear.drive': 'Копия на Google Диске останется. Лаунчер выйдет из Google.',
+  'clear.files': 'Привязанные файлы запуска сохранятся.',
+  'clear.snapshot': 'Нынешняя библиотека сохранится в папке snapshots.',
+  'clear.pending.one': '{n} изменение ещё не отправлено и на Диск не попадёт.',
+  'clear.pending.few': '{n} изменения ещё не отправлены и на Диск не попадут.',
+  'clear.pending.many': '{n} изменений ещё не отправлены и на Диск не попадут.',
+  'clear.pending.other': '{n} изменения ещё не отправлены и на Диск не попадут.',
+  'clear.yes': 'Удалить библиотеку',
+  'clear.done': 'Библиотека удалена с этого компьютера.',
   'nav.dashboard': 'Обзор',
   'dash.recent': 'Недавние игры',
   'dash.added': 'Недавно добавленные',
@@ -217,7 +257,7 @@ const ru: Dict = {
   'add.name': 'Название', 'add.save': 'Добавить', 'add.cancel': 'Отмена', 'add.needName': 'Введите название.',
   'discard.title': 'Не сохранять эту сессию?', 'discard.text': 'Время на таймере пропадёт.', 'discard.yes': 'Удалить время', 'discard.no': 'Продолжить отсчёт',
   'first.title': 'Библиотека пуста', 'first.text': 'Сайт Chronex останется прежним. Лаунчер читает и пишет тот же файл копии.',
-  'first.signin': 'Войти в Google', 'first.import': 'Открыть файл копии', 'first.add': 'Добавить первую игру',
+  'first.import': 'Открыть файл копии', 'first.add': 'Добавить первую игру',
   'missing.title.one': 'В копии сайта нет {n} записи из этого лаунчера',
   'missing.title.few': 'В копии сайта нет {n} записей из этого лаунчера',
   'missing.title.many': 'В копии сайта нет {n} записей из этого лаунчера',
@@ -248,6 +288,28 @@ const ru: Dict = {
 };
 
 const uk: Dict = {
+  'first.drive': 'Імпорт із Google Диска',
+  'first.loading': 'Завантажуємо з Google Диска…',
+  'page.label': 'Сторінки',
+  'page.prev': 'Назад',
+  'page.next': 'Вперед',
+  'page.range': '{from}–{to} з {total}',
+  'set.clear': 'Видалити бібліотеку з цього комп’ютера',
+  'set.clearBusy': 'Спочатку зупиніть таймер: поки він іде, бібліотеку видалити не можна.',
+  'clear.title': 'Видалити бібліотеку з цього комп’ютера?',
+  'clear.count.one': 'Буде видалено {n} гру.',
+  'clear.count.few': 'Буде видалено {n} гри.',
+  'clear.count.many': 'Буде видалено {n} ігор.',
+  'clear.count.other': 'Буде видалено {n} гри.',
+  'clear.drive': 'Копія на Google Диску залишиться. Лаунчер вийде з Google.',
+  'clear.files': 'Прив’язані файли запуску збережуться.',
+  'clear.snapshot': 'Нинішня бібліотека збережеться в папці snapshots.',
+  'clear.pending.one': '{n} зміна ще не надіслана й на Диск не потрапить.',
+  'clear.pending.few': '{n} зміни ще не надіслані й на Диск не потраплять.',
+  'clear.pending.many': '{n} змін ще не надіслано, на Диск вони не потраплять.',
+  'clear.pending.other': '{n} зміни ще не надіслані й на Диск не потраплять.',
+  'clear.yes': 'Видалити бібліотеку',
+  'clear.done': 'Бібліотеку видалено з цього комп’ютера.',
   'nav.dashboard': 'Огляд',
   'dash.recent': 'Недавні ігри',
   'dash.added': 'Нещодавно додані',
@@ -341,7 +403,7 @@ const uk: Dict = {
   'add.name': 'Назва', 'add.save': 'Додати', 'add.cancel': 'Скасувати', 'add.needName': 'Введіть назву.',
   'discard.title': 'Не зберігати цю сесію?', 'discard.text': 'Час на таймері зникне.', 'discard.yes': 'Видалити час', 'discard.no': 'Рахувати далі',
   'first.title': 'Бібліотека порожня', 'first.text': 'Сайт Chronex залишиться таким, як був. Лаунчер читає й пише той самий файл копії.',
-  'first.signin': 'Увійти в Google', 'first.import': 'Відкрити файл копії', 'first.add': 'Додати першу гру',
+  'first.import': 'Відкрити файл копії', 'first.add': 'Додати першу гру',
   'missing.title.one': 'У копії сайту бракує {n} запису з цього лаунчера',
   'missing.title.few': 'У копії сайту бракує {n} записів з цього лаунчера',
   'missing.title.many': 'У копії сайту бракує {n} записів з цього лаунчера',
@@ -383,7 +445,7 @@ export function t(key: Key, params: Record<string, string | number> = {}): strin
   return (dicts[lang][key] ?? en[key] ?? key).replace(/\{(\w+)\}/g, (m, name) => String(params[name] ?? m));
 }
 
-export function tn(key: 'missing.title' | 'days', n: number): string {
+export function tn(key: 'missing.title' | 'days' | 'clear.count' | 'clear.pending', n: number): string {
   const form = `${key}.${new Intl.PluralRules(lang).select(n)}`;
   const text = (dicts[lang] as Record<string, string>)[form] ?? dicts[lang][`${key}.other`];
   return text.replace('{n}', String(n));

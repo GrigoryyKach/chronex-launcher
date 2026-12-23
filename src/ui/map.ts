@@ -4,7 +4,7 @@ import { level, periodDays, step, timerParts, weekdayOf, withTimer, type Period 
 import { h } from '../dom.ts';
 import { duration, fullDate, hoursShort, month, t, tn, weekdayName } from '../i18n.ts';
 import { cached, gameOf, go, openGame, today, ui } from '../store.ts';
-import { gameRow } from './bits.ts';
+import { gameRow, select } from './bits.ts';
 
 /** One floating label for hovered and focused squares and bars; it lives outside the redrawn tree. */
 const tip = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
@@ -81,9 +81,10 @@ export function playMap(data: Dashboard): HTMLElement {
 
   return h('section', { class: 'block map', 'aria-label': t('map.title') },
     h('div', { class: 'block-head' },
-      h('h2', {}, t('map.title')),
-      h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: hoursShort(sum), days: tn('days', inView.length) }) : t('map.empty')),
-      h('select', { 'data-k': 'period', 'aria-label': t('map.period'), onchange: (e: Event) => {
+      h('div', { class: 'block-title' },
+        h('h2', {}, t('map.title')),
+        h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: hoursShort(sum), days: tn('days', inView.length) }) : t('map.empty'))),
+      select({ 'data-k': 'period', 'aria-label': t('map.period'), onchange: (e: Event) => {
         const v = (e.target as HTMLSelectElement).value;
         go({ period: v === 'last' ? 'last' : Number(v), day: 0 });
       } },

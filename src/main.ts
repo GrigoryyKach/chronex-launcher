@@ -120,11 +120,18 @@ function render(): void {
   if (focused && !document.querySelector('dialog')) {
     // The control may be gone or disabled now: fall back to its neighbour or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
-    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key' };
+    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next' };
     const target = again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${neighbour[focused] ?? 'key'}"]`);
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   }
+
+  // The page holds whole rows, so it depends on how many covers fit: draw again when that changes.
+  const grid = app.querySelector('.grid');
+  const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : ui.columns;
+  if (columns !== ui.columns) { ui.columns = columns; render(); }
 }
+
+addEventListener('resize', () => { if (ui.state && ui.view === 'library') render(); });
 
 setRender(render);
 setToast((text, error) => {
