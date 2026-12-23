@@ -28,7 +28,23 @@ pub enum Change {
     /// A game with its activities and sessions. `session_ids`: the sessions the user knew of; a file with
     /// any other session of the game keeps the game.
     #[serde(rename_all = "camelCase")]
-    DeleteGame { game_id: String, title: String, at: i64, id: String, session_ids: Vec<String> },
+    DeleteGame {
+        game_id: String,
+        title: String,
+        at: i64,
+        id: String,
+        session_ids: Vec<String>,
+        /// The operations of the game that the deletion took out of the journal: back if the game stays.
+        #[serde(default)]
+        removed: Vec<Removed>,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Removed {
+    /// Where in the journal it was.
+    pub at: usize,
+    pub op: Op,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -307,6 +323,21 @@ fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, 
             set_max(game, "updatedAt", at);
         }
     }
+}
+
+/// Takes back the unsent deletions of games that `keep` picks, with the operations each had taken out.
+/// Returns their titles.
+pub fn restore_games(ops: &mut Vec<Op>, keep: impl Fn(&str, &[String]) -> bool) -> Vec<String> {
+    let mut titles = Vec::new();
+    let kept = |op: &Op| matches!(&op.change, Change::DeleteGame { game_id, session_ids, .. } if op.pending() && keep(game_id, session_ids));
+    while let Some(pos) = ops.iter().position(&kept) {
+        let Change::DeleteGame { title, removed, .. } = ops.remove(pos).change else { unreachable!() };
+        for (n, r) in removed.into_iter().enumerate() {
+            ops.insert(r.at.min(pos + n), r.op);
+        }
+        titles.push(title);
+    }
+    titles
 }
 
 /// Is the change already in this file?

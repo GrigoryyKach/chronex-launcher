@@ -97,7 +97,8 @@ Both work like on the website: a session takes its hours and last played date wi
 months and sessions (the files of the game itself are not touched). A session or a game that never left this
 computer simply disappears from the launcher's changes. If the downloaded file has a session of a deleted game
 that was not known here (played on another device), the game is kept, its launch file stays bound and the
-launcher says so; changes of that game which were still unsent when it was deleted are not brought back. A copy
+launcher says so; the changes of that game which were still unsent are sent after all (sessions deleted one by
+one stay deleted). A copy
 of the library goes to `snapshots/` before a game is deleted. Once sent, a deletion is forgotten: if the website
 later saves its own older copy, what was deleted comes back. Loading a backup file that still has a deleted
 item, before the deletion is sent, takes the deletion back.

@@ -651,6 +651,7 @@ impl Engine {
         data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
 
         let unsent = self.ops.iter().any(|op| matches!(op.change, Change::AddGame { .. }) && op.game_id() == game_id && self.never_sent(op));
+        let removed = self.ops.iter().enumerate().filter(|(_, op)| op.game_id() == game_id).map(|(at, op)| lib::Removed { at, op: op.clone() }).collect();
         let then = (!unsent).then(|| {
             // Every session known here, also those already deleted here or gone missing.
             let mut ids: Vec<String> = [Some(&merged), self.library.as_ref()]
@@ -666,7 +667,7 @@ impl Engine {
                 .collect();
             ids.sort();
             ids.dedup();
-            Change::DeleteGame { game_id: game_id.into(), title, at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), session_ids: ids }
+            Change::DeleteGame { game_id: game_id.into(), title, at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), session_ids: ids, removed }
         });
         self.replace_ops(|op| op.game_id() == game_id, then)?;
         if unsent && self.launch.remove(game_id).is_some() {
@@ -921,11 +922,12 @@ impl Engine {
         self.cursor.from_import = true;
         self.save_cursor().map_err(|_| "failed")?;
         // Loading a file by hand that still has something deleted here takes that deletion back.
+        // (Sessions deleted one by one before their game stay deleted.)
         self.ops.retain(|op| match &op.change {
-            Change::DeleteGame { game_id, .. } => !lib::list(&library, "games").iter().any(|g| lib::str_of(g, "id") == game_id),
             Change::DeleteSession { session_id, .. } => !lib::list(&library, "sessions").iter().any(|s| lib::str_of(s, "id") == session_id),
             _ => true,
         });
+        lib::restore_games(&mut self.ops, |id, _| lib::list(&library, "games").iter().any(|g| lib::str_of(g, "id") == id));
         self.library = Some(library);
         self.save_library().map_err(|_| "failed")?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
@@ -948,6 +950,11 @@ impl Engine {
         }
         if self.cursor.account.is_some() {
             self.ops.retain(|op| op.sent_at.is_none());
+            for op in &mut self.ops {
+                if let Change::DeleteGame { removed, .. } = &mut op.change {
+                    removed.retain(|r| r.op.sent_at.is_none());
+                }
+            }
             self.save_ops()?;
             // The other account's library gives way like an imported one: kept in snapshots, with a notice.
             self.cursor = Cursor { from_import: true, ..Cursor::default() };
@@ -978,6 +985,10 @@ impl Engine {
                 self.keep_old_library()?;
             }
         }
+        // Played somewhere else since the user deleted it: the game stays, and so do its changes.
+        for title in lib::restore_games(&mut self.ops, |id, known| lib::has_new_session(&library, id, known)) {
+            self.notices.push(Notice::new("delete_kept", json!({ "title": title })));
+        }
         // Our own upload whose answer was lost: everything in it has arrived.
         if let Some(attempt) = &self.cursor.attempt {
             if lib::ms_of(&library, "exportedAt") == Some(attempt.exported_at) {
@@ -988,15 +999,6 @@ impl Engine {
         self.library = Some(library);
         self.save_library()?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
-        // Played somewhere else since the user deleted it: the game stays.
-        let (library, notices) = (self.library.as_ref(), &mut self.notices);
-        self.ops.retain(|op| match &op.change {
-            Change::DeleteGame { game_id, title, session_ids, .. } if op.pending() && library.is_some_and(|l| lib::has_new_session(l, game_id, session_ids)) => {
-                notices.push(Notice::new("delete_kept", json!({ "title": title })));
-                false
-            }
-            _ => true,
-        });
         // An edit that changes nothing in this file (already there, or the site is newer) is not sent.
         let mut probe = self.library.clone().unwrap_or_default();
         self.ops.retain(|op| {
@@ -1062,9 +1064,18 @@ impl Engine {
 /// Sent edits and deletions are forgotten: overwriting one cannot be told from a change made on the site.
 fn mark_sent(ops: &mut Vec<Op>, ids: &[String]) {
     let now = now_ms();
-    for op in ops.iter_mut().filter(|op| ids.iter().any(|id| id == op.id())) {
-        op.sent_at = Some(now);
-        (op.missing, op.restore) = (false, false);
+    for op in ops.iter_mut() {
+        // What a deletion holds may have been in the upload too.
+        if let Change::DeleteGame { removed, .. } = &mut op.change {
+            for r in removed.iter_mut().filter(|r| ids.iter().any(|id| id == r.op.id())) {
+                r.op.sent_at = Some(now);
+            }
+            removed.retain(|r| !(r.op.is_edit() && r.op.sent_at.is_some()));
+        }
+        if ids.iter().any(|id| id == op.id()) {
+            op.sent_at = Some(now);
+            (op.missing, op.restore) = (false, false);
+        }
     }
     ops.retain(|op| !(op.is_edit() && op.sent_at.is_some()));
 }
