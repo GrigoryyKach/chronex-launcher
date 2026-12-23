@@ -1,0 +1,60 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by spec) · tokens from the Chronex site's lib/colors.ts */
+:root {
+  --paper: #0f1115;
+  --paper-deep: #0d1117;
+  --panel: #161b22;
+  --panel-hi: #1c222b;
+  --line: #24282f;
+  --line-hi: #3a414c;
+  --field-line: #636c7a;
+  --ink: #e6edf3;
+  --ink-2: #8b949e;
+
+  /* blue: action and choice. violet: time, and nothing else */
+  --action: #4f8ef7;
+  --action-hi: #74a7f9;
+  --action-ink: #0d1117;
+  --action-wash: #16233a;
+  --time: #9b5cf6;
+  --time-ink: #c0a0fb;
+  --time-dim: #8352d6;
+  --done: #3dd68c;
+  --gold: #f5c518;
+  --dropped: #ff6b6b;
+  --warn: #e3b341;
+  --warn-wash: #2a2113;
+  --qr-paper: #ffffff;
+  --img-edge: #ffffff1a;
+  --scrim: #05070acc;
+  --mark-a: #2eb6fe;
+  --mark-b: #8162fe;
+
+  --font-display: 'Tektur', system-ui, sans-serif;
+  --font-body: 'Onest', system-ui, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
+  --text-clock: 3.5rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+
+  --topbar: 48px;
+  --control: 36px;
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

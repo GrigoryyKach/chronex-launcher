@@ -1,0 +1,31 @@
+// Lucide (ISC, public/licenses.txt), original paths from lucide-static. Only these end up in the build.
+import play from 'lucide-static/icons/play.svg?raw';
+import square from 'lucide-static/icons/square.svg?raw';
+import minimize from 'lucide-static/icons/minus.svg?raw';
+import close from 'lucide-static/icons/x.svg?raw';
+import search from 'lucide-static/icons/search.svg?raw';
+import settings from 'lucide-static/icons/settings.svg?raw';
+import left from 'lucide-static/icons/chevron-left.svg?raw';
+import right from 'lucide-static/icons/chevron-right.svg?raw';
+import cloud from 'lucide-static/icons/cloud.svg?raw';
+import cloudCheck from 'lucide-static/icons/cloud-check.svg?raw';
+import cloudOff from 'lucide-static/icons/cloud-off.svg?raw';
+import cloudAlert from 'lucide-static/icons/cloud-alert.svg?raw';
+import drive from 'lucide-static/icons/hard-drive.svg?raw';
+import refresh from 'lucide-static/icons/refresh-cw.svg?raw';
+import plus from 'lucide-static/icons/plus.svg?raw';
+import file from 'lucide-static/icons/file.svg?raw';
+import folder from 'lucide-static/icons/folder-open.svg?raw';
+import upload from 'lucide-static/icons/file-up.svg?raw';
+import timer from 'lucide-static/icons/timer.svg?raw';
+import trophy from 'lucide-static/icons/trophy.svg?raw';
+import alert from 'lucide-static/icons/triangle-alert.svg?raw';
+import external from 'lucide-static/icons/external-link.svg?raw';
+import login from 'lucide-static/icons/log-in.svg?raw';
+import logout from 'lucide-static/icons/log-out.svg?raw';
+import heart from 'lucide-static/icons/heart.svg?raw';
+
+export const icons = {
+  play, square, maximize: square, minimize, close, search, settings, left, right, cloud, cloudCheck, cloudOff, cloudAlert,
+  drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
+};
