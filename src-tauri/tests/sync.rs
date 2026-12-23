@@ -291,7 +291,7 @@ fn a_deleted_game_is_not_resurrected_silently() {
 fn an_added_game_the_site_wrote_over_is_reported_with_its_session() {
     let rig = Rig::new(Some(site_file()));
     rig.sync().unwrap();
-    let id = rig.engine().add_game("Celeste", None, true, None).unwrap();
+    let id = rig.engine().add_game("Celeste", None, true, None, None).unwrap();
     rig.play(&id);
     rig.sync().unwrap();
     assert_eq!(ids(&rig.cloud().json(), "games"), ["g1", id.as_str()]);
@@ -359,7 +359,7 @@ fn without_a_file_one_is_created_only_out_of_a_real_library() {
 
     // Only a game added here, no library at all.
     let added = Rig::new(None);
-    let id = added.engine().add_game("Celeste", None, true, None).unwrap();
+    let id = added.engine().add_game("Celeste", None, true, None, None).unwrap();
     added.play(&id);
     added.sync().unwrap();
     let out = added.cloud().json();
@@ -460,10 +460,312 @@ fn a_file_deleted_from_drive_comes_back_only_on_request() {
 fn an_added_game_without_sessions_is_reported_as_a_game() {
     let rig = Rig::new(Some(site_file()));
     rig.sync().unwrap();
-    let id = rig.engine().add_game("Celeste", None, true, None).unwrap();
+    let id = rig.engine().add_game("Celeste", None, true, None, None).unwrap();
     rig.sync().unwrap();
     rig.cloud().write(site_file().to_string());
     rig.sync().unwrap();
     let missing = rig.engine().missing();
     assert_eq!((missing.len(), missing[0].kind, missing[0].session_id.as_str()), (1, "game", id.as_str()));
+}
+
+// ───────── edits of games ─────────
+
+use chronex_launcher_lib::engine::Patch;
+use chronex_launcher_lib::library::month_at;
+
+fn title(t: &str) -> Patch {
+    Patch { title: Some(t.into()), ..Patch::default() }
+}
+
+fn rating(r: f64) -> Patch {
+    Patch { rating: Some(r), ..Patch::default() }
+}
+
+fn cover(c: &str) -> Patch {
+    Patch { cover_url: Some(c.into()), ..Patch::default() }
+}
+
+const PICTURE: &str = "data:image/png;base64,iVBORw0KGgo=";
+
+/// `site_file` with the game changed by `f`.
+fn site_with(f: impl FnOnce(&mut Value)) -> Value {
+    let mut file = site_file();
+    f(&mut file);
+    file
+}
+
+fn this_month(status: &str) -> Value {
+    let (year, month) = month_at(NOW);
+    json!({ "id": "a1", "gameId": "g1", "year": year, "month": month, "status": status, "platforms": ["PS5"], "zz": 1 })
+}
+
+fn synced(file: Value) -> Rig {
+    let rig = Rig::new(Some(file));
+    rig.sync().unwrap();
+    rig.fake.advance(1000);
+    rig
+}
+
+#[test]
+fn each_field_is_sent_and_nothing_else_changes() {
+    let rig = synced(site_file());
+    {
+        let mut e = rig.engine();
+        e.edit_game("g1", title("  Hades II ")).unwrap();
+        e.edit_game("g1", cover(PICTURE)).unwrap();
+        e.edit_game("g1", rating(8.44)).unwrap();
+        assert_eq!(e.pending_count(), 3);
+        assert_eq!(e.merged()["games"][0]["title"], "Hades II");
+    }
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    let mut expected = site_file();
+    let game = &mut expected["games"][0];
+    (game["title"], game["coverUrl"], game["personalRating"], game["updatedAt"]) = (json!("Hades II"), json!(PICTURE), json!(8.4), json!(NOW + 1000));
+    expected["exportedAt"] = out["exportedAt"].clone();
+    assert_eq!(out, expected);
+    // The site's key order stays: the changed title is still first.
+    assert!(rig.cloud().file.as_deref().unwrap().contains("\"games\":[{\"title\":\"Hades II\",\"id\":\"g1\""));
+    assert!(rig.engine().ops.is_empty()); // sent edits are forgotten
+
+    rig.fake.advance(1000);
+    rig.engine().edit_game("g1", rating(0.0)).unwrap();
+    rig.engine().edit_game("g1", cover("")).unwrap();
+    rig.sync().unwrap();
+    let game = rig.cloud().json()["games"][0].clone();
+    assert!(game.get("personalRating").is_none());
+    assert_eq!((&game["coverUrl"], &game["unknownField"]), (&json!(""), &json!({ "a": 1 })));
+    assert!(rig.cloud().file.as_deref().unwrap().contains("\"title\":\"Hades II\",\"id\":\"g1\",\"totalPlaytimeDecimal\""));
+}
+
+#[test]
+fn the_same_field_changed_on_the_site_later_wins_and_other_fields_still_apply() {
+    let rig = synced(site_file());
+    rig.engine().edit_game("g1", title("Mine")).unwrap();
+    rig.engine().edit_game("g1", rating(7.0)).unwrap();
+    let site = site_with(|f| {
+        (f["games"][0]["title"], f["games"][0]["updatedAt"], f["games"][0]["price"]) = (json!("From the site"), json!(NOW + 5000), json!(5));
+    });
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    let game = rig.cloud().json()["games"][0].clone();
+    assert_eq!((&game["title"], &game["personalRating"], &game["price"]), (&json!("From the site"), &json!(7.0), &json!(5)));
+    assert_eq!(game["updatedAt"], json!(NOW + 5000)); // the maximum
+    assert!(rig.engine().ops.is_empty() && rig.engine().missing().is_empty());
+}
+
+#[test]
+fn an_older_change_on_the_site_gives_way_and_a_rejected_edit_is_not_uploaded() {
+    let rig = synced(site_file());
+    rig.engine().edit_game("g1", title("Mine")).unwrap();
+    rig.cloud().write(site_with(|f| (f["games"][0]["title"], f["games"][0]["updatedAt"]) = (json!("Earlier"), json!(NOW))).to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().json()["games"][0]["title"], "Mine");
+
+    rig.fake.advance(1000);
+    rig.engine().edit_game("g1", title("Mine again")).unwrap();
+    let site = site_with(|f| (f["games"][0]["title"], f["games"][0]["updatedAt"]) = (json!("Later"), json!(NOW + 9000)));
+    rig.cloud().write(site.to_string());
+    let writes = rig.writes();
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), writes);
+    assert_eq!(rig.cloud().json(), site);
+    assert!(rig.engine().ops.is_empty());
+}
+
+#[test]
+fn done_is_finish_game_of_the_site_and_a_session_after_it_plays_again() {
+    let rig = synced(site_file());
+    rig.engine().set_status("g1", "DONE").unwrap();
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    let (year, month) = month_at(NOW);
+    let act = &out["activities"][0];
+    assert_eq!((&act["year"], &act["month"], &act["status"], &act["platforms"]), (&json!(year), &json!(month), &json!("DONE"), &json!(["PC"])));
+    assert_eq!(out["games"][0]["finishDateAt"].as_i64(), Some(chronex_launcher_lib::library::midnight(NOW + 1000)));
+    assert_eq!(out["games"][0]["updatedAt"].as_i64(), Some(NOW + 1000));
+    assert_eq!(out["sessions"], site_file()["sessions"]);
+
+    // Done, then a session, both waiting: the order of the journal is kept.
+    let rig = synced(site_file());
+    rig.engine().set_status("g1", "DROPPED").unwrap();
+    rig.play("g1");
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["activities"].as_array().unwrap().len(), 1);
+    assert_eq!(out["activities"][0]["status"], "PLAYING");
+    assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
+
+    // A session, then Done.
+    let rig = synced(site_file());
+    rig.play("g1");
+    rig.engine().set_status("g1", "DONE").unwrap();
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().json()["activities"][0]["status"], "DONE");
+}
+
+#[test]
+fn done_taken_back_within_the_month_takes_its_date_back() {
+    let rig = synced(site_file());
+    rig.engine().set_status("g1", "DONE").unwrap();
+    rig.sync().unwrap();
+    rig.fake.advance(1000);
+    rig.engine().set_status("g1", "PLAYING").unwrap();
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert!(out["games"][0].get("finishDateAt").is_none());
+    assert_eq!((out["activities"].as_array().unwrap().len(), &out["activities"][0]["status"]), (1, &json!("PLAYING")));
+
+    // A date of another month is history.
+    let rig = synced(site_with(|f| {
+        f["games"][0]["finishDateAt"] = json!(1000);
+        f["activities"] = json!([this_month("DONE")]);
+    }));
+    rig.engine().set_status("g1", "PLANS").unwrap();
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["games"][0]["finishDateAt"], 1000);
+    assert_eq!(out["activities"][0], {
+        let mut act = this_month("PLANS");
+        act["zz"] = json!(1);
+        act
+    });
+}
+
+#[test]
+fn done_in_a_past_month_locks_the_status() {
+    let (year, _) = month_at(NOW);
+    let rig = synced(site_with(|f| f["activities"] = json!([{ "id": "a0", "gameId": "g1", "year": year - 1, "month": 3, "status": "DONE" }])));
+    let mut e = rig.engine();
+    let merged = e.merged();
+    assert!(e.games(&merged, &common::env())[0].done_locked);
+    for status in ["PLANS", "PLAYING", "DROPPED"] {
+        assert_eq!(e.set_status("g1", status), Err("locked"));
+    }
+    assert_eq!(e.set_status("g1", "DONE"), Ok(()));
+    assert_eq!(e.set_status("g1", "FINISHED"), Err("failed"));
+    assert_eq!(e.set_status("nope", "PLANS"), Err("failed"));
+    assert!(e.ops.is_empty());
+    drop(e);
+
+    let rig = synced(site_with(|f| f["activities"] = json!([this_month("DONE")])));
+    let mut e = rig.engine();
+    let merged = e.merged();
+    assert!(!e.games(&merged, &common::env())[0].done_locked);
+    assert_eq!(e.set_status("g1", "PLAYING"), Ok(()));
+}
+
+#[test]
+fn a_status_chosen_on_the_site_later_stays() {
+    let rig = synced(site_with(|f| f["activities"] = json!([this_month("PLAYING")])));
+    rig.engine().set_status("g1", "PLANS").unwrap();
+    let site = site_with(|f| {
+        f["activities"] = json!([this_month("DROPPED")]);
+        f["games"][0]["updatedAt"] = json!(NOW + 5000);
+    });
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    assert_eq!(rig.cloud().json(), site);
+
+    // The game changed on the site, but not the status of the month: ours applies.
+    let rig = synced(site_with(|f| f["activities"] = json!([this_month("PLAYING")])));
+    rig.engine().set_status("g1", "PLANS").unwrap();
+    let site = site_with(|f| {
+        f["activities"] = json!([this_month("PLAYING")]);
+        (f["games"][0]["title"], f["games"][0]["updatedAt"]) = (json!("Renamed"), json!(NOW + 5000));
+    });
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!((&out["activities"][0]["status"], &out["games"][0]["title"]), (&json!("PLANS"), &json!("Renamed")));
+}
+
+#[test]
+fn edits_and_a_session_of_a_lost_answer_are_not_sent_twice() {
+    let rig = synced(site_file());
+    rig.engine().edit_game("g1", title("Mine")).unwrap();
+    rig.engine().set_status("g1", "DONE").unwrap();
+    rig.play("g1");
+    rig.cloud().lose_answer = true;
+    assert_eq!(rig.sync(), Err(SyncError::Offline));
+    assert_eq!(rig.engine().pending_count(), 3);
+    let sent = rig.cloud().file.clone();
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake); // the attempt is on disk
+    rig.sync().unwrap();
+    assert!(rig.engine().ops.iter().all(|op| !op.is_edit() && !op.pending()));
+    assert!(rig.engine().cursor.attempt.is_none() && rig.engine().missing().is_empty());
+    assert_eq!((rig.writes(), &rig.cloud().file), ((1, 0), &sent));
+    let out = rig.cloud().json();
+    assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
+    assert_eq!(out["games"][0]["title"], "Mine");
+    assert_eq!(out["activities"][0]["status"], "PLAYING");
+}
+
+#[test]
+fn an_edit_of_a_deleted_game_is_dropped() {
+    let rig = synced(site_file());
+    rig.engine().edit_game("g1", title("Mine")).unwrap();
+    rig.engine().set_status("g1", "DONE").unwrap();
+    let without = site_with(|f| f["games"] = json!([]));
+    rig.cloud().write(without.to_string());
+    rig.sync().unwrap();
+    assert_eq!((rig.writes(), rig.cloud().json()), ((0, 0), without));
+    assert!(rig.engine().ops.is_empty() && rig.engine().missing().is_empty());
+}
+
+#[test]
+fn an_added_game_keeps_its_edits_also_when_it_is_added_back() {
+    let rig = synced(site_file());
+    let id = rig.engine().add_game("Celeste", None, true, None, Some(PICTURE)).unwrap();
+    rig.engine().edit_game(&id, title("Celeste 2")).unwrap();
+    rig.engine().edit_game(&id, rating(9.0)).unwrap();
+    rig.play(&id);
+    // A session does not carry the picture.
+    let journal = std::fs::read_to_string(rig.tmp.path().join("ops.json")).unwrap();
+    let journal: Value = serde_json::from_str(&journal).unwrap();
+    let session = journal.as_array().unwrap().iter().find(|op| op["type"] == "addSession").unwrap();
+    assert_eq!((&session["game"]["coverUrl"], &session["game"]["title"]), (&json!(""), &json!("Celeste 2")));
+    rig.sync().unwrap();
+    let added = rig.cloud().json()["games"][1].clone();
+    assert_eq!((&added["title"], &added["personalRating"], &added["coverUrl"]), (&json!("Celeste 2"), &json!(9.0), &json!(PICTURE)));
+
+    rig.cloud().write(site_file().to_string());
+    rig.sync().unwrap();
+    rig.engine().resolve_missing(true).unwrap();
+    rig.sync().unwrap();
+    let back = rig.cloud().json()["games"][1].clone();
+    assert_eq!((&back["title"], &back["personalRating"], &back["coverUrl"]), (&json!("Celeste 2"), &json!(9.0), &json!(PICTURE)));
+}
+
+#[test]
+fn edits_refuse_a_bad_title_cover_and_rating() {
+    let rig = synced(site_with(|f| f["games"].as_array_mut().unwrap().push(json!({ "id": "g2", "title": "Celeste", "coverUrl": "http://old" }))));
+    let mut e = rig.engine();
+    assert_eq!(e.edit_game("g1", title("  ")), Err("title"));
+    assert_eq!(e.edit_game("g1", title(" celeste")), Err("duplicate"));
+    let huge = format!("data:image/jpeg;base64,{}", "AAAA".repeat(60_000));
+    for bad in ["http://a/b.png", "javascript:alert(1)", "data:image/svg+xml;base64,AAAA", "data:image/png;base64,??", &huge, &format!("https://{}", "a".repeat(2000))] {
+        assert_eq!(e.edit_game("g1", cover(bad)), Err("cover"), "{}", &bad[..bad.len().min(40)]);
+        assert_eq!(e.add_game("New", None, true, None, Some(bad)), Err("cover"));
+    }
+    assert_eq!(e.edit_game("g1", rating(11.0)), Err("failed"));
+    assert_eq!(e.edit_game("nope", rating(1.0)), Err("failed"));
+    // Nothing changes: nothing is recorded, also with a cover only the site would accept.
+    let same = Patch { title: Some("Celeste".into()), cover_url: Some("http://old".into()), rating: Some(0.0) };
+    assert_eq!(e.edit_game("g2", same), Ok(()));
+    assert!(e.ops.is_empty());
+    // 150 KB fits.
+    let fits = format!("data:image/webp;base64,{}", "AAAA".repeat(51_200));
+    assert_eq!(e.edit_game("g1", cover(&fits)), Ok(()));
+    assert_eq!(e.edit_game("g1", cover("https://example.com/c.jpg")), Ok(()));
+}
+
+#[test]
+fn a_renamed_game_is_renamed_on_the_running_timer() {
+    let rig = synced(site_file());
+    let mut e = rig.engine();
+    e.start_timer("g1").unwrap();
+    e.edit_game("g1", title("Mine")).unwrap();
+    assert_eq!(e.watcher.timer.as_ref().unwrap().game["title"], "Mine");
 }

@@ -17,6 +17,7 @@ pub mod library;
 pub mod procs;
 pub mod secret;
 mod shell;
+pub mod stats;
 pub mod sync;
 pub mod watch;
 

@@ -104,11 +104,10 @@ fn views_week_status_and_history() {
     assert_eq!((game["hours"].as_f64(), game["rating"].as_f64()), (Some(4.5), Some(8.0)));
     assert_eq!(game["platforms"], json!(["PC"]));
     assert!(game["launch"].is_null());
-    let week = serde_json::to_value(engine.week(&merged, NOW)).unwrap();
-    assert_eq!(week.as_array().unwrap().len(), 2);
-    assert_eq!(week[0]["startedAt"].as_i64(), Some(NOW - HOUR / 2));
-    assert!(week[1].get("startedAt").is_none() && week[1].get("endedAt").is_none());
-    assert_eq!(engine.game_sessions("g1").len(), 3);
+    let sessions = serde_json::to_value(engine.game_sessions("g1")).unwrap();
+    assert_eq!(sessions.as_array().unwrap().len(), 3);
+    assert_eq!(sessions[0]["startedAt"].as_i64(), Some(NOW - HOUR / 2));
+    assert!(sessions[1].get("startedAt").is_none() && sessions[1].get("endedAt").is_none());
 }
 
 #[test]
@@ -116,10 +115,10 @@ fn add_game_refuses_a_duplicate_and_a_timer_survives_a_restart() {
     let tmp = Tmp::new();
     let fake = Fake::at(NOW);
     let mut engine = common::engine(tmp.path(), &fake);
-    let id = engine.add_game(" Celeste ", None, true, Some("504230")).unwrap();
-    assert_eq!(engine.add_game("celeste", None, true, None), Err("duplicate"));
-    assert_eq!(engine.add_game("Other", None, true, Some("504230")), Err("duplicate"));
-    assert_eq!(engine.add_game("  ", None, true, None), Err("failed"));
+    let id = engine.add_game(" Celeste ", None, true, Some("504230"), None).unwrap();
+    assert_eq!(engine.add_game("celeste", None, true, None, None), Err("duplicate"));
+    assert_eq!(engine.add_game("Other", None, true, Some("504230"), None), Err("duplicate"));
+    assert_eq!(engine.add_game("  ", None, true, None, None), Err("failed"));
     assert_eq!(engine.merged()["games"][0]["title"], "Celeste");
     engine.start_timer(&id).unwrap();
     assert_eq!(engine.start_timer(&id), Err("busy"));
@@ -145,7 +144,7 @@ fn closing_the_game_writes_the_session_even_under_a_minute() {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, "x").unwrap();
     let token = engine.pick(file.clone(), &env()).unwrap().token;
-    let id = engine.add_game("Game", Some(&token), true, None).unwrap();
+    let id = engine.add_game("Game", Some(&token), true, None, None).unwrap();
     engine.prepare_play(&id, &env()).unwrap();
     engine.finish_play(&id, Ok(())).unwrap();
     fake.set(vec![Proc { pid: 9, name: "game.exe".into(), path: file.to_string_lossy().into_owned() }]);

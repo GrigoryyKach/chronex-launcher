@@ -3,8 +3,10 @@
 
 use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
-use crate::library::{self as lib, Change, Op};
+use crate::library::{self as lib, Change, Delta, Op};
+use crate::stats::{self, Dashboard, GameHours};
 use crate::watch::{Event, Sys, Timer, Watcher};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -53,6 +55,45 @@ pub struct Cursor {
     pub last_sync_at: Option<i64>,
     /// `library.json` came from an imported file that Drive knows nothing about.
     pub from_import: bool,
+    /// The upload whose answer has not arrived: an edit cannot be recognized in the file by its id.
+    pub attempt: Option<Attempt>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attempt {
+    pub exported_at: i64,
+    pub ids: Vec<String>,
+}
+
+/// What `edit_game` may change. `rating: 0` removes the rating, `coverUrl: ""` the cover.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Patch {
+    pub title: Option<String>,
+    pub cover_url: Option<String>,
+    pub rating: Option<f64>,
+}
+
+/// Largest picture kept inside the backup file.
+const MAX_COVER_BYTES: usize = 160 * 1024;
+
+/// A link, a small embedded picture or nothing.
+fn valid_cover(cover: &str) -> bool {
+    if cover.is_empty() || (cover.starts_with("https://") && cover.len() <= 2000) {
+        return true;
+    }
+    let data = ["jpeg", "png", "webp"].iter().find_map(|kind| cover.strip_prefix(&format!("data:image/{kind};base64,")));
+    // The length first: a huge string is not decoded.
+    data.is_some_and(|d| d.len() <= MAX_COVER_BYTES.div_ceil(3) * 4 && STANDARD.decode(d).is_ok_and(|b| !b.is_empty() && b.len() <= MAX_COVER_BYTES))
+}
+
+/// A copy of a game without an embedded picture, for the journal: 100 KB per session would pile up.
+fn snapshot_of(mut game: Value) -> Value {
+    if lib::str_of(&game, "coverUrl").starts_with("data:") {
+        game["coverUrl"] = json!("");
+    }
+    game
 }
 
 #[derive(Serialize)]
@@ -85,6 +126,10 @@ pub struct GameView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_played_at: Option<i64>,
     pub created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<i64>,
+    /// Done in another month: the site counts the game as Done whatever this month says.
+    pub done_locked: bool,
     pub launch: Option<LaunchView>,
 }
 
@@ -166,6 +211,10 @@ pub struct Engine {
     pub generation: u64,
     /// Set when the user's own change was recorded: a sync should follow.
     pub dirty: bool,
+}
+
+fn done_elsewhere(acts: &[&Value], month: (i64, i64)) -> bool {
+    acts.iter().any(|a| lib::str_of(a, "status") == "DONE" && lib::year_month(a) != month)
 }
 
 fn name_of(path: &Path) -> String {
@@ -253,6 +302,7 @@ impl Engine {
     }
 
     pub fn games(&self, merged: &Value, env: &Env) -> Vec<GameView> {
+        let this_month = lib::month_at(self.watcher.now());
         let mut acts: HashMap<&str, Vec<&Value>> = HashMap::new();
         for act in lib::list(merged, "activities") {
             acts.entry(lib::str_of(act, "gameId")).or_default().push(act);
@@ -280,6 +330,8 @@ impl Engine {
                     first_launch_at: lib::ms_of(g, "firstLaunchAt"),
                     last_played_at: lib::ms_of(g, "lastPlayedAt"),
                     created_at: lib::ms_of(g, "createdAt").unwrap_or(0),
+                    finished_at: lib::ms_of(g, "finishDateAt"),
+                    done_locked: done_elsewhere(acts, this_month),
                     launch: self.launch.get(id).map(|b| launch_view(&b.path, b.via_steam, env)),
                 }
             })
@@ -309,10 +361,15 @@ impl Engine {
         out
     }
 
-    /// Sessions of the last 7 local days.
-    pub fn week(&self, merged: &Value, now: i64) -> Vec<SessionView> {
-        let first = lib::local(now).date_naive() - chrono::Days::new(6);
-        self.sessions(merged, |s| lib::ms_of(s, "date").is_some_and(|d| lib::local(d).date_naive() >= first))
+    pub fn dashboard(&self) -> Dashboard {
+        let merged = self.merged();
+        let mut recent = self.sessions(&merged, |_| true);
+        recent.truncate(5);
+        stats::dashboard(&merged, self.watcher.now(), recent)
+    }
+
+    pub fn day_games(&self, day: i64) -> Vec<GameHours> {
+        stats::day_games(&self.merged(), day)
     }
 
     pub fn game_sessions(&self, game_id: &str) -> Vec<SessionView> {
@@ -420,12 +477,20 @@ impl Engine {
         self.save_launch().map_err(|_| "failed")
     }
 
-    pub fn add_game(&mut self, title: &str, token: Option<&str>, via_steam: bool, steam_app_id: Option<&str>) -> Result<String, &'static str> {
+    pub fn add_game(&mut self, title: &str, token: Option<&str>, via_steam: bool, steam_app_id: Option<&str>, cover_url: Option<&str>) -> Result<String, &'static str> {
         let title = title.trim();
         let steam = steam_app_id.filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()));
         if title.is_empty() {
             return Err("failed");
         }
+        let cover = cover_url.unwrap_or_default().trim();
+        if !valid_cover(cover) {
+            return Err("cover");
+        }
+        let cover = match steam {
+            Some(s) if cover.is_empty() => format!("https://cdn.akamai.steamstatic.com/steam/apps/{s}/library_600x900.jpg"),
+            _ => cover.to_string(),
+        };
         let path = token.map(|t| self.picked_file(t)).transpose()?;
         let merged = self.merged();
         let duplicate = lib::list(&merged, "games").iter().any(|g| {
@@ -439,7 +504,7 @@ impl Engine {
         let mut game = json!({
             "id": id,
             "title": title,
-            "coverUrl": steam.map(|s| format!("https://cdn.akamai.steamstatic.com/steam/apps/{s}/library_600x900.jpg")).unwrap_or_default(),
+            "coverUrl": cover,
             "price": 0,
             "totalPlaytimeDecimal": 0,
             "hasPlatinum": false,
@@ -457,15 +522,112 @@ impl Engine {
         Ok(id)
     }
 
+    pub fn edit_game(&mut self, game_id: &str, patch: Patch) -> Result<(), &'static str> {
+        let merged = self.merged();
+        let games = lib::list(&merged, "games");
+        let game = games.iter().find(|g| lib::str_of(g, "id") == game_id).ok_or("failed")?;
+        let mut changes = BTreeMap::new();
+        let mut change = |key: &str, to: Value| {
+            let from = game.get(key).cloned().unwrap_or(Value::Null);
+            let same = from == to || to.as_f64().is_some_and(|n| from.as_f64() == Some(n));
+            if !same {
+                changes.insert(key.to_string(), Delta { from, to });
+            }
+        };
+        if let Some(title) = patch.title.as_deref().map(str::trim) {
+            if title.is_empty() {
+                return Err("title");
+            }
+            let taken = |g: &Value| lib::str_of(g, "id") != game_id && lib::str_of(g, "title").trim().to_lowercase() == title.to_lowercase();
+            // Two games the site already named alike must not block an edit of anything else.
+            if title != lib::str_of(game, "title").trim() && games.iter().any(taken) {
+                return Err("duplicate");
+            }
+            change("title", json!(title));
+        }
+        if let Some(cover) = patch.cover_url.as_deref().map(str::trim) {
+            // An unchanged cover is not checked: the site accepts anything.
+            if cover != lib::str_of(game, "coverUrl") {
+                if !valid_cover(cover) {
+                    return Err("cover");
+                }
+                change("coverUrl", json!(cover));
+            }
+        }
+        if let Some(rating) = patch.rating {
+            if !(0.0..=10.0).contains(&rating) {
+                return Err("failed");
+            }
+            let rating = (rating * 10.0).round() / 10.0; // one decimal, as on the site
+            change("personalRating", if rating == 0.0 { Value::Null } else { json!(rating) });
+        }
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let edit = Change::EditGame { game_id: game_id.into(), at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), changes };
+        self.record(Op::new(edit)).map_err(|_| "failed")?;
+        // The running timer shows the new name at once.
+        if self.watcher.timer.as_ref().is_some_and(|t| t.game_id == game_id) {
+            let game = lib::list(&self.merged(), "games").iter().find(|g| lib::str_of(g, "id") == game_id).cloned();
+            if let (Some(timer), Some(game)) = (&mut self.watcher.timer, game) {
+                timer.game = snapshot_of(game);
+                self.watcher.save();
+            }
+        }
+        Ok(())
+    }
+
+    pub fn set_status(&mut self, game_id: &str, status: &str) -> Result<(), &'static str> {
+        if !["PLANS", "PLAYING", "DONE", "DROPPED"].contains(&status) || !self.has_game(game_id) {
+            return Err("failed");
+        }
+        let merged = self.merged();
+        let acts: Vec<&Value> = lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).collect();
+        if lib::status(&acts) == status {
+            return Ok(());
+        }
+        let at = self.watcher.now();
+        if done_elsewhere(&acts, lib::month_at(at)) {
+            return Err("locked");
+        }
+        let from = lib::month_activity(&merged, game_id, lib::month_at(at)).map(|a| lib::str_of(a, "status").to_string());
+        let change = Change::SetStatus { game_id: game_id.into(), status: status.into(), from, at, id: uuid::Uuid::new_v4().to_string() };
+        self.record(Op::new(change)).map_err(|_| "failed")
+    }
+
     /// Adds an operation and writes the journal; on a write error nothing is changed.
     fn record(&mut self, op: Op) -> io::Result<()> {
         if self.ops.iter().any(|o| o.id() == op.id()) {
             return Ok(());
         }
+        let before = self.ops.clone();
+        // The copies of the game kept for "add them back" follow its edits.
+        if let Change::EditGame { game_id, changes, .. } = &op.change {
+            for stored in &mut self.ops {
+                let (game, with_picture) = match &mut stored.change {
+                    Change::AddGame { game } => (game, true),
+                    Change::AddSession { game, .. } => (game, false),
+                    _ => continue,
+                };
+                if lib::str_of(game, "id") != game_id {
+                    continue;
+                }
+                for (key, delta) in changes {
+                    match game.as_object_mut() {
+                        Some(o) if delta.to.is_null() => _ = o.shift_remove(key),
+                        Some(o) => _ = o.insert(key.clone(), delta.to.clone()),
+                        None => {}
+                    }
+                }
+                if !with_picture {
+                    *game = snapshot_of(game.take());
+                }
+            }
+        }
         self.ops.push(op);
         lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
         if let Err(e) = self.save_ops() {
-            self.ops.pop();
+            self.ops = before;
             return Err(e);
         }
         self.dirty = true;
@@ -481,7 +643,7 @@ impl Engine {
     fn start(&mut self, game_id: &str) -> Result<i64, &'static str> {
         let game = lib::list(&self.merged(), "games").iter().find(|g| lib::str_of(g, "id") == game_id).cloned().ok_or("failed")?;
         let started_at = self.watcher.now();
-        self.watcher.timer = Some(Timer { game_id: game_id.into(), started_at, session_id: uuid::Uuid::new_v4().to_string(), game });
+        self.watcher.timer = Some(Timer { game_id: game_id.into(), started_at, session_id: uuid::Uuid::new_v4().to_string(), game: snapshot_of(game) });
         Ok(started_at)
     }
 
@@ -546,7 +708,7 @@ impl Engine {
             game_id: timer.game_id,
             started_at: timer.started_at,
             ended_at,
-            game,
+            game: snapshot_of(game),
         }))?;
         self.watcher.timer = None;
         let hours = (ended_at - timer.started_at) as f64 / 3_600_000.0;
@@ -685,16 +847,39 @@ impl Engine {
                 self.keep_old_library()?;
             }
         }
+        // Our own upload whose answer was lost: everything in it has arrived.
+        if let Some(attempt) = &self.cursor.attempt {
+            if lib::ms_of(&library, "exportedAt") == Some(attempt.exported_at) {
+                mark_sent(&mut self.ops, &attempt.ids);
+            }
+        }
         // Order matters: the library, then the journal, and only then the version they stand for.
         self.library = Some(library);
         self.save_library()?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
+        // An edit that changes nothing in this file (already there, or the site is newer) is not sent.
+        let mut probe = self.library.clone().unwrap_or_default();
+        self.ops.retain(|op| {
+            if !op.pending() {
+                return true;
+            }
+            let before = op.is_edit().then(|| probe.clone());
+            lib::apply(&mut probe, op);
+            before.is_none_or(|before| before != probe)
+        });
         self.save_ops()?;
+        self.cursor.attempt = None;
         self.cursor.file_id = Some(file_id.into());
         self.cursor.modified_time = Some(modified_time.into());
         self.cursor.from_import = false;
         self.save_cursor()?;
         Ok(replaced)
+    }
+
+    /// Written down before an upload, see `adopt`.
+    pub fn attempt(&mut self, body: &Value, ids: &[String]) -> io::Result<()> {
+        self.cursor.attempt = lib::ms_of(body, "exportedAt").map(|exported_at| Attempt { exported_at, ids: ids.to_vec() });
+        self.save_cursor()
     }
 
     /// The downloaded library with the pending operations in it, and their ids. None: nothing to send.
@@ -714,18 +899,24 @@ impl Engine {
             self.library = Some(body);
             self.save_library()?;
         }
-        let now = now_ms();
-        for op in self.ops.iter_mut().filter(|op| ids.iter().any(|id| id == op.id())) {
-            op.sent_at = Some(now);
-            (op.missing, op.restore) = (false, false);
-        }
+        mark_sent(&mut self.ops, ids);
         self.save_ops()?;
+        self.cursor.attempt = None;
         if keep {
             self.cursor.file_id = Some(file_id.into());
             self.cursor.modified_time = Some(modified_time.into());
             self.cursor.from_import = false;
-            self.save_cursor()?;
         }
-        Ok(())
+        self.save_cursor()
     }
+}
+
+/// Sent edits are forgotten: overwriting one cannot be told from a change made on the site.
+fn mark_sent(ops: &mut Vec<Op>, ids: &[String]) {
+    let now = now_ms();
+    for op in ops.iter_mut().filter(|op| ids.iter().any(|id| id == op.id())) {
+        op.sent_at = Some(now);
+        (op.missing, op.restore) = (false, false);
+    }
+    ops.retain(|op| !(op.is_edit() && op.sent_at.is_some()));
 }

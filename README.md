@@ -2,12 +2,14 @@
 
 A small desktop companion to the [Chronex](https://mychronex.vercel.app) website. Bind a launch file to a game:
 **Play** starts the game and its timer together, and closing the game stops the timer and records the session.
+It opens on a dashboard (hours, streak, a map of the days), and every game has its own page where the status,
+title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.1. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.2. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
-Not in 0.1: searching for installed games, statistics, achievements, editing or deleting games, themes, session
-notes, self-update, an installer.
+Not in 0.2: searching for installed games, achievements, deleting games, themes, session notes, self-update,
+an installer.
 
 ## Build
 
@@ -29,7 +31,9 @@ Sync needs an OAuth client of type "Desktop app" with the Drive API enabled (the
 the website, so both see the same `appDataFolder`).
 
 Copy `.env.example` to `.env.local` in the project root (the file name must be exactly `.env.local`), fill in the
-two variables and build again with `npm run app`:
+two variables and build again with `npm run app`. It passes them to the build as environment variables, so a
+changed or copied file is always noticed (a plain `cargo build` only looks at the file's date), and ends with
+`Google keys: yes` or `no`.
 
 ```sh
 GOOGLE_DESKTOP_CLIENT_ID=
@@ -48,13 +52,15 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | File | Contents |
 |---|---|
 | `library.json` | the last backup file from Drive or an import, unchanged |
-| `ops.json` | the launcher's own changes (sessions, added games) |
+| `ops.json` | the launcher's own changes (sessions, added games, edits of games) |
 | `sync.json` | which version of the Drive file `library.json` is |
 | `snapshots/` | the last 20 backup files seen; the website can import any of them |
 | `launch.json` | launch files bound to games (of this computer only) |
 | `watch.json` | the running timer and the watched game |
 | `settings.json`, `window.json` | settings and window position |
 | `google-auth.bin` | the refresh token, encrypted with DPAPI (Linux: the Secret Service) |
+
+A cover picked from a file is stored inside the backup file as a small picture, so the website shows it too.
 
 A broken file is renamed to `*.broken-<time>`, never silently overwritten.
 
@@ -72,6 +78,14 @@ The website writes `chronex-backup.json` as a whole, so the launcher never sends
    the next sync notices it (see below).
 5. If something the launcher sent is no longer in the file (the website saved its own copy over it, or you
    deleted it there), the launcher asks: add it back or leave it out.
+
+### Edits of a game
+
+Status, title, cover and rating are written field by field into the freshly downloaded file. A field changed on
+the website after you changed it here keeps the website's value. Done and Dropped work like on the website; a
+game finished in an earlier month stays Done, because the launcher does not rewrite past months. An edit of a
+game deleted on the website is dropped. Once sent, an edit is forgotten: if the website later saves its own copy
+over it, the launcher cannot tell that from a change made there and does not ask.
 
 A file of a newer backup version, or one that cannot be read, is never written. A file that was there and is gone
 (deleted on the website) is not created again on its own: only **Sync now** uploads the library there. While Drive

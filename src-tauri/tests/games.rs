@@ -474,7 +474,7 @@ impl LaunchRig {
     }
     fn game(&mut self, title: &str, file: &Path) -> String {
         let token = self.engine.pick(file.to_path_buf(), &common::env()).unwrap().token;
-        self.engine.add_game(title, Some(&token), true, None).unwrap()
+        self.engine.add_game(title, Some(&token), true, None, None).unwrap()
     }
 }
 
@@ -482,7 +482,7 @@ impl LaunchRig {
 fn only_a_picked_file_can_be_bound() {
     let mut r = LaunchRig::new();
     let game = r.file("game.exe", "x");
-    let id = r.engine.add_game("Game", None, true, None).unwrap();
+    let id = r.engine.add_game("Game", None, true, None, None).unwrap();
     assert_eq!(r.engine.bind_file(&id, "not-a-token", true), Err("failed"));
     assert_eq!(r.engine.bind_file(&id, &game.to_string_lossy(), true), Err("failed"));
     let token = r.engine.pick(game, &common::env()).unwrap().token;
@@ -545,7 +545,7 @@ fn a_steam_game_starts_through_steam_unless_switched_off() {
     assert_eq!(picked.steam_app_id.as_deref(), Some("440"));
     assert_eq!(picked.suggested_title, "My Game");
     assert!(picked.launch.steam && picked.launch.via_steam && picked.launch.watchable);
-    let id = r.engine.add_game("My Game", Some(&picked.token), true, picked.steam_app_id.as_deref()).unwrap();
+    let id = r.engine.add_game("My Game", Some(&picked.token), true, picked.steam_app_id.as_deref(), None).unwrap();
     assert!(r.engine.merged()["games"][0]["coverUrl"].as_str().unwrap().contains("/440/library_600x900.jpg"));
 
     assert_eq!(r.engine.prepare_play(&id, &common::env()), Ok(Plan::Url("steam://rungameid/440".into())));

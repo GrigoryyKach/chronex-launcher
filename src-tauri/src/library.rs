@@ -4,7 +4,7 @@
 use chrono::{Datelike, Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// The newest backup version this build understands.
 pub const BACKUP_VERSION: f64 = 3.0;
@@ -16,6 +16,18 @@ pub enum Change {
     #[serde(rename_all = "camelCase")]
     AddSession { session_id: String, game_id: String, started_at: i64, ended_at: i64, game: Value },
     AddGame { game: Value },
+    /// Fields of a game changed here, each with the value it had when the user changed it.
+    #[serde(rename_all = "camelCase")]
+    EditGame { game_id: String, at: i64, id: String, changes: BTreeMap<String, Delta> },
+    /// `from`: the status of the month of `at` when the user chose, if that month had one.
+    #[serde(rename_all = "camelCase")]
+    SetStatus { game_id: String, status: String, from: Option<String>, at: i64, id: String },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Delta {
+    pub from: Value,
+    pub to: Value,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,12 +51,18 @@ impl Op {
         Op { change, sent_at: None, missing: false, restore: false }
     }
 
-    /// The session id, or the game id of an added game.
+    /// The session id, the game id of an added game, or the id of an edit.
     pub fn id(&self) -> &str {
         match &self.change {
             Change::AddSession { session_id, .. } => session_id,
             Change::AddGame { game } => str_of(game, "id"),
+            Change::EditGame { id, .. } | Change::SetStatus { id, .. } => id,
         }
+    }
+
+    /// A change of fields: it cannot be recognized in a file, and is forgotten once sent.
+    pub fn is_edit(&self) -> bool {
+        matches!(self.change, Change::EditGame { .. } | Change::SetStatus { .. })
     }
 
     pub fn pending(&self) -> bool {
@@ -106,10 +124,13 @@ pub fn local(ms: i64) -> chrono::DateTime<Local> {
 
 /// Local midnight of the day of `ms` (the first moment of the day where clocks skip midnight).
 pub fn midnight(ms: i64) -> i64 {
-    let day = local(ms).date_naive();
+    midnight_of(local(ms).date_naive())
+}
+
+pub fn midnight_of(day: chrono::NaiveDate) -> i64 {
     (0..24)
         .find_map(|h| day.and_hms_opt(h, 0, 0).and_then(|t| Local.from_local_datetime(&t).earliest()))
-        .map_or(ms, |t| t.timestamp_millis())
+        .map_or_else(|| day.and_time(Default::default()).and_utc().timestamp_millis(), |t| t.timestamp_millis())
 }
 
 /// Month of an activity; old files have none (same rule as `normalizeActivitiesForImport`).
@@ -120,7 +141,7 @@ fn month_of(act: &Value) -> i64 {
     }
 }
 
-fn year_month(act: &Value) -> (i64, i64) {
+pub fn year_month(act: &Value) -> (i64, i64) {
     (num_of(act, "year").unwrap_or(0.0) as i64, month_of(act))
 }
 
@@ -164,11 +185,117 @@ fn has(lib: &Value, key: &str, id: &str) -> bool {
     list(lib, key).iter().any(|x| str_of(x, "id") == id)
 }
 
+/// (year, month) of a moment, as activities name it.
+pub fn month_at(ms: i64) -> (i64, i64) {
+    let when = local(ms);
+    (i64::from(when.year()), i64::from(when.month()))
+}
+
+/// The activity of the game in a month (the site takes the first one).
+pub fn month_activity<'a>(lib: &'a Value, game_id: &str, month: (i64, i64)) -> Option<&'a Value> {
+    list(lib, "activities").iter().find(|a| str_of(a, "gameId") == game_id && year_month(a) == month)
+}
+
+/// `platformsFor` of the site: the newest list of the game, else the default.
+fn platforms_for(lib: &Value, game_id: &str) -> Vec<Value> {
+    latest_platforms(list(lib, "activities").iter().filter(|a| str_of(a, "gameId") == game_id)).unwrap_or_else(|| {
+        let default = lib.get("settings").and_then(|s| s.get("defaultPlatform")).and_then(Value::as_str);
+        vec![json!(default.unwrap_or("PC"))]
+    })
+}
+
+fn game_mut<'a>(lib: &'a mut Value, id: &str) -> Option<&'a mut Map<String, Value>> {
+    list_mut(lib, "games").iter_mut().find(|g| str_of(g, "id") == id).and_then(Value::as_object_mut)
+}
+
+/// Equal values; 7 and 7.0 are the same number.
+fn same(a: &Value, b: &Value) -> bool {
+    a == b || a.as_f64().is_some_and(|x| b.as_f64() == Some(x))
+}
+
+/// A field is written where the file still has the old value, or where the file is older than the change.
+fn edit_game(lib: &mut Value, game_id: &str, at: i64, changes: &BTreeMap<String, Delta>) {
+    let Some(g) = game_mut(lib, game_id) else { return };
+    let site_is_newer = g.get("updatedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64);
+    let mut changed = false;
+    for (key, delta) in changes {
+        let now = g.get(key).cloned().unwrap_or(Value::Null);
+        if same(&now, &delta.to) || (site_is_newer && !same(&now, &delta.from)) {
+            continue;
+        }
+        if delta.to.is_null() {
+            g.shift_remove(key); // `remove` would reorder the other fields
+        } else {
+            g.insert(key.clone(), delta.to.clone());
+        }
+        changed = true;
+    }
+    if changed {
+        set_max(g, "updatedAt", at);
+    }
+}
+
+/// `finishGame` of the site for Done and Dropped, dated `at`; Plans and Playing change the month the same way.
+fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, at: i64) {
+    let month = month_at(at);
+    let current = month_activity(lib, game_id, month).map(|a| str_of(a, "status").to_string());
+    let current = current.as_deref();
+    let platforms_for = platforms_for(lib, game_id);
+    let Some(game) = game_mut(lib, game_id) else { return };
+    let site_is_newer = game.get("updatedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64);
+    if site_is_newer && current != from && current != Some(status) {
+        return; // the status of this month was chosen on the site later
+    }
+
+    let finished = game.get("finishDateAt").and_then(Value::as_f64).filter(|t| *t != 0.0);
+    let date = midnight(at);
+    let mut changed = false;
+    if status == "DONE" && finished.is_none_or(|t| (date as f64) < t) {
+        game.insert("finishDateAt".into(), json!(date));
+        changed = true;
+    }
+    // Done taken back within its month: so is the date it gave.
+    if matches!(status, "PLANS" | "PLAYING") && current == Some("DONE") && finished.is_some_and(|t| month_at(t as i64) == month) {
+        game.shift_remove("finishDateAt");
+        changed = true;
+    }
+
+    let acts = list_mut(lib, "activities");
+    match acts.iter_mut().find(|a| str_of(a, "gameId") == game_id && year_month(a) == month).and_then(Value::as_object_mut) {
+        Some(act) => {
+            if current != Some(status) {
+                act.insert("status".into(), json!(status));
+                if act.get("platforms").and_then(Value::as_array).is_none_or(Vec::is_empty) {
+                    act.insert("platforms".into(), Value::Array(platforms_for));
+                }
+                changed = true;
+            }
+        }
+        None => {
+            acts.push(json!({
+                "id": uuid::Uuid::new_v4().to_string(),
+                "gameId": game_id,
+                "year": month.0,
+                "month": month.1,
+                "status": status,
+                "platforms": platforms_for,
+            }));
+            changed = true;
+        }
+    }
+    if changed {
+        if let Some(game) = game_mut(lib, game_id) {
+            set_max(game, "updatedAt", at);
+        }
+    }
+}
+
 /// Is the change already in this file?
 pub fn contains(lib: &Value, op: &Op) -> bool {
     match &op.change {
         Change::AddSession { .. } => has(lib, "sessions", op.id()),
         Change::AddGame { .. } => has(lib, "games", op.id()),
+        Change::EditGame { .. } | Change::SetStatus { .. } => false,
     }
 }
 
@@ -179,6 +306,8 @@ pub fn apply(lib: &mut Value, op: &Op) {
     }
     match &op.change {
         Change::AddGame { game } => list_mut(lib, "games").push(game.clone()),
+        Change::EditGame { game_id, at, changes, .. } => edit_game(lib, game_id, *at, changes),
+        Change::SetStatus { game_id, status, from, at, .. } => set_status(lib, game_id, status, from.as_deref(), *at),
         Change::AddSession { session_id, game_id, started_at, ended_at, game } => {
             let (end, hours) = (*ended_at, (*ended_at - *started_at).max(0) as f64 / HOUR_MS);
             if !has(lib, "games", game_id) {
@@ -187,13 +316,6 @@ pub fn apply(lib: &mut Value, op: &Op) {
                 }
                 list_mut(lib, "games").push(game.clone());
             }
-            let default_platform = lib
-                .get("settings")
-                .and_then(|s| s.get("defaultPlatform"))
-                .and_then(Value::as_str)
-                .unwrap_or("PC")
-                .to_string();
-
             let games = list_mut(lib, "games");
             let Some(g) = games.iter_mut().find(|g| str_of(g, "id") == game_id).and_then(Value::as_object_mut) else { return };
             let changed_at = g.get("updatedAt").and_then(Value::as_f64).unwrap_or(0.0);
@@ -213,11 +335,9 @@ pub fn apply(lib: &mut Value, op: &Op) {
                 "durationDecimal": hours,
             }));
 
-            let when = local(end);
-            let month = (i64::from(when.year()), i64::from(when.month()));
+            let month = month_at(end);
+            let platforms_for = platforms_for(lib, game_id);
             let acts = list_mut(lib, "activities");
-            let platforms_for = latest_platforms(acts.iter().filter(|a| str_of(a, "gameId") == game_id))
-                .unwrap_or_else(|| vec![json!(default_platform)]);
             let act = acts.iter_mut().find(|a| str_of(a, "gameId") == game_id && year_month(a) == month);
             match act.and_then(Value::as_object_mut) {
                 Some(act) => {
@@ -247,11 +367,13 @@ pub fn apply(lib: &mut Value, op: &Op) {
 
 /// Compares the operations with a new library. `from_drive`: the library is the file on Drive, so what is
 /// in it counts as sent and what was sent but is not there has gone missing (overwritten or deleted).
-pub fn reconcile(lib: Option<&Value>, ops: &mut [Op], from_drive: bool, now: i64) {
+/// Edits of a game the site deleted are dropped.
+pub fn reconcile(lib: Option<&Value>, ops: &mut Vec<Op>, from_drive: bool, now: i64) {
     let empty = Value::Null;
     let lib = lib.unwrap_or(&empty);
     let mut games: HashSet<String> = list(lib, "games").iter().map(|g| str_of(g, "id").to_string()).collect();
-    for op in ops {
+    let mut dropped = HashSet::new();
+    for op in ops.iter_mut() {
         if from_drive && contains(lib, op) {
             op.sent_at.get_or_insert(now);
             (op.missing, op.restore) = (false, false);
@@ -260,9 +382,17 @@ pub fn reconcile(lib: Option<&Value>, ops: &mut [Op], from_drive: bool, now: i64
             op.missing |= from_drive;
         } else if let Change::AddSession { game_id, .. } = &op.change {
             op.missing = !op.restore && !games.contains(game_id.as_str());
+            if op.restore {
+                games.insert(game_id.clone());
+            }
+        } else if let Change::EditGame { game_id, .. } | Change::SetStatus { game_id, .. } = &op.change {
+            if from_drive && !games.contains(game_id.as_str()) {
+                dropped.insert(op.id().to_string());
+            }
         }
         if let (true, Change::AddGame { game }) = (op.pending(), &op.change) {
             games.insert(str_of(game, "id").to_string());
         }
     }
+    ops.retain(|op| !dropped.contains(op.id()));
 }

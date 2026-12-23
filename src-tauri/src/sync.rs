@@ -141,6 +141,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
             if drive.find(token).await?.is_some() {
                 continue;
             }
+            engine.lock().unwrap().attempt(&body, &ids).map_err(disk)?;
             let created = drive.create(token, body.to_string()).await?;
             let mut e = engine.lock().unwrap();
             let keep = !stale(&e);
@@ -176,6 +177,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         if drive.find(token).await?.as_ref() != Some(&meta) {
             continue;
         }
+        engine.lock().unwrap().attempt(&body, &ids).map_err(disk)?;
         let updated = drive.update(token, &meta.id, body.to_string()).await?;
         let mut e = engine.lock().unwrap();
         let keep = !stale(&e);

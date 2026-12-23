@@ -4,7 +4,8 @@
 
 use crate::auth::{Account, Auth, Endpoints, TokenError};
 use crate::data::{self, now_ms};
-use crate::engine::{Engine, GameView, Missing, Notice, Picked, SessionView, Settings, TimerView};
+use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
+use crate::stats::{Dashboard, GameHours};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
 use crate::{launch, watch};
@@ -14,7 +15,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 const SITE_URL: &str = "https://mychronex.vercel.app";
@@ -68,7 +69,6 @@ struct StateView {
     version: &'static str,
     platform: &'static str,
     games: Vec<GameView>,
-    week: Vec<SessionView>,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -89,7 +89,6 @@ fn state_view(app: &App) -> StateView {
         version: env!("CARGO_PKG_VERSION"),
         platform: if cfg!(windows) { "windows" } else { "linux" },
         games: engine.games(&merged, &Env::system()),
-        week: engine.week(&merged, now_ms()),
         timer: engine.timer(),
         sync: SyncView {
             configured: app.auth.configured(),
@@ -228,10 +227,25 @@ fn save_bounds(window: &WebviewWindow) {
     let _ = data::write_json(&bounds_file(), &bounds);
 }
 
-/// Creates the window (it is destroyed, not hidden, so that nothing of the web view stays in memory).
+/// The game whose timer runs.
+fn timed_game(handle: &AppHandle) -> Option<String> {
+    handle.state::<App>().engine.lock().unwrap().watcher.timer.as_ref().map(|t| t.game_id.clone())
+}
+
+/// The address of a game's page. Ids come from the backup file, so they are escaped.
+fn game_page(id: &str) -> String {
+    let id: String = id.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+    format!("index.html#game?game={id}")
+}
+
+/// Creates the window (it is destroyed, not hidden, so that nothing of the web view stays in memory),
+/// on the page of `game` if one is given.
 /// Not to be called on the main thread: creating a window there deadlocks on Windows.
-fn create_window(handle: &AppHandle, focus: bool) {
-    let Some(config) = handle.config().app.windows.first().cloned() else { return };
+fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
+    let Some(mut config) = handle.config().app.windows.first().cloned() else { return };
+    if let Some(game) = game {
+        config.url = WebviewUrl::App(game_page(game).into());
+    }
     let Ok(mut builder) = WebviewWindowBuilder::from_config(handle, &config) else { return };
     builder = builder.focused(focus);
     if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
@@ -262,12 +276,12 @@ fn open_window(handle: &AppHandle) {
             let _ = window.show();
             let _ = window.set_focus();
         }
-        None => create_window(&handle, true),
+        None => create_window(&handle, true, timed_game(&handle).as_deref()),
     });
 }
 
 /// Back after the game, without taking the focus from whatever is in front now.
-fn bring_back(handle: &AppHandle) {
+fn bring_back(handle: &AppHandle, game: Option<&str>) {
     match handle.get_webview_window("main") {
         Some(window) if window.is_minimized().unwrap_or(false) => {
             #[cfg(windows)]
@@ -279,7 +293,7 @@ fn bring_back(handle: &AppHandle) {
             let _ = window.unminimize();
         }
         Some(_) => {}
-        None => create_window(handle, false),
+        None => create_window(handle, false, game),
     }
 }
 
@@ -476,22 +490,23 @@ fn heartbeat(handle: AppHandle) {
     loop {
         std::thread::sleep(Duration::from_millis(watch::POLL_MS as u64));
         let app = handle.state::<App>();
-        let (notices, before, after, watching, lingering) = {
+        let (notices, before, after, watching, lingering, game) = {
             let mut engine = app.engine.lock().unwrap();
             let key = |t: Option<TimerView>| t.map(|t| (t.started_at, t.watching, t.phase));
             let before = key(engine.timer());
+            let game = engine.watcher.timer.as_ref().map(|t| t.game_id.clone());
             let notices = engine.tick();
             let after = key(engine.timer());
-            (notices, before, after, engine.watcher.watching(), engine.watcher.lingering())
+            (notices, before, after, engine.watcher.watching(), engine.watcher.lingering(), game)
         };
         let closed = before.is_some() && after.is_none();
         let lost = notices.iter().any(|n| n.code == "not_detected");
         if closed && app.put_away.swap(false, Ordering::SeqCst) && !app.quit_after_game.load(Ordering::SeqCst) {
-            bring_back(&handle);
+            bring_back(&handle, game.as_deref());
         }
         // Not found: the timer goes on, so the user has to see it.
         if lost && (app.put_away.swap(false, Ordering::SeqCst) || app.quit_after_game.swap(false, Ordering::SeqCst)) {
-            bring_back(&handle);
+            bring_back(&handle, game.as_deref());
         }
         let had_news = !notices.is_empty();
         for notice in notices {
@@ -614,8 +629,28 @@ async fn unbind_file(handle: AppHandle, game_id: String) -> CmdResult {
 }
 
 #[tauri::command]
-async fn add_game(handle: AppHandle, title: String, token: Option<String>, via_steam: bool, steam_app_id: Option<String>) -> CmdResult<String> {
-    with(&handle, |e| e.add_game(&title, token.as_deref(), via_steam, steam_app_id.as_deref()))
+async fn add_game(handle: AppHandle, title: String, token: Option<String>, via_steam: bool, steam_app_id: Option<String>, cover_url: Option<String>) -> CmdResult<String> {
+    with(&handle, |e| e.add_game(&title, token.as_deref(), via_steam, steam_app_id.as_deref(), cover_url.as_deref()))
+}
+
+#[tauri::command]
+async fn dashboard(app: State<'_, App>) -> CmdResult<Dashboard> {
+    Ok(app.engine.lock().unwrap().dashboard())
+}
+
+#[tauri::command]
+async fn day_games(app: State<'_, App>, day: i64) -> CmdResult<Vec<GameHours>> {
+    Ok(app.engine.lock().unwrap().day_games(day))
+}
+
+#[tauri::command]
+async fn edit_game(handle: AppHandle, game_id: String, patch: Patch) -> CmdResult {
+    with(&handle, |e| e.edit_game(&game_id, patch))
+}
+
+#[tauri::command]
+async fn set_status(handle: AppHandle, game_id: String, status: String) -> CmdResult {
+    with(&handle, |e| e.set_status(&game_id, &status))
 }
 
 #[tauri::command]
@@ -733,7 +768,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
-            open_data_folder, open_site, open_support
+            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
@@ -758,7 +793,7 @@ pub fn run() {
             });
             let handle = tauri_app.handle().clone();
             build_tray(&handle)?;
-            create_window(&handle, true); // setup runs before the event loop: no deadlock here
+            create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
             tauri::async_runtime::spawn({
                 let handle = handle.clone();
                 async move {
