@@ -4,6 +4,7 @@ import { midnight } from './days.ts';
 import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
+import { achievementsView } from './ui/achievements.ts';
 import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui } from './store.ts';
 import { button } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
@@ -14,12 +15,17 @@ import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
 import { settingsView } from './ui/settings.ts';
+import { defineMedals } from './ui/medal.ts';
+import { offer, unlocks } from './ui/unlock.ts';
 
 const app = document.getElementById('app')!;
 const toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
 
 const root = h('div', { class: 'shell' });
-app.replaceChildren(root, toasts);
+// Achievements stand above the plain notices in the same corner, so neither covers the other.
+const corner = unlocks();
+app.replaceChildren(root, h('div', { class: 'corner' }, corner, toasts));
+defineMedals();
 
 const searchBox = () => app.querySelector<HTMLInputElement>('.search input')!;
 const search = () => h('label', { class: 'search' }, icon(icons.search), h('input', {
@@ -62,14 +68,14 @@ function running(s: AppState): HTMLElement | null {
 }
 
 function topbar(s: AppState | null): HTMLElement {
-  const tab = (view: 'dashboard' | 'library') => h('button', {
+  const tab = (view: 'dashboard' | 'library' | 'achievements') => h('button', {
     type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view, query: '', back: [] }),
   }, t(`nav.${view}`));
   // Two equal sides around the search keep it in the middle of the window.
   return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
     h('div', { class: 'top-side', 'data-tauri-drag-region': true },
       h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
-      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library')),
+      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'), tab('achievements')),
       s && button('roll', t('roll.title'), openRandomizer, { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
     search(),
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
@@ -110,6 +116,7 @@ function screen(): HTMLElement {
   }
   if (ui.view === 'settings') return settingsView();
   if (ui.view === 'library') return libraryView();
+  if (ui.view === 'achievements') return achievementsView();
   const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
   return game ? gameView(game) : dashboardView();
 }
@@ -147,6 +154,8 @@ function render(): void {
   if (columns !== ui.columns) { ui.columns = columns; render(); }
   // The new level waits for another dialog, a starting game and a loading library.
   if (s && !busy && !ui.finishing) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
+  // An achievement waits for all of that, and for the level window that is still to come.
+  offer(corner, busy || ui.finishing || ui.signingIn || !s || s.timer?.phase === 'waiting' || !!s.level.celebrate);
 }
 
 /** An import is being read, or an empty library is being filled from Drive. */
@@ -158,6 +167,9 @@ function loading(): boolean {
 // A dialog that was in the way has closed: draw again, so a waiting level window can open.
 // (A timeout, not a microtask: the dialog's own handler removes it first.)
 document.addEventListener('close', () => setTimeout(render), true);
+
+// A hidden or minimized window keeps its news for later.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
 addEventListener('resize', () => { if (ui.state && ui.view === 'library') render(); });
 

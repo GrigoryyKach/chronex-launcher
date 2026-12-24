@@ -58,6 +58,7 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | `launch.json` | launch files bound to games (of this computer only) |
 | `watch.json` | the running timer and the watched game |
 | `settings.json`, `window.json` | settings and window position |
+| `achievements.json` | what has been earned, and when (see [Achievements](#achievements)) |
 | `level.json` | the last level shown (see [Level](#level)) |
 | `google-auth.bin` | the refresh token, encrypted with DPAPI (Linux: the Secret Service) |
 
@@ -87,9 +88,16 @@ known, the first launch, the hours, the sessions, the average session and the da
 ones added by hand; the average is of sessions only. Finishing it again, Done set on the website and an import show
 nothing.
 
+## Achievements
+
+The website's sixteen achievement themes, with every step as an achievement of its own: 96 in five rarities, with
+their own tab. Thresholds and formulas are the website's; what is earned stays earned after a session or a game is
+deleted. A new one is told by a card in the corner of the window, after any window that is open; more than three at
+once are told as one. Nothing is written to the backup file: the website keeps its own list.
+
 ## Sounds
 
-The card pack, the level window and the finished-game window have sounds; nothing else does. They are synthesized by `scripts/sounds.py`
+The card pack, the level window, the finished-game window and new achievements have sounds; nothing else does. They are synthesized by `scripts/sounds.py`
 (numpy, encoded to Ogg Vorbis with ffmpeg; the same script gives the same files), so there are no recordings and no
 licences involved. The files are in `public/sounds/`; run the script again after changing it or the timing of an
 animation. The switch and the volume are in Settings (the pack window has the switch too). Nothing plays while the

@@ -41,8 +41,24 @@ import check from 'lucide-static/icons/check.svg?raw';
 import dices from 'lucide-static/icons/dices.svg?raw';
 import volume from 'lucide-static/icons/volume-2.svg?raw';
 import muted from 'lucide-static/icons/volume-x.svg?raw';
+import bookOpen from 'lucide-static/icons/book-open.svg?raw';
+import layers from 'lucide-static/icons/layers.svg?raw';
+import wallet from 'lucide-static/icons/wallet.svg?raw';
+import clock4 from 'lucide-static/icons/clock-4.svg?raw';
+import listChecks from 'lucide-static/icons/list-checks.svg?raw';
+import moon from 'lucide-static/icons/moon.svg?raw';
+import circleCheck from 'lucide-static/icons/circle-check-big.svg?raw';
+import medal from 'lucide-static/icons/medal.svg?raw';
+import zap from 'lucide-static/icons/zap.svg?raw';
+import hourglass from 'lucide-static/icons/hourglass.svg?raw';
+import star from 'lucide-static/icons/star.svg?raw';
+import repeat from 'lucide-static/icons/repeat.svg?raw';
+import target from 'lucide-static/icons/target.svg?raw';
+import flame from 'lucide-static/icons/flame.svg?raw';
+import snowflake from 'lucide-static/icons/snowflake.svg?raw';
 
 export const icons = {
+  bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

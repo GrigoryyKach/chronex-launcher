@@ -1,6 +1,6 @@
 // The sounds of the card pack and the level window (public/sounds, made by scripts/sounds.py).
 // Everything here may fail quietly: no audio device, no codec, a context that will not start.
-export type Sound = 'pack' | 'open' | 'flip' | 'reroll1' | 'reroll2' | 'reroll3' | 'reroll4' | 'level' | 'tick' | 'card' | 'finish' | 'stat';
+export type Sound = 'pack' | 'open' | 'flip' | 'reroll1' | 'reroll2' | 'reroll3' | 'reroll4' | 'level' | 'tick' | 'card' | 'finish' | 'stat' | 'trophy' | 'trophy2';
 
 const KEY = 'sound';
 

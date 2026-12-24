@@ -40,11 +40,21 @@ export interface SyncView {
   missing: { kind: 'session' | 'game'; sessionId: string; title: string; hours: number; endedAt: number }[];
 }
 export interface Settings { language: 'en' | 'ru' | 'uk'; whenPlaying: 'tray' | 'minimize' | 'stay'; closeToTray: boolean }
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export interface Achievement {
+  id: string; // 'collector:1' — theme and step, as on the site
+  theme: string;
+  need: number; value: number; // the step's threshold and the theme's value now, unrounded
+  rarity: Rarity;
+  earned: boolean;
+  at?: number; // when; absent: earned before, date unknown
+}
 export interface AppState {
   version: string; platform: 'windows' | 'linux';
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
   level: LevelView;
+  achievements: { earned: number; total: number; fresh: Achievement[]; currency: string };
 }
 export interface LevelView {
   level: number; xp: number; need: number; sessions: number;
@@ -106,6 +116,8 @@ export const api = {
     call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
   clearLibrary: () => call('clear_library'),
   levelSeen: () => call('level_seen'),
+  achievements: () => call<Achievement[]>('achievements'),
+  achievementsSeen: (ids: string[]) => call('achievements_seen', { ids }),
   deleteSession: (sessionId: string) => call('delete_session', { sessionId }),
   deleteGame: (gameId: string) => call('delete_game', { gameId }),
   dashboard: () => call<Dashboard>('dashboard'),

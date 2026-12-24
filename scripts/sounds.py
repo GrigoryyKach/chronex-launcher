@@ -1,4 +1,4 @@
-"""The sounds of the card pack, the level window and the finished game, synthesized from nothing: no recordings, no licences.
+"""The sounds of the card pack, the level window, the finished game and achievements, synthesized from nothing: no recordings, no licences.
 
     python scripts/sounds.py [--wav DIR]
 
@@ -428,6 +428,35 @@ def finish(stereo, lufs, ceiling=-1.6):
     return out
 
 
+def trophy_scene(rng):
+    """An achievement: a coin-bright pickup climbing D-F#-A to the octave, with a small tap under it."""
+    s = Scene(1.15)
+    for i, f in enumerate((D5, Fs5, A5, D6)):
+        last = i == 3
+        s.add(bell(f, 0.9 if last else 0.35, 4.2 if last else 12), 0.06 * i, 0.3 if last else 0.22, -0.45 + i * 0.3)
+        s.add(note(f, 0.8 if last else 0.14, 0.004, 4 if last else 18, ((1, 1.0), (2, 0.2))), 0.06 * i, 0.16 if last else 0.1)
+    s.add(click(rng, 2600, 0.03, 1.4), 0, 0.35)
+    s.add(thud(rng, D3, 0.14, 1.4, 0.6), 0.18, 0.2)
+    s.add(sparkle(rng, 0.7, 9), 0.2, 0.07)
+    return reverb(rng, s.mix, 0.6, 0.18, 7000)
+
+
+def trophy_grand(rng):
+    """A rare one, or many at once: a harp run into a G - D cadence that rings on."""
+    s = Scene(1.66)
+    for i, f in enumerate((D4, Fs4, A4, D5, E5, Fs5, A5)):
+        s.add(note(f, 0.7, 0.003, 6, ((1, 1.0), (2, 0.35), (3, 0.12))), 0.035 * i, 0.1, -0.7 + i * 0.23)
+    for f, side in ((G3, -0.3), (B3, 0.3), (D4, 0)):
+        s.add(note(f, 0.4, 0.03, 3, start=side), 0.04, 0.12)
+    s.add(thud(rng, D2, 0.5, 2.0, 1.1), 0.28, 0.5)
+    for f, a, side in ((D3, 0.5, 0), (A3, 0.4, -0.3), (D4, 0.45, 0.25), (Fs4, 0.4, -0.4), (A4, 0.36, 0.4)):
+        s.add(note(f, 1.6, 0.015, 2.2, start=side * 3) * np.array([[1 - side], [1 + side]]), 0.28, a * 0.2)
+    for i, f in enumerate((D6, Fs6, A6, D6 * 2)):
+        s.add(bell(f, 1.3, 3.6), 0.28 + i * 0.07, 0.12 - i * 0.015, -0.5 + i * 0.33)
+    s.add(sparkle(rng, 1.3, 20), 0.34, 0.07)
+    return reverb(rng, s.mix, 0.95, 0.24, 7000)
+
+
 SOUNDS = {
     # name: (make, momentary loudness in LUFS)
     'pack': (pack, -18.0),
@@ -439,6 +468,8 @@ SOUNDS = {
     'card': (card, -21.0),
     'finish': (finish_scene, -14.0),
     'stat': (stat, -24.0),
+    'trophy': (trophy_scene, -18.0),
+    'trophy2': (trophy_grand, -16.0),
 }
 
 

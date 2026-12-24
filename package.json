@@ -1,14 +1,14 @@
 {
   "name": "chronex-launcher",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "app": "node scripts/app.mjs",
     "tauri": "tauri",
-    "test:ui": "node --experimental-strip-types --test tests/days.test.ts tests/pages.test.ts tests/roll.test.ts tests/finish.test.ts"
+    "test:ui": "node --experimental-strip-types --test tests/days.test.ts tests/pages.test.ts tests/roll.test.ts tests/finish.test.ts tests/achievements.test.ts"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

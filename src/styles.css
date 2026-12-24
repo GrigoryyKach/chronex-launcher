@@ -385,7 +385,9 @@ dialog > .actions { margin-top: var(--space-4); }
 .cover-field > div { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .preview { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: var(--radius-s); background: var(--panel-hi); overflow: hidden; font-size: var(--text-xs); color: var(--ink-2); text-align: center; }
 .preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.toasts { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 10; display: flex; flex-direction: column; gap: var(--space-2); width: min(380px, calc(100% - 32px)); pointer-events: none; }
+.corner { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); width: min(380px, calc(100% - 32px)); pointer-events: none; }
+.toasts, .unlocks { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; }
+.toasts:empty, .unlocks:empty { position: absolute; }
 .toast { pointer-events: auto; display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); background: var(--panel-hi); border: 1px solid var(--line-hi); border-radius: var(--radius); font-size: var(--text-s); animation: toast-in var(--dur-short) var(--ease); }
 .toast p { flex: 1; padding-top: var(--space-1); }
 .toast.error { border-color: var(--dropped); }
@@ -407,6 +409,18 @@ dialog > .actions { margin-top: var(--space-4); }
   .banner-col { flex-wrap: wrap; }
   .banner-col > .cover { display: none; }
   .key { max-width: none; }
+}
+
+/* three tabs beside a centred search: a narrow window gives up the word beside the mark, not the search */
+@media (max-width: 1280px) {
+  .brand { margin-right: var(--space-2); }
+  .tab { padding: 0 var(--space-3); }
+}
+@media (max-width: 1100px) {
+  .wordmark { display: none; }
+  .brand { margin-right: 0; }
+  .tab { padding: 0 var(--space-2); font-size: var(--text-s); }
+  .top-side { gap: var(--space-1); padding-left: var(--space-3); }
 }
 
 /* the running timer needs the room of the sync text */

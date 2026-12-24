@@ -36,6 +36,12 @@
   --scrim: #05070acc;
   --mark-a: #2eb6fe;
   --mark-b: #8162fe;
+  /* achievement rarity: the medals, their word and the corner card only */
+  --common: #a3b1c6;
+  --uncommon: #34d3b4;
+  --rare: #4f9dff;
+  --epic: #c07bff;
+  --legendary: #ffb53d;
 
   --font-display: 'Tektur', system-ui, sans-serif;
   --font-body: 'Onest', system-ui, sans-serif;

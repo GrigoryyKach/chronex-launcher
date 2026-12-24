@@ -1,9 +1,9 @@
 // What the screens share: the last AppState, where the user is, and how a command reports an error.
-import { api, now, type AppState } from './api.ts';
+import { api, now, type AppState, type Rarity } from './api.ts';
 import { midnight, type Period } from './days.ts';
 import { t, type Key } from './i18n.ts';
 
-export type View = 'dashboard' | 'library' | 'game' | 'settings';
+export type View = 'dashboard' | 'library' | 'achievements' | 'game' | 'settings';
 export type Filter = 'all' | 'ready' | 'PLAYING' | 'PLANS' | 'DONE' | 'DROPPED';
 export type Sort = 'last' | 'hours' | 'title';
 interface Origin { view: View; selected: string; query: string; first: number; scroll: number; focus?: string }
@@ -27,6 +27,10 @@ export const ui = {
   missingOpen: false,
   signingIn: false,
   importing: false,
+  achRarity: '' as Rarity | '',
+  achShow: 'all' as 'all' | 'earned' | 'locked',
+  achNew: [] as string[], // told together: marked until the page is left
+  achFlash: '', // the one pressed in the corner
   finishing: false, // a first Done is on its way to its ceremony: the level window waits
 };
 
@@ -37,7 +41,7 @@ export const setRender = (fn: () => void) => { render = fn; };
 export function readHash(): void {
   const [view, query] = location.hash.slice(1).split('?');
   const p = new URLSearchParams(query);
-  ui.view = view === 'library' || view === 'settings' || view === 'game' ? view : 'dashboard';
+  ui.view = view === 'library' || view === 'achievements' || view === 'settings' || view === 'game' ? view : 'dashboard';
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
@@ -49,6 +53,7 @@ export function go(patch: Partial<typeof ui>): void {
   // Another filter, order or search starts from the first page.
   const narrowed = (['filter', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
+  if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
   const p = new URLSearchParams();
   if (ui.view === 'game') p.set('game', ui.selected);
   if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first)); }

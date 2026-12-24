@@ -2,8 +2,12 @@
 // URL: ?scene=running|waiting|first|empty|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
 //      (many = 564 games with long titles, blank = signed in with no games)
 //      Level: ?seen=none (counted window) or ?seen=N (levels gained since N); `first` fills up on import.
+//      Achievements: ?ach=none|few|many|all (how far the collection is, default many), ?got=N (N of them new),
+//      &cur=UAH. __mock.unlock(...ids) earns more.
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
-import type { AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
+import type { Theme } from './achievements.ts';
+import { TABLE } from './mockAchievements.ts';
+import type { Achievement, AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
 import { midnight, weekStart } from './days.ts';
 
 const params = new URLSearchParams(location.search);
@@ -143,9 +147,31 @@ const asked = params.get('seen');
 seen = asked === 'none' ? null : asked ? Number(asked) : level().level;
 if (scene === 'first' || scene === 'blank') seen = null;
 
+// Each theme's value; what reaches a threshold is earned.
+const AMOUNTS: Record<string, number[]> = { // in the order of TABLE
+  none: [], few: [56, 2, 0, 0, 64, 12],
+  many: [262, 5, 7240, 6.5, 1327.4, 318, 12, 57, 6, 18, 7, 120, 3, 9, 21, 27],
+  all: Array<number>(16).fill(1_000_000),
+};
+const amounts = AMOUNTS[params.get('ach') ?? (scene === 'first' || scene === 'blank' || scene === 'empty' ? 'none' : 'many')] ?? [];
+const KINDS = { C: 'common', U: 'uncommon', R: 'rare', E: 'epic', L: 'legendary' } as const;
+const achievements: Achievement[] = (Object.keys(TABLE) as Theme[]).flatMap((theme, t) => TABLE[theme].map((step, i) => {
+  const need = parseInt(step), value = amounts[t] ?? 0;
+  return { id: `${theme}:${i + 1}`, theme, need, value, rarity: KINDS[step.slice(-1) as keyof typeof KINDS], earned: value >= need, at: value >= need ? at(t + i * 19, 20) : undefined };
+}));
+const summary = (fresh: Achievement[]): AppState['achievements'] =>
+  ({ earned: achievements.filter(a => a.earned).length, total: achievements.length, fresh, currency: params.get('cur') ?? 'USD' });
+/** Earns these (or keeps them earned) and reports them as not told yet. */
+function unlock(...ids: string[]): void {
+  const list = achievements.filter(a => ids.includes(a.id));
+  for (const a of list) Object.assign(a, { earned: true, value: Math.max(a.value, a.need), at: now() });
+  state.achievements = summary([...state.achievements.fresh, ...list]);
+}
+
 const state: AppState = {
+  achievements: summary(achievements.filter(a => a.earned).slice(0, Number(params.get('got') ?? 0))),
   level: level(),
-  version: '0.7.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.8.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -208,6 +234,8 @@ const commands: Record<string, (a: any) => unknown> = {
     g.replaying = g.doneBefore && status === 'PLAYING';
     if (!g.doneBefore && status !== 'DONE') { g.finishedAt = undefined; g.doneCount = 0; }
   },
+  achievements: () => achievements,
+  achievements_seen: ({ ids }) => { state.achievements = summary(state.achievements.fresh.filter(a => !ids.includes(a.id))); },
   level_seen: () => { seen = Math.max(seen ?? 1, level().level); },
   pick_file: () => ({ token: `t${++picks}`, launch: launch('HollowPeak.exe', { steam: true, viaSteam: true }), suggestedTitle: 'Hollow Peak', steamAppId: '0' }),
   bind_file: ({ gameId, viaSteam }) => { find(gameId).launch = launch('HollowPeak.exe', { steam: true, viaSteam }); },
@@ -234,7 +262,7 @@ const commands: Record<string, (a: any) => unknown> = {
   import_file: async () => {
     listeners.importing.forEach(cb => cb(undefined));
     await new Promise(ok => setTimeout(ok, 700));
-    if (!state.games.length) fill();
+    if (!state.games.length) { fill(); unlock(...achievements.filter(a => a.need <= 100 || a.theme === 'collector').slice(0, 15).map(a => a.id)); }
     return 12;
   },
   sign_in: () => { state.sync.account = { email: 'player@example.com', name: 'Demo Player' }; state.sync.phase = 'idle'; },
@@ -256,7 +284,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'achievements', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -283,4 +311,4 @@ export const mock: Backend = {
 
 /** For the level window: hours played somewhere else arrive with the next state. */
 const addHours = (n: number) => { for (; n > 0; n -= 4) history = [...history, { id: `x${history.length}`, gameId: state.games[0].id, hours: 4, day: midnight(now()), pending: false }]; };
-Object.assign(window, { __calls: calls, __mock: { state, emit, notify, addHours } });
+Object.assign(window, { __calls: calls, __mock: { state, emit, notify, addHours, unlock } });
