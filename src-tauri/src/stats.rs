@@ -39,6 +39,12 @@ pub struct MostPlayed {
 #[serde(rename_all = "camelCase")]
 pub struct OnThisDay {
     pub game_id: String,
+    /// In the order they happen to a game: first launch, first finish, last launch.
+    pub events: Vec<Anniversary>,
+}
+
+#[derive(Serialize)]
+pub struct Anniversary {
     pub event: &'static str,
     pub year: i32,
 }
@@ -219,25 +225,25 @@ fn hours_of_day(sessions: &[Session]) -> [f64; 24] {
     out
 }
 
-/// Games with a first launch, finish or last launch on today's date of an earlier year.
+/// Games with a first launch, finish or last launch on today's date of an earlier year, one entry a game:
+/// the latest year first, then by title.
 fn on_this_day(games: &[Value], now: i64) -> Vec<OnThisDay> {
     let today = local(now).date_naive();
-    let mut entries: Vec<(&str, &str, Vec<(&'static str, i32)>)> = Vec::new();
+    let mut entries: Vec<(i32, String, OnThisDay)> = Vec::new();
     for g in games {
-        let mut events: Vec<(&'static str, i32)> = [("firstLaunch", "firstLaunchAt"), ("firstFinish", "finishDateAt"), ("lastPlayed", "lastPlayedAt")]
+        let events: Vec<Anniversary> = [("firstLaunch", "firstLaunchAt"), ("firstFinish", "finishDateAt"), ("lastPlayed", "lastPlayedAt")]
             .into_iter()
             .filter_map(|(event, key)| {
                 let date = local(lib::ms_of(g, key)?).date_naive();
-                (date.month() == today.month() && date.day() == today.day() && date.year() != today.year()).then_some((event, date.year()))
+                (date.month() == today.month() && date.day() == today.day() && date.year() != today.year()).then(|| Anniversary { event, year: date.year() })
             })
             .collect();
-        events.sort_by_key(|e| std::cmp::Reverse(e.1));
-        if !events.is_empty() {
-            entries.push((lib::str_of(g, "id"), lib::str_of(g, "title"), events));
+        if let Some(latest) = events.iter().map(|e| e.year).max() {
+            entries.push((latest, lib::str_of(g, "title").to_lowercase(), OnThisDay { game_id: lib::str_of(g, "id").into(), events }));
         }
     }
-    entries.sort_by(|a, b| b.2[0].1.cmp(&a.2[0].1).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-    entries.into_iter().flat_map(|(id, _, events)| events.into_iter().map(move |(event, year)| OnThisDay { game_id: id.into(), event, year })).collect()
+    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    entries.into_iter().map(|(_, _, entry)| entry).collect()
 }
 
 pub fn dashboard(merged: &Value, now: i64, recent: Vec<SessionView>) -> Dashboard {

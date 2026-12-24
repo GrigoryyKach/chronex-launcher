@@ -164,7 +164,7 @@ fn done_platinum_most_played_and_on_this_day() {
     let d = dashboard(&library(games, acts, Vec::new()), at(2026, 6, 10), Vec::new());
     assert_eq!((d.done.year, d.platinum.total, d.hours.total), (1.0, 2.0, 40.0));
     assert_eq!(d.most_played.all.iter().map(|g| g.game_id.as_str()).collect::<Vec<_>>(), ["g2", "g1"]);
-    let events: Vec<_> = d.on_this_day.iter().map(|e| (e.game_id.as_str(), e.event, e.year)).collect();
-    // Newest year first, then by title; this year is not an anniversary.
-    assert_eq!(events, [("g2", "firstFinish", 2025), ("g1", "lastPlayed", 2025), ("g1", "firstLaunch", 2024)]);
+    let entries: Vec<_> = d.on_this_day.iter().map(|g| (g.game_id.as_str(), g.events.iter().map(|e| (e.event, e.year)).collect::<Vec<_>>())).collect();
+    // One entry a game, the latest year first, then by title; this year is not an anniversary.
+    assert_eq!(entries, [("g2", vec![("firstFinish", 2025)]), ("g1", vec![("firstLaunch", 2024), ("lastPlayed", 2025)])]);
 }

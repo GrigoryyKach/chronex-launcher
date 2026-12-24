@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.7. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.8. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 ## Updates
 

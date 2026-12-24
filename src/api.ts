@@ -122,6 +122,9 @@ export interface Beat { main?: number; extra?: number; full?: number; igdbId: nu
 export interface BeatState { ready: boolean; busy: boolean; done: number; total: number; found: number; error?: string } // ready: the keys are there
 export interface BeatFound { igdbId: number; name: string; year?: number; main?: number; extra?: number; full?: number }
 export interface IgdbAccount { clientId: string; hasSecret: boolean }
+/** A game's anniversaries today, in the order they happen to a game. */
+export interface OnThisDay { gameId: string; events: { event: 'firstLaunch' | 'firstFinish' | 'lastPlayed'; year: number }[] }
+
 export interface Dashboard {
   days: { day: number; hours: number }[];
   played: number; active: number;
@@ -130,7 +133,7 @@ export interface Dashboard {
   mostPlayed: { all: GameHours[]; year: GameHours[] };
   recent: SessionView[];
   hoursOfDay: number[];
-  onThisDay: { gameId: string; event: 'firstLaunch' | 'firstFinish' | 'lastPlayed'; year: number }[];
+  onThisDay: OnThisDay[];
 }
 export interface Yearly { total: number; year: number; lastYear: number }
 export interface StreakDay { day: number; state: 'active' | 'frozen' | 'missed' | 'pending' }

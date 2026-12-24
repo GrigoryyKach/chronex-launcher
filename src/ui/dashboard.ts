@@ -1,13 +1,14 @@
 // The start screen: recent games, a line of numbers, the playtime map, then what there is to say about them.
 import { money } from '../achievements.ts';
-import { api, now, type Dashboard, type GameView, type Yearly } from '../api.ts';
+import { api, now, type Dashboard, type GameView, type OnThisDay, type Yearly } from '../api.ts';
 import { change, withTimer } from '../days.ts';
-import { h } from '../dom.ts';
+import { h, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, hoursShort, lang, t, time } from '../i18n.ts';
-import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
+import { cached, gameOf, go, invalidate, live, openGame, render, ui } from '../store.ts';
 import { recapBand } from './recap.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
+import { open } from './dialogs.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
 import { playMap } from './map.ts';
@@ -136,10 +137,44 @@ function timeOfDay(data: Dashboard): HTMLElement {
     max > 0 && h('div', { class: 'bar-hours', 'aria-hidden': 'true' }, ...[0, 6, 12, 18, 24].map(n => h('span', {}, String(n).padStart(2, '0')))));
 }
 
+/** "First finish, last played" and one year; years that differ stand with their events, the latest beside. */
+function anniversary({ events }: OnThisDay): { said: string; year: string } {
+  const latest = Math.max(...events.map(e => e.year)), one = events.every(e => e.year === latest);
+  const said = events.map((e, i) => {
+    const name = t(`otd.${e.event}`);
+    return `${i ? name.toLocaleLowerCase(lang) : name}${one ? '' : ` ${e.year}`}`;
+  }).join(', ');
+  return { said, year: String(latest) };
+}
+
+/** `k` keeps the rows of the block and of the window apart. */
+function anniversaryRow(k: string, m: OnThisDay, g: GameView, open_: () => void): HTMLElement {
+  const { said, year } = anniversary(m);
+  return gameRow(`${k}-${g.id}`, g, said, year, open_, gameMenu(g));
+}
+
+const anniversaries = (list: OnThisDay[]) => list.flatMap(m => { const g = gameOf(m.gameId); return g ? [{ m, g }] : []; });
+const SHOWN = 3;
+
 function onThisDay(data: Dashboard): HTMLElement {
+  const all = anniversaries(data.onThisDay);
   return block('memories', t('otd.title'), false,
-    h('ul', { class: 'rows' }, ...data.onThisDay.map(m => {
-      const g = gameOf(m.gameId);
-      return g ? gameRow(`otd-${m.event}-${g.id}`, g, t(`otd.${m.event}`), String(m.year), () => openGame(g.id), gameMenu(g)) : null;
-    })));
+    h('ul', { class: 'rows' }, ...all.slice(0, SHOWN).map(({ m, g }) => anniversaryRow('otd', m, g, () => openGame(g.id)))),
+    all.length > SHOWN && button('otd-all', t('otd.all', { n: all.length }), () => allOfToday(data.onThisDay), { cls: 'ghost' }));
+}
+
+function allOfToday(list: OnThisDay[]): void {
+  const box = h('div', { class: 'otd-scroll memories' });
+  // Redrawn with the page: a deleted game goes, and leaving the dashboard (the menu's "Open") closes the window.
+  const draw = () => {
+    if (ui.view !== 'dashboard') return dialog.close();
+    morph(box, h('div', {}, h('ul', { class: 'rows' }, ...anniversaries(list).map(({ m, g }) =>
+      anniversaryRow('otd-row', m, g, () => { dialog.close(); openGame(g.id); })))));
+  };
+  const dialog: HTMLDialogElement = open(t('otd.title'), box,
+    h('div', { class: 'actions end' }, button('otd-close', t('win.close'), () => dialog.close())));
+  dialog.classList.add('otd-window');
+  live.add(draw);
+  dialog.addEventListener('close', () => live.delete(draw));
+  draw();
 }
