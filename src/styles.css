@@ -476,6 +476,9 @@ dialog > .actions { margin-top: var(--space-4); }
 
 /* the running timer needs the room of the sync text */
 @media (max-width: 1500px) {
+  /* room for the sync state in every language */
+  .top-side.end { gap: 2px; }
+  .sync { padding: 0 var(--space-2); }
   .topbar.timing .sync { max-width: 40px; }
   .topbar.timing .sync-text { display: none; }
 }

@@ -12,7 +12,6 @@ import { gameView } from './ui/game.ts';
 import { levelChip, levelPanel } from './ui/level.ts';
 import { streakChip, streakPanel } from './ui/streak.ts';
 import { celebrate } from './ui/levelup.ts';
-import { calm } from './ui/fx.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
@@ -55,7 +54,8 @@ function syncChip(s: AppState): HTMLElement {
   const glyph = { local: icons.drive, off: icons.cloud, idle: icons.cloudCheck, syncing: icons.refresh, offline: icons.cloudOff, error: icons.cloudAlert, expired: icons.cloudAlert }[phase];
   const label = sync.pending ? `${text}. ${t('sync.pending', { n: sync.pending })}` : text;
   return h('button', { type: 'button', class: `sync ${phase}`, 'data-k': 'sync', title: label, 'aria-label': label, onclick: () => go({ view: 'settings', tab: 'data', find: '' }) },
-    icon(glyph), h('span', { class: 'sync-text' }, label));
+    // The bar has room for the state alone; what waits to be sent is in the tooltip.
+    icon(glyph), h('span', { class: 'sync-text' }, text));
 }
 
 /** The running timer, on every screen but that game's own page. */
@@ -124,17 +124,9 @@ function screen(): HTMLElement {
   return game ? gameView(game) : dashboardView();
 }
 
-/** The theme is the whole page's; a change of it fades over. */
-function paint(theme: string): void {
-  const html = document.documentElement, set = () => { html.dataset.theme = theme; };
-  if (html.dataset.theme === theme) return;
-  if (html.dataset.theme && document.startViewTransition && !calm()) document.startViewTransition(set);
-  else set();
-}
-
 function render(): void {
   const s = ui.state;
-  if (s) { setLang(s.settings.language); paint(s.settings.theme); }
+  if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
 
   const busy = loading();
