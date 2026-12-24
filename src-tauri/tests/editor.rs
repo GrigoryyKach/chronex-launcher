@@ -62,8 +62,13 @@ fn rows(e: &Engine) -> Vec<ActivityView> {
     e.game_detail("g1").unwrap().activities
 }
 
-fn patch(activities: Vec<ActivityView>) -> Patch {
-    Patch { activities: Some(activities), ..Patch::default() }
+/// The editor opened now and saved `activities`.
+fn patch(e: &Engine, activities: Vec<ActivityView>) -> Patch {
+    saved(rows(e), activities)
+}
+
+fn saved(opened: Vec<ActivityView>, activities: Vec<ActivityView>) -> Patch {
+    Patch { activities: Some(activities), activities_from: Some(opened), ..Patch::default() }
 }
 
 fn new_row(id: &str, year: i64, month: i64, status: &str) -> ActivityView {
@@ -82,7 +87,7 @@ fn an_edit_with_activities_is_one_operation_and_keeps_the_rest() {
     list[1].has_platinum = true; // a1
     list.remove(0); // a2
     list.push(new_row("n1", 2026, 5, "DONE"));
-    e.edit_game("g1", Patch { hours: Some(7.5), price: Some(12.0), steam_app_id: Some("1145360".into()), ..patch(list) }).unwrap();
+    e.edit_game("g1", Patch { hours: Some(7.5), price: Some(12.0), steam_app_id: Some("1145360".into()), ..patch(&e, list) }).unwrap();
     assert_eq!(e.pending_count(), 1);
 
     // The journal is read again after a restart.
@@ -107,7 +112,7 @@ fn a_change_on_the_site_is_kept_and_nothing_is_doubled_or_revived() {
     list[0].status = "DROPPED".into(); // a2
     list[1].platforms = vec!["PC".into()]; // a1
     list.push(new_row("n1", 2026, 4, "PLAYING"));
-    e.edit_game("g1", patch(list)).unwrap();
+    e.edit_game("g1", patch(&e, list)).unwrap();
 
     // Meanwhile the site removed a2, added April itself and changed nothing of the game's `updatedAt`.
     rig.site(&mut e, |f| {
@@ -134,7 +139,7 @@ fn a_removal_loses_to_a_later_change_of_the_site_and_a_month_is_not_taken_twice(
     let (mut rig, mut e) = Rig::new();
     let mut list = rows(&e);
     list.remove(0); // a2
-    e.edit_game("g1", patch(list)).unwrap();
+    e.edit_game("g1", patch(&e, list)).unwrap();
     rig.site(&mut e, |f| {
         f["games"][0]["updatedAt"] = json!(rig_later());
         f["activities"][1]["status"] = json!("DROPPED");
@@ -145,7 +150,7 @@ fn a_removal_loses_to_a_later_change_of_the_site_and_a_month_is_not_taken_twice(
     let (mut rig, mut e2) = Rig::new();
     let mut moved = rows(&e2);
     moved[0].month = 7;
-    e2.edit_game("g1", patch(moved)).unwrap();
+    e2.edit_game("g1", patch(&e2, moved)).unwrap();
     rig.site(&mut e2, |f| f["activities"].as_array_mut().unwrap().push(act("x", "g1", 2025, 7, "PLANS")));
     assert_eq!(rows(&e2).iter().map(|a| (a.id.clone(), a.month)).collect::<Vec<_>>(), [("x".into(), 7), ("a2".into(), 3), ("a1".into(), 1)]);
 }
@@ -157,14 +162,14 @@ fn a_month_made_by_a_status_or_a_session_keeps_its_id_and_can_be_edited() {
     let mut list = rows(&e);
     assert_eq!(list[0].id, rows(&e)[0].id);
     list[0].status = "DONE".into();
-    e.edit_game("g1", patch(list)).unwrap();
+    e.edit_game("g1", patch(&e, list)).unwrap();
     assert_eq!(rows(&e)[0].status, "DONE");
 
     e.start_timer("g1").unwrap();
     rig.fake.advance(HOUR);
     let mut list = rows(&e);
     list[0].has_platinum = true;
-    e.edit_game("g1", patch(list)).unwrap();
+    e.edit_game("g1", patch(&e, list)).unwrap();
     e.stop_timer().unwrap();
     assert_eq!(rows(&e).len(), 3);
     assert!(rows(&e)[0].has_platinum);
@@ -175,11 +180,13 @@ fn a_month_made_by_a_status_or_a_session_keeps_its_id_and_can_be_edited() {
 #[test]
 fn the_editor_refuses_what_the_contract_refuses() {
     let (_rig, mut e) = Rig::new();
+    let opened = rows(&e);
     let mut bad = |p: Patch| e.edit_game("g1", p).unwrap_err();
-    let with = |row: ActivityView| patch(vec![row]);
+    let with = |row: ActivityView| saved(opened.clone(), vec![row]);
+    assert_eq!(bad(Patch { activities_from: None, ..with(new_row("n", 2025, 5, "DONE")) }), "failed");
     assert_eq!(bad(with(new_row("n", 1989, 1, "DONE"))), "year");
     assert_eq!(bad(with(new_row("n", 2025, 13, "DONE"))), "month");
-    assert_eq!(bad(patch(vec![new_row("n", 2025, 1, "DONE"), new_row("m", 2025, 1, "DONE")])), "month_twice");
+    assert_eq!(bad(saved(opened.clone(), vec![new_row("n", 2025, 1, "DONE"), new_row("m", 2025, 1, "DONE")])), "month_twice");
     assert_eq!(bad(with(ActivityView { platforms: vec!["Abacus".into()], ..new_row("n", 2025, 1, "DONE") })), "platform");
     assert_eq!(bad(Patch { hours: Some(100_001.0), ..Patch::default() }), "hours");
     assert_eq!(bad(Patch { price: Some(-1.0), ..Patch::default() }), "price");
@@ -193,7 +200,7 @@ fn the_editor_refuses_what_the_contract_refuses() {
     // What the page sends back unchanged is no change.
     let before = e.pending_count();
     let d = e.game_detail("g1").unwrap();
-    let same = Patch { title: Some(d.title), hours: Some(d.hours), price: Some(d.price), steam_app_id: Some(d.steam_app_id), finished_at: Some(d.finished_at), activities: Some(d.activities), ..Patch::default() };
+    let same = Patch { title: Some(d.title), hours: Some(d.hours), price: Some(d.price), steam_app_id: Some(d.steam_app_id), finished_at: Some(d.finished_at), activities: Some(d.activities.clone()), activities_from: Some(d.activities), ..Patch::default() };
     e.edit_game("g1", same).unwrap();
     assert_eq!(e.pending_count(), before);
     let sent: Patch = serde_json::from_value(json!({ "rating": null, "finishedAt": null })).unwrap();
@@ -320,4 +327,43 @@ fn a_picture_is_saved_beside_the_old_one_and_a_cover_is_only_a_small_picture() {
     assert_eq!(get(&format!("{server}/x")), None);
     assert_eq!(get("file:///etc/passwd"), None);
     assert_eq!(get("data:image/png;base64,iVBORw0KGgo=").as_deref(), Some("data:image/png;base64,iVBORw0KGgo="));
+}
+
+#[test]
+fn a_timer_while_the_editor_is_open_loses_nothing() {
+    let (rig, mut e) = Rig::new();
+    let opened = rows(&e);
+    // The first session of May is written while the editor is open.
+    e.start_timer("g1").unwrap();
+    rig.fake.advance(HOUR);
+    e.stop_timer().unwrap();
+    let mut list = opened.clone();
+    list[1].status = "DROPPED".into(); // a1
+    e.edit_game("g1", saved(opened.clone(), list.clone())).unwrap();
+    assert_eq!(rows(&e).iter().map(|a| (a.month, a.status.clone())).collect::<Vec<_>>(), [(5, "PLAYING".into()), (3, "DONE".into()), (1, "DROPPED".into())]);
+
+    // The user adds May too: it goes into the record of the session, no month_twice.
+    list.push(ActivityView { has_platinum: true, ..new_row("n1", 2026, 5, "DONE") });
+    e.edit_game("g1", saved(opened, list)).unwrap();
+    let may = rows(&e).remove(0);
+    assert_eq!((rows(&e).len(), may.status.as_str(), may.has_platinum, may.platforms, may.last_played_at.is_some()), (3, "DONE", true, vec!["PS5".to_string(), "PC".into()], true));
+    assert_eq!(e.merged()["games"][0]["hasPlatinum"], json!(true));
+}
+
+#[test]
+fn a_sync_while_the_editor_is_open_is_not_rolled_back() {
+    let (mut rig, mut e) = Rig::new();
+    let opened = rows(&e);
+    rig.site(&mut e, |f| {
+        f["activities"] = json!([act("a1", "g1", 2025, 1, "DONE"), act("new", "g1", 2026, 2, "PLAYING")]);
+    });
+    // a2 was removed on the site, a1 finished there, February added; here only a1's platforms change.
+    let mut list = opened.clone();
+    list[1].platforms = vec!["PC".into()];
+    e.edit_game("g1", saved(opened.clone(), list)).unwrap();
+    assert_eq!(rows(&e).iter().map(|a| (a.id.clone(), a.status.clone())).collect::<Vec<_>>(), [("new".into(), "PLAYING".into()), ("a1".into(), "DONE".into())]);
+    assert_eq!(rows(&e)[1].platforms, ["PC"]);
+    // A removal in the editor removes only what the editor had.
+    e.edit_game("g1", saved(opened, Vec::new())).unwrap();
+    assert_eq!(rows(&e).iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["new"]);
 }

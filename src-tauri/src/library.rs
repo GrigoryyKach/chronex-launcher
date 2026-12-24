@@ -402,7 +402,9 @@ fn edit_activities(lib: &mut Value, game_id: &str, rows: &[Row], site_is_newer: 
                 let Some(act) = acts[i].as_object_mut() else { continue };
                 for k in ACTIVITY_FIELDS {
                     let (before, after) = (value(from.as_ref(), k), value(Some(to), k));
-                    if same(&before, &after) || (taken && matches!(k, "year" | "month")) {
+                    // A new row whose month is there already: its "nothing" takes nothing away.
+                    let nothing = from.is_none() && (after == Value::Bool(false) || after.as_array().is_some_and(Vec::is_empty));
+                    if nothing || same(&before, &after) || (taken && matches!(k, "year" | "month")) {
                         continue;
                     }
                     changed |= write(act, k, &before, &after, site_is_newer);

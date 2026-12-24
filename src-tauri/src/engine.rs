@@ -129,6 +129,8 @@ pub struct Patch {
     pub last_played_at: Option<Option<i64>>,
     /// The whole list as it should be; a new row has an id of its own.
     pub activities: Option<Vec<ActivityView>>,
+    /// The list the editor got when it opened; needed with `activities`.
+    pub activities_from: Option<Vec<ActivityView>>,
 }
 
 /// Absent is None, null is Some(None).
@@ -192,21 +194,21 @@ pub const PLATFORMS: [&str; 20] = [
     "Nintendo Switch 2", "Nintendo Switch", "Nintendo Wii", "GameCube", "Nintendo 64", "Steam Deck", "Steam Machine", "Mobile", "VR",
 ];
 
-/// The desired list against what the game has: the rows to write, removals first.
-fn activity_rows(game_id: &str, old: &[&Value], desired: &[ActivityView]) -> Result<Vec<Row>, &'static str> {
+/// The rows to write, removals first: what the user did to the list the editor got (`base`), put on what the
+/// game has now. A timer or a sync may have written since: what the user did not touch stays as it is.
+fn activity_rows(game_id: &str, now: &[&Value], base: &[ActivityView], desired: &[ActivityView]) -> Result<Vec<Row>, &'static str> {
     let ids: HashSet<&str> = desired.iter().map(|a| a.id.as_str()).collect();
     if ids.len() != desired.len() || ids.contains("") {
         return Err("failed");
     }
-    let mut rows: Vec<Row> =
-        old.iter().filter(|a| !ids.contains(lib::str_of(a, "id"))).map(|a| Row { id: lib::str_of(a, "id").into(), from: Some((*a).clone()), to: None }).collect();
+    let record = |id: &str| now.iter().find(|a| lib::str_of(a, "id") == id).copied();
+    let row = |from: &Value, to: Option<Value>| Row { id: lib::str_of(from, "id").into(), from: Some(from.clone()), to };
+    let mut rows: Vec<Row> = base.iter().filter(|b| !ids.contains(b.id.as_str())).filter_map(|b| record(&b.id)).map(|a| row(a, None)).collect();
     let mut added = Vec::new();
     for want in desired {
-        let from = old.iter().find(|a| lib::str_of(a, "id") == want.id).copied();
-        let had = from.map(activity_view);
-        let moved = had.as_ref().is_none_or(|h| (h.year, h.month) != (want.year, want.month));
+        let had = base.iter().find(|b| b.id == want.id);
         // Only what the user touched is checked: a file of the site may hold anything.
-        if moved {
+        if had.is_none_or(|h| (h.year, h.month) != (want.year, want.month)) {
             if !(1990..=2100).contains(&want.year) {
                 return Err("year");
             }
@@ -217,42 +219,71 @@ fn activity_rows(game_id: &str, old: &[&Value], desired: &[ActivityView]) -> Res
                 return Err("month_twice");
             }
         }
-        if had.as_ref().is_none_or(|h| h.status != want.status) && !["PLANS", "PLAYING", "DONE", "DROPPED"].contains(&want.status.as_str()) {
+        if had.is_none_or(|h| h.status != want.status) && !["PLANS", "PLAYING", "DONE", "DROPPED"].contains(&want.status.as_str()) {
             return Err("failed");
         }
         // A platform the game already has stays, known to the site or not.
-        let known = |p: &String| PLATFORMS.contains(&p.as_str()) || old.iter().any(|a| activity_view(a).platforms.contains(p));
+        let known = |p: &String| PLATFORMS.contains(&p.as_str()) || base.iter().any(|b| b.platforms.contains(p)) || now.iter().any(|a| activity_view(a).platforms.contains(p));
         if !want.platforms.iter().all(known) {
             return Err("platform");
         }
-        let mut to = from.cloned().unwrap_or_else(|| json!({ "id": want.id, "gameId": game_id }));
-        if had.as_ref().is_none_or(|h| h.year != want.year) {
-            to["year"] = json!(want.year);
-        }
-        if had.as_ref().is_none_or(|h| h.month != want.month) {
-            to["month"] = json!(want.month);
-        }
-        if had.as_ref().is_none_or(|h| h.status != want.status) {
-            to["status"] = json!(want.status);
-        }
-        if had.as_ref().is_none_or(|h| h.platforms != want.platforms) {
-            to["platforms"] = json!(want.platforms);
-        }
-        if had.as_ref().is_none_or(|h| h.has_platinum != want.has_platinum) {
-            to["hasPlatinum"] = json!(want.has_platinum);
-        }
-        if had.as_ref().and_then(|h| h.last_played_at) != want.last_played_at {
-            match (want.last_played_at, to.as_object_mut()) {
-                (Some(t), _) => to["lastPlayedAt"] = json!(t),
-                (None, Some(o)) => _ = o.shift_remove("lastPlayedAt"),
-                (None, None) => {}
+        if let Some(had) = had {
+            let Some(from) = record(&want.id) else { continue }; // removed meanwhile: not brought back
+            let mut to = from.clone();
+            if had.year != want.year {
+                to["year"] = json!(want.year);
             }
+            if had.month != want.month {
+                to["month"] = json!(want.month);
+            }
+            if had.status != want.status {
+                to["status"] = json!(want.status);
+            }
+            if had.platforms != want.platforms {
+                to["platforms"] = json!(want.platforms);
+            }
+            if had.has_platinum != want.has_platinum {
+                to["hasPlatinum"] = json!(want.has_platinum);
+            }
+            if had.last_played_at != want.last_played_at {
+                match (want.last_played_at, to.as_object_mut()) {
+                    (Some(t), _) => to["lastPlayedAt"] = json!(t),
+                    (None, Some(o)) => _ = o.shift_remove("lastPlayedAt"),
+                    (None, None) => {}
+                }
+            }
+            if *from != to {
+                rows.push(row(from, Some(to)));
+            }
+            continue;
         }
-        match from {
-            None => added.push(Row { id: want.id.clone(), from: None, to: Some(to) }),
-            Some(from) if *from != to => rows.push(Row { id: want.id.clone(), from: Some(from.clone()), to: Some(to) }),
-            Some(_) => {}
+        // A new month that has got a record meanwhile is added into it.
+        let appeared = now.iter().find(|a| lib::year_month(a) == (want.year, want.month) && !base.iter().any(|b| b.id == lib::str_of(a, "id")));
+        if let Some(from) = appeared {
+            let there = activity_view(from);
+            let mut to = (*from).clone();
+            to["status"] = json!(want.status);
+            let mut platforms = there.platforms.clone();
+            platforms.extend(want.platforms.iter().filter(|p| !there.platforms.contains(p)).cloned());
+            if platforms != there.platforms {
+                to["platforms"] = json!(platforms);
+            }
+            if want.has_platinum && !there.has_platinum {
+                to["hasPlatinum"] = json!(true);
+            }
+            if want.last_played_at > there.last_played_at {
+                to["lastPlayedAt"] = json!(want.last_played_at);
+            }
+            if **from != to {
+                rows.push(row(from, Some(to)));
+            }
+            continue;
         }
+        let mut to = json!({ "id": want.id, "gameId": game_id, "year": want.year, "month": want.month, "status": want.status, "platforms": want.platforms, "hasPlatinum": want.has_platinum });
+        if let Some(t) = want.last_played_at {
+            to["lastPlayedAt"] = json!(t);
+        }
+        added.push(Row { id: want.id.clone(), from: None, to: Some(to) });
     }
     rows.append(&mut added);
     Ok(rows)
@@ -979,9 +1010,15 @@ impl Engine {
         let mut activities = Vec::new();
         if let Some(desired) = &patch.activities {
             let old: Vec<&Value> = lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).collect();
-            activities = activity_rows(game_id, &old, desired)?;
+            let base = patch.activities_from.as_ref().ok_or("failed")?;
+            activities = activity_rows(game_id, &old, base, desired)?;
             if !activities.is_empty() {
-                change("hasPlatinum", json!(desired.iter().any(|a| a.has_platinum)));
+                // Of the months as they will be, those written meanwhile included.
+                let mut after = merged.clone();
+                let edit = Change::EditGame { game_id: game_id.into(), at: self.watcher.now(), id: String::new(), changes: BTreeMap::new(), activities: activities.clone() };
+                lib::apply(&mut after, &Op::new(edit));
+                let platinum = lib::list(&after, "activities").iter().any(|a| lib::str_of(a, "gameId") == game_id && activity_view(a).has_platinum);
+                change("hasPlatinum", json!(platinum));
             }
         }
         if let Some(rating) = patch.rating {
