@@ -9,8 +9,6 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const DAY_MS: i64 = 86_400_000;
-/// This many at once is a library that arrived, not today's victory: they get no date.
-const UNDATED_FROM: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -103,38 +101,28 @@ pub fn values(library: &Value, now: i64) -> [f64; 16] {
     ]
 }
 
-/// `achievements.json`: the earned ones with their date, and those the user has not been shown.
+/// `achievements.json`: when each was earned, and those the user has not been shown.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Book {
-    pub earned: BTreeMap<String, Option<i64>>,
+    pub earned: BTreeMap<String, i64>,
     pub fresh: Vec<String>,
 }
 
-/// Adds what `values` has earned. True when the book has to be written: it did not exist, or it grew.
-/// `filled`: the library has games; until then there is nothing to start a book for.
-pub fn update(book: &mut Option<Book>, values: &[f64; 16], filled: bool, now: i64) -> bool {
-    let first = book.is_none();
-    if first && !filled {
-        return false;
+/// Adds what `values` has earned, dated `now`. True when the book grew and has to be written.
+pub fn update(book: &mut Book, values: &[f64; 16], now: i64) -> bool {
+    let before = book.fresh.len();
+    for ((theme, steps), value) in THEMES.iter().zip(values) {
+        let reached = steps.iter().take_while(|(need, _)| *value >= f64::from(*need)).count();
+        for step in 1..=reached {
+            let id = format!("{theme}:{step}");
+            if !book.earned.contains_key(&id) {
+                book.earned.insert(id.clone(), now);
+                book.fresh.push(id);
+            }
+        }
     }
-    let book = book.get_or_insert_default();
-    let new: Vec<String> = THEMES
-        .iter()
-        .zip(values)
-        .flat_map(|((theme, steps), value)| {
-            let reached = steps.iter().take_while(|(need, _)| *value >= f64::from(*need)).count();
-            (1..=reached).map(move |step| format!("{theme}:{step}"))
-        })
-        .filter(|id| !book.earned.contains_key(id))
-        .collect();
-    let at = (!first && new.len() < UNDATED_FROM).then_some(now);
-    for id in &new {
-        book.earned.insert(id.clone(), at);
-    }
-    let grew = !new.is_empty();
-    book.fresh.extend(new);
-    first || grew
+    book.fresh.len() > before
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -150,13 +138,13 @@ pub struct Achievement {
 }
 
 /// All of them, in the order of the table.
-pub fn list(book: Option<&Book>, values: &[f64; 16]) -> Vec<Achievement> {
+pub fn list(book: &Book, values: &[f64; 16]) -> Vec<Achievement> {
     let mut all = Vec::with_capacity(96);
     for ((theme, steps), value) in THEMES.iter().zip(values) {
         for (step, (need, rarity)) in steps.iter().enumerate() {
             let id = format!("{theme}:{}", step + 1);
-            let at = book.and_then(|b| b.earned.get(&id));
-            all.push(Achievement { theme, need: *need, value: *value, rarity: *rarity, earned: at.is_some(), at: at.copied().flatten(), id });
+            let at = book.earned.get(&id).copied();
+            all.push(Achievement { theme, need: *need, value: *value, rarity: *rarity, earned: at.is_some(), at, id });
         }
     }
     all

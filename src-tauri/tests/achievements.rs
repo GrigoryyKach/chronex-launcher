@@ -44,7 +44,7 @@ fn value(library: &Value, theme: &str, now: i64) -> f64 {
 
 #[test]
 fn there_are_96_and_each_step_is_higher_and_no_less_rare() {
-    let all = ach::list(None, &[0.0; 16]);
+    let all = ach::list(&Book::default(), &[0.0; 16]);
     assert_eq!(all.len(), 96);
     assert_eq!(all.iter().map(|a| &a.id).collect::<HashSet<_>>().len(), 96);
     assert_eq!((all[0].id.as_str(), all[95].id.as_str()), ("collector:1", "iceBreaker:9"));
@@ -64,9 +64,9 @@ fn a_step_is_earned_at_its_threshold_and_not_below() {
             let earned = |v: f64| {
                 let mut values = [0.0; 16];
                 values[i] = v;
-                let mut book = None;
-                ach::update(&mut book, &values, true, 1);
-                book.unwrap().earned.contains_key(&id)
+                let mut book = Book::default();
+                ach::update(&mut book, &values, 1);
+                book.earned.contains_key(&id)
             };
             assert!(earned(f64::from(*need)), "{id}");
             assert!(!earned(f64::from(*need) - 0.001), "{id}");
@@ -141,35 +141,22 @@ fn a_streak_spends_a_freeze() {
     assert_eq!((value(&library, "dailyGrind", now), value(&library, "iceBreaker", now)), (9.0, 1.0));
 }
 
-fn dates(book: &Option<Book>) -> Vec<Option<i64>> {
-    book.as_ref().unwrap().earned.values().copied().collect()
-}
-
 #[test]
-fn the_first_count_and_five_at_once_have_no_date() {
-    // `n` achievements: one step of each of the first themes.
-    let values = |n: usize| {
-        let mut values = [0.0; 16];
-        for (i, v) in values.iter_mut().enumerate().take(n) {
-            *v = f64::from(THEMES[i].1[0].0);
-        }
-        values
-    };
-    // Nothing to start a book for.
-    let mut book = None;
-    assert!(!ach::update(&mut book, &values(0), false, 1) && book.is_none());
-    assert!(ach::update(&mut book, &values(1), true, 7));
-    assert_eq!(dates(&book), [None]);
-
-    for (n, dated) in [(1, true), (4, true), (5, false)] {
-        let mut book = None;
-        assert!(ach::update(&mut book, &values(0), true, 1));
-        assert!(ach::update(&mut book, &values(n), true, 7));
-        assert_eq!(dates(&book), vec![dated.then_some(7); n], "{n} at once");
-        assert_eq!(book.as_ref().unwrap().fresh.len(), n);
-        // The same library again writes nothing.
-        assert!(!ach::update(&mut book, &values(n), true, 9));
+fn every_earned_one_is_dated_when_counted_and_keeps_its_date() {
+    let mut book = Book::default();
+    let mut values = [0.0; 16];
+    assert!(!ach::update(&mut book, &values, 1));
+    // A whole library at once, as at an import or the first count.
+    for (i, v) in values.iter_mut().enumerate().take(6) {
+        *v = f64::from(THEMES[i].1[0].0);
     }
+    assert!(ach::update(&mut book, &values, 7));
+    assert_eq!(book.earned.values().copied().collect::<Vec<_>>(), [7; 6]);
+    values[6] = 1.0;
+    assert!(ach::update(&mut book, &values, 9));
+    assert_eq!((book.earned["collector:1"], book.earned["nightOwl:1"], book.fresh.len()), (7, 9, 7));
+    // The same library again writes nothing.
+    assert!(!ach::update(&mut book, &values, 11));
 }
 
 fn open(tmp: &Tmp) -> Engine {
@@ -213,7 +200,7 @@ fn earned_stays_fresh_waits_to_be_seen_and_clearing_forgets_all() {
     let merged = engine.merged();
     let all = engine.achievements(&merged);
     let marathoner = all.iter().find(|a| a.id == "marathoner:1").unwrap();
-    assert!(marathoner.earned && marathoner.value == 0.0 && marathoner.at.is_none());
+    assert!(marathoner.earned && marathoner.value == 0.0 && marathoner.at == Some(at(20, 12, 0)));
     assert_eq!(engine.achievement_summary(&merged).earned, 2);
     assert!(fresh(&mut engine).is_empty());
 
@@ -237,10 +224,10 @@ fn a_large_library_is_counted_quickly() {
     let sessions = (0..3000).map(|i| session(i, i % 600, now - i as i64 * 7 * HOUR, 2.5)).collect();
     let library = file(games, acts, sessions);
     let started = std::time::Instant::now();
-    let mut book = None;
+    let mut book = Book::default();
     for _ in 0..10 {
-        ach::update(&mut book, &ach::values(&library, now), true, now);
-        assert_eq!(ach::list(book.as_ref(), &ach::values(&library, now)).len(), 96);
+        ach::update(&mut book, &ach::values(&library, now), now);
+        assert_eq!(ach::list(&book, &ach::values(&library, now)).len(), 96);
     }
     println!("600 games, 3000 sessions: {:?} per count", started.elapsed() / 20);
 }
