@@ -188,3 +188,20 @@ fn more_than_the_limit_drops_hidden_files_first_and_twenty_thousand_are_quick() 
     assert_eq!(out.entries.len(), scan::LIMIT);
     assert_eq!(out.entries.iter().filter(|e| !e.extra).count(), 200);
 }
+
+#[test]
+fn a_chosen_game_folder_names_the_files_of_its_build_folders() {
+    let t = Tmp::new();
+    let ext = if cfg!(windows) { "exe" } else { "sh" };
+    let game = t.path().join("Hollow_Peak");
+    file(&game, &format!("bin/x64/HollowPeak.{ext}"), 1);
+    file(&game, &format!("Binaries/Win64/HollowPeak-Win64-Shipping.{ext}"), 1);
+    file(&game, &format!("start.{ext}"), 1);
+    let shelf = t.path().join("Games");
+    file(&shelf, &format!("Other Game/bin/o.{ext}"), 1);
+    file(&shelf, &format!("bin/loose.{ext}"), 1);
+    let out = run(&[game, shelf], Vec::new());
+    let got: Vec<_> = out.entries.iter().map(|e| (e.group.as_str(), e.title.as_str())).collect();
+    // a shelf is never one game, and a file right in the chosen folder is named by itself
+    assert_eq!(got, [("bin", "bin"), ("Hollow_Peak", "Hollow Peak"), ("Hollow_Peak", "Hollow Peak"), ("Other Game", "Other Game"), ("start", "start")]);
+}

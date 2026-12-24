@@ -14,6 +14,8 @@ pub const LIMIT: usize = 2000;
 const SYSTEM_DIRS: [&str; 4] = ["windows", "programdata", "$recycle.bin", "system volume information"];
 /// Folders that hold games and are not one: the game's folder is below.
 const SHELVES: [&str; 10] = ["games", "steamlibrary", "steamapps", "common", "program files", "program files (x86)", "epic games", "gog games", "xboxgames", "игры"];
+/// Folders of a game's own build, not names of games.
+const BUILD_DIRS: [&str; 13] = ["bin", "binaries", "win64", "win32", "x64", "x86", "build", "release", "retail", "system", "game", "app", "exe"];
 const EXTRA_DIRS: [&str; 5] = ["_commonredist", "redist", "directx", "__installer", "support"];
 
 static STEAM_GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(.*[\\/]steamapps[\\/]common[\\/][^\\/]+)[\\/]").unwrap());
@@ -164,10 +166,16 @@ fn game_folder(path: &Path, root: &Path) -> (Option<PathBuf>, bool) {
         return (Some(PathBuf::from(&c[1])), true);
     }
     let Some(rel) = path.parent().and_then(|p| p.strip_prefix(root).ok()) else { return (None, false) };
+    let low = |name: &std::ffi::OsStr| name.to_string_lossy().to_lowercase();
+    // The chosen folder is one game's own when a build folder is right under it.
+    let own = root.file_name().is_some_and(|n| !SHELVES.contains(&low(n).as_str()));
+    if own && rel.components().next().is_some_and(|c| BUILD_DIRS.contains(&low(c.as_os_str()).as_str())) {
+        return (Some(root.to_path_buf()), false);
+    }
     let mut dir = root.to_path_buf();
     for part in rel.components() {
         dir.push(part);
-        if !SHELVES.contains(&part.as_os_str().to_string_lossy().to_lowercase().as_str()) {
+        if !SHELVES.contains(&low(part.as_os_str()).as_str()) {
             return (Some(dir), false);
         }
     }
