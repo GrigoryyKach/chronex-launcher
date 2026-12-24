@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ANDROID, FILES } from '../config.mjs';
+import { counts, home, LANGS } from '../pages.mjs';
+import { merge, summarize } from '../src/stats.js';
+
+test('without a phone app no page says a word about it', () => {
+  assert.equal(ANDROID, null);
+  for (const lang of Object.keys(LANGS)) assert.doesNotMatch(home(lang) + counts(lang), /android|data-phone|\bAPK\b/i, lang);
+});
+
+test('with one there is a button, the link names it and the counter has its row', () => {
+  for (const lang of Object.keys(LANGS)) {
+    const page = home(lang, 'app.apk');
+    assert.match(page, /data-k="get-android" href="[^"]+\/app\.apk"/);
+    assert.match(page, /data-phone="[^"]+\/app\.apk" data-phone-label="[^"]*Android/);
+    assert.match(page, /data-k="hero-other" href="#download">[^<]*Android/);
+    assert.match(counts(lang, 'app.apk'), /id="android"/);
+  }
+});
+
+test('its downloads are counted as a system of their own', () => {
+  const files = { ...FILES, android: 'app.apk' };
+  const release = { tag_name: 'v1', published_at: '2027-01-01T00:00:00Z', draft: false, assets: [{ name: 'app.apk', download_count: 4 }, { name: FILES.win, download_count: 6 }] };
+  const s = summarize(merge({}, [release], '2027-01-01', files), files);
+  assert.deepEqual([s.total, s.win, s.linux, s.android, s.versions[0].total], [10, 6, 0, 4, 10]);
+  assert.equal(summarize(merge({}, [release], '2027-01-01')).android, undefined);
+});

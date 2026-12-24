@@ -1,6 +1,6 @@
 // The two pages as HTML, for one language. Called by build.mjs.
 import { readFileSync } from 'node:fs';
-import { AUTHOR, FILES, REPO, WEBSITE } from './config.mjs';
+import { ANDROID, AUTHOR, FILES, REPO } from './config.mjs';
 import { TEXTS } from './texts.mjs';
 
 export const LANGS = { en: '', ru: 'ru/', uk: 'uk/' };
@@ -32,15 +32,8 @@ const shot = (name, lang, alt, cls = '') => {
   return `<img class="shot ${cls}" src="/${path}" width="${w}" height="${h}" alt="${alt}" loading="lazy" decoding="async">`;
 };
 
-// Quiet motion behind a section, from the same pieces: days, the clock's arc, the pad of the mark.
 let seed = 11;
 const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
-function motif(kind) {
-  const bit = () => `style="--x:${rnd(96)};--y:${rnd(92)};--d:-${rnd(120) / 10}s;--h:${1 + rnd(4)}"`;
-  if (kind === 'days') return `<div class="motif days" aria-hidden="true">${Array.from({ length: 34 }, () => `<i ${bit()}></i>`).join('')}</div>`;
-  if (kind === 'arc') return '<div class="motif arcs" aria-hidden="true"><i></i><i></i></div>';
-  return `<div class="motif pads" aria-hidden="true">${Array.from({ length: 6 }, () => `<svg ${bit()} viewBox="0 0 24 24"><path d="${MARK}"/></svg>`).join('')}</div>`;
-}
 
 /** The map of days that stands in the first screen before the game draws it, and without scripts. */
 function map() {
@@ -84,7 +77,7 @@ const footer = (lang, t) => `<footer class="foot" id="support">
 </div>
 </footer>`;
 
-export function home(lang) {
+export function home(lang, android = ANDROID) {
   const t = TEXTS[lang];
   const downloads = 'downloads.html';
   const card = (r, i) => `<li class="tilt" style="--i:${i}">${shot(`card-${r}`, lang, t.ach.card[i])}</li>`;
@@ -97,8 +90,8 @@ export function home(lang) {
     <h1>${t.hero.title}</h1>
     <p>${t.hero.text}</p>
     <div class="hero-act">
-      <a class="btn primary big" data-k="hero-get" data-get href="${file(FILES.win)}" data-linux="${file(FILES.appimage)}" data-linux-label="${t.hero.linux}">${icon('download')}<span>${t.hero.win}</span></a>
-      <a class="plain" data-k="hero-other" href="#download">${t.hero.other}</a>
+      <a class="btn primary big" data-k="hero-get" data-get href="${file(FILES.win)}" data-linux="${file(FILES.appimage)}" data-linux-label="${t.hero.linux}"${android ? ` data-phone="${file(android)}" data-phone-label="${t.hero.android}"` : ''}>${icon('download')}<span>${t.hero.win}</span></a>
+      <a class="plain" data-k="hero-other" href="#download">${android ? t.hero.otherAndroid : t.hero.other}</a>
     </div>
   </div>
   <a class="hero-more" data-k="hero-more" href="#play"><span>${t.hero.more}</span>${icon('chevron-down')}</a>
@@ -117,7 +110,7 @@ export function home(lang) {
   </div>
 </header>
 
-<section class="sec" id="play">${motif('arc')}
+<section class="sec" id="play">
   <div class="wrap">
     <h2>${t.play.title}</h2>
     <ol class="steps">${t.play.steps.map(([head, text], i) => `<li>${icon(['link', 'play', 'square'][i])}<h3>${head}</h3><p>${text}</p></li>`).join('')}</ol>
@@ -125,29 +118,14 @@ export function home(lang) {
   </div>
 </section>
 
-<section class="sec" id="folders">${motif('pads')}
+<section class="sec" id="folders">
   <div class="wrap split">
     <div><h2>${t.folders.title}</h2><p class="lead">${t.folders.text}</p></div>
     <figure class="rise">${shot('folders', lang, t.folders.alt)}</figure>
   </div>
 </section>
 
-<section class="sec band" id="sync">
-  <div class="wrap center">
-    <h2>${t.library.title}</h2>
-    <p class="lead">${t.library.text}</p>
-    <ol class="flow">
-      <li>${icon('globe')}<span>${t.library.site}</span></li>
-      <li class="wire" aria-hidden="true"><i></i><i></i><i></i></li>
-      <li class="hub">${icon('cloud')}<span>${t.library.drive}</span></li>
-      <li class="wire back" aria-hidden="true"><i></i><i></i><i></i></li>
-      <li>${icon('monitor')}<span>${t.library.app}</span></li>
-    </ol>
-    <p class="note">${t.library.note} <a data-k="website" href="${WEBSITE}" rel="noopener">${t.library.link}</a></p>
-  </div>
-</section>
-
-<section class="sec" id="overview">${motif('days')}
+<section class="sec" id="overview">
   <div class="wrap">
     <div class="head-row"><h2>${t.overview.title}</h2><p class="lead">${t.overview.text}</p></div>
     <figure class="wide-shot rise">${shot('dashboard', lang, t.overview.alt)}</figure>
@@ -164,7 +142,7 @@ export function home(lang) {
   </div>
 </section>
 
-<section class="sec" id="achievements">${motif('pads')}
+<section class="sec" id="achievements">
   <div class="wrap center">
     <h2>${t.ach.title}</h2>
     <p class="lead">${t.ach.text}</p>
@@ -173,14 +151,18 @@ export function home(lang) {
   </div>
 </section>
 
-<section class="sec year" id="year">${motif('arc')}
-  <div class="wrap split flip">
-    <div><h2>${t.year.title}</h2><p class="lead">${t.year.text}</p></div>
-    <figure class="rise">${shot('recap', lang, t.year.alt)}</figure>
+<section class="sec" id="year">
+  <div class="wrap">
+    <div class="head-row"><h2>${t.year.title}</h2><p class="lead">${t.year.text}</p></div>
+    <div class="year wide-shot">
+      <figure>${[1, 2, 3, 4, 5].map(n => shot(`recap-${n}`, lang, t.year.alt[n - 1], n === 1 ? 'on' : '')).join('')}</figure>
+      <div class="segs" hidden>${[1, 2, 3, 4, 5].map(n => `<button type="button" class="seg" data-k="year-${n}" aria-label="${t.year.slide.replace('{n}', n)}"${n === 1 ? ' aria-current="true"' : ''}><i></i></button>`).join('')}
+        <button type="button" class="seg-stop" data-k="year-stop" aria-pressed="false" aria-label="${t.year.stop}">${icon('pause')}${icon('play')}</button></div>
+    </div>
   </div>
 </section>
 
-<section class="sec themes" id="themes" data-theme="chronex">${motif('days')}
+<section class="sec themes" id="themes" data-theme="chronex">
   <div class="wrap center">
     <h2>${t.themes.title}</h2>
     <p class="lead">${t.themes.text}</p>
@@ -191,9 +173,9 @@ export function home(lang) {
 </section>
 
 <section class="sec" id="more">
-  <div class="wrap split">
+  <div class="wrap">
     <h2>${t.extras.title}</h2>
-    <dl class="list">${t.extras.list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <dl class="list">${t.extras.list.map(([k, v], i) => `<div>${icon(['cloud-download', 'hourglass', 'notebook-pen', 'flame', 'app-window', 'refresh-cw', 'languages'][i])}<dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
   </div>
 </section>
 
@@ -205,7 +187,7 @@ export function home(lang) {
   </div>
 </section>
 
-<section class="sec" id="data">${motif('days')}
+<section class="sec" id="data">
   <div class="wrap split">
     <div><h2>${t.data.title}</h2><p class="lead">${t.data.text}</p></div>
     <table><thead><tr><th scope="col">${t.data.head[0]}</th><th scope="col">${t.data.head[1]}</th></tr></thead>
@@ -213,7 +195,7 @@ export function home(lang) {
   </div>
 </section>
 
-<section class="sec get" id="download">${motif('arc')}
+<section class="sec get" id="download">
   <div class="wrap">
     <h2>${t.download.title}</h2>
     <div class="systems">
@@ -227,7 +209,12 @@ export function home(lang) {
         <p>${t.download.linux.needs}</p>
         <a class="btn big" data-k="get-appimage" href="${file(FILES.appimage)}">${icon('download')}<span>${t.download.linux.appimage}</span></a>
         <a class="btn big" data-k="get-deb" href="${file(FILES.deb)}">${icon('package')}<span>${t.download.linux.deb}</span></a>
-      </div>
+      </div>${android ? `
+      <div>
+        <h3>${t.download.android.name}</h3>
+        <p>${t.download.android.needs}</p>
+        <a class="btn big" data-k="get-android" href="${file(android)}">${icon('smartphone')}<span>${t.download.android.button}</span></a>
+      </div>` : ''}
     </div>
     <aside class="smart">${icon('shield-alert')}<div><h3>${t.download.smart.title}</h3><p>${t.download.smart.text}</p></div></aside>
     <p class="note">${t.download.stage} <a data-k="releases" href="${RELEASES}">${t.download.releases}</a></p>
@@ -238,7 +225,7 @@ ${footer(lang, t)}
 <script type="application/json" id="game-texts">${JSON.stringify(t.game)}</script>`);
 }
 
-export function counts(lang) {
+export function counts(lang, android = ANDROID) {
   const t = TEXTS[lang], d = t.downloads;
   const words = JSON.stringify({ ...d, stats: `https://raw.githubusercontent.com/${REPO}/stats/downloads.json` });
   return page(lang, t, d.title, `<header class="bar">
@@ -249,7 +236,7 @@ export function counts(lang) {
     <a class="btn primary" data-k="bar-get" href="./#download">${t.nav.get}</a>
   </div>
 </header>
-<main class="stats">${motif('days')}
+<main class="stats">
   <div class="wrap">
     <h1>${d.h1}</h1>
     <p class="lead">${d.note}</p>
@@ -264,7 +251,7 @@ export function counts(lang) {
       </dl>
       <section><h2>${d.chart}</h2><div class="chart" id="chart"></div></section>
       <section class="split">
-        <div><h2>${d.systems}</h2><dl class="os"><div><dt>Windows</dt><dd id="win"></dd></div><div><dt>Linux</dt><dd id="linux"></dd></div></dl></div>
+        <div><h2>${d.systems}</h2><dl class="os"><div><dt>Windows</dt><dd id="win"></dd></div><div><dt>Linux</dt><dd id="linux"></dd></div>${android ? '<div><dt>Android</dt><dd id="android"></dd></div>' : ''}</dl></div>
         <div><h2>${d.versions}</h2><table><thead><tr><th scope="col">${d.version}</th><th scope="col">${d.released}</th><th scope="col">${d.count}</th></tr></thead><tbody id="versions"></tbody></table></div>
       </section>
     </div>

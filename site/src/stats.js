@@ -2,20 +2,20 @@
 import { FILES } from '../config.mjs';
 
 const DAY = 86_400_000;
-const sum = r => r.win + r.appimage + r.deb;
+const sum = r => Object.values(r).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0);
 
 /**
  * Adds what GitHub's releases say today to what was recorded before. A count never goes down and a deleted
  * release keeps its downloads, so the total never shrinks.
  */
-export function merge(previous, releases, today) {
+export function merge(previous, releases, today, files = FILES) {
   const all = { ...previous.releases };
   for (const release of releases) {
     if (release.draft) continue;
-    const old = all[release.tag_name] ?? { win: 0, appimage: 0, deb: 0 };
+    const old = all[release.tag_name] ?? {};
     const next = { published: old.published ?? release.published_at.slice(0, 10) };
-    for (const [key, name] of Object.entries(FILES)) {
-      next[key] = Math.max(old[key], release.assets.find(a => a.name === name)?.download_count ?? 0);
+    for (const [key, name] of Object.entries(files)) {
+      next[key] = Math.max(old[key] ?? 0, release.assets.find(a => a.name === name)?.download_count ?? 0);
     }
     all[release.tag_name] = next;
   }
@@ -25,7 +25,7 @@ export function merge(previous, releases, today) {
 }
 
 /** What the page shows; null while there is nothing to count. */
-export function summarize(data) {
+export function summarize(data, files = FILES) {
   const releases = Object.entries(data?.releases ?? {}).map(([tag, r]) => ({ tag, ...r, total: sum(r) }));
   const history = data?.history ?? [];
   if (!releases.length || !history.length) return null;
@@ -39,7 +39,11 @@ export function summarize(data) {
   const month = young ? last.total : last.total - (base ?? history[0]).total;
   return {
     total: last.total, month, since: young ? first : base ? null : history[0].date, updated: last.date,
-    win: releases.reduce((n, r) => n + r.win, 0), linux: releases.reduce((n, r) => n + r.appimage + r.deb, 0),
+    // one number for each system; the two Linux files are one system
+    ...Object.keys(files).reduce((by, key) => {
+      const system = key === 'appimage' || key === 'deb' ? 'linux' : key;
+      return { ...by, [system]: (by[system] ?? 0) + releases.reduce((n, r) => n + (r[key] ?? 0), 0) };
+    }, {}),
     versions: releases.sort((a, b) => b.published.localeCompare(a.published) || b.tag.localeCompare(a.tag, 'en', { numeric: true })),
     days: history.slice(1).map((h, i) => ({ date: h.date, n: h.total - history[i].total })).slice(-90),
   };

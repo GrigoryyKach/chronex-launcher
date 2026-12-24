@@ -2,6 +2,7 @@
 import '../../src/fonts.css';
 import '../../src/tokens.css';
 import './site.css';
+import { background } from './background.js';
 import { mountGame } from './game/index.ts';
 import { demo, summarize } from './stats.js';
 
@@ -18,14 +19,34 @@ if (gameTexts) {
 
 // the first button offers the visitor's own system
 const get = document.querySelector('[data-get]');
-if (get && /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
-  get.href = get.dataset.linux;
-  get.querySelector('span').textContent = get.dataset.linuxLabel;
+// (a phone says "Linux" too, but not "X11")
+const system = /Linux/.test(navigator.userAgent) && (/X11/.test(navigator.userAgent) ? 'linux' : 'phone');
+if (get && system && get.dataset[system]) {
+  get.href = get.dataset[system];
+  get.querySelector('span').textContent = get.dataset[`${system}Label`];
 }
 
-// background motion runs only where it can be seen
+background();
+
+// the slides of Year in review step only where they can be seen
 const seen = new IntersectionObserver(list => list.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)));
-document.querySelectorAll('.motif, .flow').forEach(e => seen.observe(e));
+document.querySelectorAll('.year').forEach(e => seen.observe(e));
+
+// Year in review steps through its slides; the filling segment is the clock (see site.css)
+const year = document.querySelector('.year');
+if (year) {
+  const slides = year.querySelectorAll('.shot'), segs = [...year.querySelectorAll('.seg')], stop = year.querySelector('.seg-stop');
+  let at = 0;
+  const show = n => {
+    at = n;
+    slides.forEach((s, i) => s.classList.toggle('on', i === n));
+    segs.forEach((s, i) => (i === n ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current')));
+  };
+  year.querySelector('.segs').hidden = false;
+  segs.forEach((seg, i) => { seg.onclick = () => show(i); });
+  year.addEventListener('animationend', () => show((at + 1) % slides.length));
+  stop.onclick = () => stop.setAttribute('aria-pressed', String(year.classList.toggle('stopped')));
+}
 
 // cards lean after the pointer, as in the launcher
 if (!still) {
@@ -82,8 +103,11 @@ async function counts(t) {
   function show(s) {
     status.hidden = true;
     numbers.hidden = false;
-    for (const key of ['total', 'month', 'win', 'linux']) byId(key).textContent = number(s[key]);
-    for (const key of ['win', 'linux']) byId(key).parentElement.style.setProperty('--part', s.total ? s[key] / s.total : 0);
+    for (const key of ['total', 'month']) byId(key).textContent = number(s[key]);
+    for (const row of document.querySelectorAll('.os dd')) {
+      row.textContent = number(s[row.id]);
+      row.parentElement.style.setProperty('--part', s.total ? s[row.id] / s.total : 0);
+    }
     byId('updated').textContent = t.updated.replace('{date}', date(s.updated));
     byId('since').textContent = s.since ? t.since.replace('{date}', date(s.since)) : '';
     byId('versions').replaceChildren(...s.versions.map(v => {

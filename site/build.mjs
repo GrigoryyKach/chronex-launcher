@@ -6,6 +6,8 @@ import { build, preview } from 'vite';
 import { counts, home, LANGS } from './pages.mjs';
 
 const path = p => fileURLToPath(new URL(p, import.meta.url));
+// OUT=<folder> builds aside, so that a server already showing dist is left alone
+const out = process.env.OUT ?? path('dist');
 copyFileSync(path('../public/support-qr.png'), path('public/support-qr.png'));
 copyFileSync(path('../public/licenses.txt'), path('public/licenses.txt'));
 
@@ -21,7 +23,7 @@ for (const [lang, dir] of Object.entries(LANGS)) {
 
 const config = {
   configFile: false, root: path('.build'), base: './', publicDir: path('public'), appType: 'mpa', logLevel: 'warn',
-  build: { outDir: path('dist'), emptyOutDir: true, assetsInlineLimit: 0, modulePreload: { polyfill: false }, rollupOptions: { input } },
+  build: { outDir: out, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: { polyfill: false }, rollupOptions: { input } },
 };
 await build(config);
 

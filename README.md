@@ -32,6 +32,20 @@ cargo test --manifest-path src-tauri/Cargo.toml   # needs dist/ (npm run build)
 
 On Windows with the GNU toolchain the exe needs `WebView2Loader.dll` next to it (`npm run app` copies both).
 
+## Website
+
+`site/` is the landing page and the downloads page, in English, Russian and Ukrainian: static files, built with Vite, with relative paths, so any folder of any host will do (GitHub Pages included).
+
+```sh
+npm run site          # build into site/dist and serve it on http://localhost:4321/
+node site/build.mjs   # build only; OUT=<folder> builds elsewhere, PORT=<port> with --serve changes the port
+node --test site/tests/*.test.mjs
+```
+
+`site/config.mjs` holds the repository's address, the donation link, `ANDROID` (the phone app's file, `null` until there is one) and the names of the first-install files (the only ones counted). The texts are in `site/texts.mjs`. The screenshots are taken from the launcher's mock library by `site/tools/shots.mjs` (instructions at its top): real games and covers, listed in `site/tools/games.mjs`, over invented history. Only the finished pictures are in the repository.
+
+`downloads.html` reads `downloads.json` from the branch `stats`, which `.github/workflows/downloads.yml` writes once a day: GitHub keeps only a total per file, so this file is the history. Open `downloads.html?demo` to see the page with invented numbers. GitHub switches scheduled workflows off after 60 days without activity in the repository; enable it again on the Actions tab (the totals stay right, the days in between are missing).
+
 ## Google keys
 
 Sync needs an OAuth client of type "Desktop app" with the Drive API enabled (the same Google Cloud project as
