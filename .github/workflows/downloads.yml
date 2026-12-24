@@ -1,0 +1,54 @@
+name: Download numbers
+
+# Once a day: the download counts of the releases go into downloads.json on the branch `stats`, which the
+# site's downloads page reads. GitHub keeps only totals, the history is this file.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: downloads
+
+jobs:
+  count:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: The last record
+        run: |
+          # exit 2 means "no such branch"; any other failure stops the run, so the history is never lost
+          status=0
+          git ls-remote --exit-code --heads origin stats >/dev/null || status=$?
+          if [ "$status" = 0 ]; then
+            git fetch origin stats
+            git show FETCH_HEAD:downloads.json > "$RUNNER_TEMP/old.json"
+          elif [ "$status" != 2 ]; then
+            exit "$status"
+          fi
+
+      - name: Count
+        run: node site/tools/count.mjs "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/new.json"
+
+      - name: Save to the branch stats
+        run: |
+          if git rev-parse -q --verify FETCH_HEAD >/dev/null && [ -f "$RUNNER_TEMP/old.json" ]; then
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan stats-new
+          fi
+          cp "$RUNNER_TEMP/new.json" downloads.json
+          git add downloads.json
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Download numbers"
+            git push origin HEAD:refs/heads/stats
+          fi

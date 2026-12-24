@@ -1,0 +1,5 @@
+.build/
+dist/
+# copied from ../public by the build
+public/support-qr.png
+public/licenses.txt
