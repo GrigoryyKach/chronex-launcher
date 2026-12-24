@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.2. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.3. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
 
@@ -73,8 +73,8 @@ A broken file is renamed to `*.broken-<time>`, never silently overwritten.
 
 Tabs in a sidebar: General (language, currency, closing the window), Games and timer, Appearance, Sound, Integrations,
 Sync and data, About. The search field above them looks through every tab, by the words shown and by synonyms. The currency is
-the library's own, so it changes on the website too; the sums are not converted. Hiding the launcher when a game or a
-timer starts is off by default; switched on, it goes to the tray or to the taskbar.
+the library's own, so it changes on the website too; the sums are not converted. Starting with the system (straight into the tray) and hiding the launcher when a game or a
+timer starts are off by default; switched on, it goes to the tray or to the taskbar.
 
 Six dark themes: Chronex (the default), Onyx, Ember, Aurora, Sakura, Synthwave. A theme is a set of the colour tokens
 in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the streak's flame and ice stay the same.

@@ -7,7 +7,7 @@ import { pageSlots } from '../pages.ts';
 import { allIncluded, change, choices, included, named, result, shared, start, unplayedSkipped, type Pick } from '../steam.ts';
 import { cached, errorText, go, run, toast, ui } from '../store.ts';
 import { beatSettings, forgetTypedSecret } from './beat.ts';
-import { blankCover, button, picture, select } from './bits.ts';
+import { blankCover, button, picture, select, toggle } from './bits.ts';
 import { confirmDelete, open } from './dialogs.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
@@ -234,7 +234,7 @@ function review(): HTMLElement | null {
         button('steam-import', t(steam.busy === 'import' ? 'steam.importing' : 'steam.import', { n: chosen.length }), () => void importGames(), { cls: 'primary', icon: icons.check, disabled: !chosen.length || !!steam.busy })),
       h('div', { class: 'steam-line' },
         check('steam-all', t('steam.all'), allIncluded(r.items, picks), on => change(r.items, picks, { excluded: !on })),
-        check('steam-unplayed', t('steam.unplayed'), unplayedSkipped(r.items, picks), on => change(r.items, picks, { excluded: on }, i => i.hours === 0)),
+        toggle('steam-unplayed', unplayedSkipped(r.items, picks), on => { change(r.items, picks, { excluded: on }, i => i.hours === 0); redraw(); }, t('steam.unplayed')),
         h('div', { class: 'choice', role: 'group', 'aria-label': t('steam.statusAll') }, h('span', { class: 'muted' }, t('steam.statusAll')),
           ...STATUSES.map(s => h('button', {
             type: 'button', class: 'filter', 'data-k': `all-${s}`, 'aria-pressed': String(all === s), disabled: !chosen.length,

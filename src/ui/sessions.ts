@@ -4,7 +4,7 @@ import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, monthYear, t, time, tn } from '../i18n.ts';
 import { cached, errorText, live, titleOf, ui } from '../store.ts';
-import { button } from './bits.ts';
+import { button, toggle } from './bits.ts';
 import { guard, open } from './dialogs.ts';
 import { sessionMenu, sessionMore } from './menus.ts';
 
@@ -78,6 +78,8 @@ export function noteDialog(s: { id?: string; gameId: string; day: number; hours:
   dialog.classList.add('note');
   // "Skip" says what it does; only Escape asks first.
   guard(dialog, () => area.value !== before);
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
   count();
 }
 
@@ -88,8 +90,8 @@ export function sessionsWindow(g: GameView): void {
   let limit = STEP, onlyNotes = false;
   const opened = new Set<string>();
   const total = h('p', { class: 'muted', role: 'status' });
-  const filter = h('input', { type: 'checkbox', 'data-k': 'sessions-noted' });
-  const filterRow = h('label', { class: 'check' }, filter, h('span', {}, t('sessions.noted')));
+  const filterRow = toggle('sessions-noted', false, on => { onlyNotes = on; limit = STEP; box.scrollTop = 0; draw(); }, t('sessions.noted'));
+  const filter = filterRow.querySelector('input')!;
   const box = h('div', { class: 'sess-scroll' });
 
   const row = (s: SessionView) => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, false) },
@@ -133,7 +135,6 @@ export function sessionsWindow(g: GameView): void {
     }
     morph(box, h('div', {}, ...(groups.length ? groups : [h('p', { class: 'hint' }, t('sessions.empty'))])));
   };
-  filter.addEventListener('change', () => { onlyNotes = filter.checked; limit = STEP; box.scrollTop = 0; draw(); });
   box.addEventListener('scroll', () => {
     const all = list(g.id);
     if (Array.isArray(all) && limit < all.length && box.scrollTop + box.clientHeight > box.scrollHeight - 400) { limit += STEP; draw(); }
@@ -146,5 +147,4 @@ export function sessionsWindow(g: GameView): void {
   live.add(draw);
   dialog.addEventListener('close', () => live.delete(draw));
   draw();
-  dialog.querySelector<HTMLElement>('[data-k^="more-"], [data-k="sessions-close"]')?.focus();
 }

@@ -238,7 +238,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.2', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.3', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -249,7 +249,7 @@ const state: AppState = {
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { notePrompt: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
+  settings: { notePrompt: false, autostart: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };

@@ -95,3 +95,10 @@ export function soundButton(key: string, cls: string): HTMLElement {
   el.setAttribute('aria-pressed', String(on));
   return el;
 }
+
+/** On or off: a real checkbox, drawn as a switch (styles.css). Without a text, give it an `aria-label`. */
+export function toggle(k: string, checked: boolean, onchange: (on: boolean) => void, text?: string, attrs: Record<string, unknown> = {}): HTMLElement {
+  return h('label', { class: 'switch' },
+    h('input', { type: 'checkbox', role: 'switch', 'data-k': k, checked, onchange: (e: Event) => onchange((e.currentTarget as HTMLInputElement).checked), ...attrs }),
+    text !== undefined && h('span', {}, text));
+}

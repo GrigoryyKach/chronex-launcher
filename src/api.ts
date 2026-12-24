@@ -55,6 +55,7 @@ export interface Settings {
   hideOnPlay: boolean; whenPlaying: 'tray' | 'minimize'; // where to, when hideOnPlay
   theme: string; // one of THEMES
   notePrompt: boolean; // ask for a note after a session
+  autostart: boolean; // start with the system, in the tray; says what the system really has
 }
 export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
 export type Currency = 'USD' | 'UAH' | 'EUR';

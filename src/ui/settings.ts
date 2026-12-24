@@ -4,8 +4,8 @@ import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, t, time, type Key } from '../i18n.ts';
 import { prepare, setSoundPrefs, soundPrefs, voices } from '../sound.ts';
-import { go, importFile, run, signIn, ui } from '../store.ts';
-import { button, select } from './bits.ts';
+import { errorText, go, importFile, run, signIn, toast, ui } from '../store.ts';
+import { button, select, toggle } from './bits.ts';
 import { confirmClear } from './dialogs.ts';
 import { syncError } from './empty.ts';
 import { currentService, exportBackup, integrationItems, serviceTabs } from './integrations.ts';
@@ -25,9 +25,7 @@ interface Item { tab: Tab; find: Key; title: string; body: (Node | false | null 
 function soundControls(): HTMLElement[] {
   const { on, volume } = soundPrefs();
   return [
-    h('label', { class: 'check' },
-      h('input', { type: 'checkbox', 'data-k': 'sound-on', checked: on, onchange: (e: Event) => { setSoundPrefs({ on: (e.target as HTMLInputElement).checked }); go({}); } }),
-      h('span', {}, t('set.soundText'))),
+    toggle('sound-on', on, next => { setSoundPrefs({ on: next }); go({}); }, t('set.soundText')),
     h('label', { class: 'volume' },
       h('span', {}, t('set.volume')),
       h('input', {
@@ -49,13 +47,10 @@ const sample = (id: string) => h('span', { class: 'theme-window', 'data-theme': 
 
 /** `full`: the integrations tab is on screen, so its long lists are built too. */
 function items(s: AppState, full: boolean): Item[] {
-  const set = (patch: Partial<Settings>) => void run(api.setSettings({ ...s.settings, ...patch }));
-  const toggle = (k: string, key: 'closeToTray' | 'hideOnPlay' | 'notePrompt', text: string) => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', 'data-k': k, checked: s.settings[key], onchange: (e: Event) => set({ [key]: (e.target as HTMLInputElement).checked }) }),
-    h('span', {}, text));
-  const radio = (value: Settings['whenPlaying']) => h('label', { class: 'check' },
-    h('input', { type: 'radio', name: 'whenPlaying', 'data-k': `when-${value}`, checked: s.settings.whenPlaying === value, onchange: () => set({ whenPlaying: value }) }),
-    h('span', {}, t(`set.${value}`)));
+  // A refused change (the system would not take it) draws the old value back.
+  const set = (patch: Partial<Settings>) => void api.setSettings({ ...s.settings, ...patch }).catch(e => { toast(errorText(e), true); go({}); });
+  const setting = (k: string, key: 'closeToTray' | 'hideOnPlay' | 'notePrompt' | 'autostart', text: string) => toggle(k, s.settings[key], on => set({ [key]: on }), text);
+  const where = (value: Settings['whenPlaying']) => h('button', { type: 'button', class: 'seg', 'data-k': `when-${value}`, 'aria-pressed': String(s.settings.whenPlaying === value), onclick: () => set({ whenPlaying: value }) }, t(`set.${value}`));
   const account = s.sync.account;
 
   return [
@@ -66,11 +61,12 @@ function items(s: AppState, full: boolean): Item[] {
       select({ 'data-k': 'currency', 'aria-label': t('set.currency'), onchange: (e: Event) => void run(api.setCurrency((e.target as HTMLSelectElement).value as Currency)) },
         ...([['USD', 'USD $'], ['UAH', 'UAH ₴'], ['EUR', 'EUR €']] as const).map(([v, name]) => h('option', { value: v, selected: s.currency === v }, name))),
       h('p', { class: 'muted' }, t('set.currencyText'))] },
-    { tab: 'general', find: 'find.tray', title: t('set.window'), body: [toggle('close-to-tray', 'closeToTray', t('set.closeToTray'))] },
-    { tab: 'games', find: 'find.notes', title: t('set.notes'), body: [toggle('note-prompt', 'notePrompt', t('set.notePrompt'))] },
+    { tab: 'general', find: 'find.tray', title: t('set.window'), body: [setting('close-to-tray', 'closeToTray', t('set.closeToTray'))] },
+    { tab: 'general', find: 'find.autostart', title: t('set.startup'), body: [setting('autostart', 'autostart', t('set.autostart')), h('p', { class: 'muted' }, t('set.autostartText'))] },
+    { tab: 'games', find: 'find.notes', title: t('set.notes'), body: [setting('note-prompt', 'notePrompt', t('set.notePrompt'))] },
     { tab: 'games', find: 'find.games', title: t('set.hide'), body: [
-      toggle('hide-on-play', 'hideOnPlay', t('set.hideOnPlay')),
-      s.settings.hideOnPlay && h('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('set.hideWhere') }, radio('tray'), radio('minimize'))] },
+      setting('hide-on-play', 'hideOnPlay', t('set.hideOnPlay')),
+      s.settings.hideOnPlay && h('div', { class: 'segmented two', role: 'group', 'aria-label': t('set.hideWhere') }, where('tray'), where('minimize'))] },
     { tab: 'appearance', find: 'find.theme', title: t('set.theme'), body: [
       h('div', { class: 'themes', role: 'radiogroup', 'aria-label': t('set.theme') }, ...THEMES.map(id => h('label', { class: 'theme' },
         h('input', { type: 'radio', name: 'theme', 'data-k': `theme-${id}`, checked: s.settings.theme === id, onchange: () => set({ theme: id }) }),

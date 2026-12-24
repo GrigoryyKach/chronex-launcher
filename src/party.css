@@ -73,8 +73,10 @@ dialog.roll::backdrop, dialog.levelup::backdrop, dialog.finish::backdrop { backg
 .roll-pick { display: flex; flex-direction: column; gap: var(--space-3); width: min(440px, calc(100vw - 32px)); padding: var(--space-5); border: 1px solid var(--line-hi); border-radius: var(--radius-l); background: var(--panel); box-shadow: 0 24px 64px var(--scrim); }
 .roll-pick h2 { font: 600 var(--text-xl) var(--font-display); }
 .roll-choices { display: flex; flex-direction: column; gap: var(--space-2); }
-.roll-choice { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--paper-deep); cursor: pointer; transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.roll-choice { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--paper-deep); cursor: pointer; transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
 .roll-choice:hover { background: var(--panel-hi); }
+.roll-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.roll-choice:has(:focus-visible) { outline: 2px solid var(--action-hi); outline-offset: 2px; }
 .roll-choice:has(:checked) { border-color: var(--action); background: var(--action-wash); }
 .roll-choice-count { font: 500 var(--text-l) var(--font-display); color: var(--ink-2); }
 .roll-reason { font-size: var(--text-s); color: var(--ink-2); min-height: 20px; }

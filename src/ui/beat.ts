@@ -97,7 +97,6 @@ function chooseBeat(g: GameView): void {
     onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void search(input.value); } },
   });
   input.value = g.title;
-  input.autofocus = true;
   const dialog: HTMLDialogElement = open(t('beat.chooseTitle'),
     h('label', { class: 'search' }, icon(icons.search), input),
     h('p', { class: 'hint beat-legend' }, t('beat.legend')),

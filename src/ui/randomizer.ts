@@ -98,7 +98,7 @@ export function openRandomizer(): void {
     update();
     stage.replaceChildren(panel);
     if (!calm()) animate(panel, [{ transform: 'translateY(16px) scale(0.98)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: out });
-    boxes[0].focus();
+    dialog.focus({ preventScroll: true });
   }
 
   async function pack(pool: GameView[]): Promise<void> {

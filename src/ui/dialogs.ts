@@ -4,8 +4,14 @@ import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, t, time, tn } from '../i18n.ts';
 import { errorText, go, goBack, openGame, run, titleOf, toast, ui } from '../store.ts';
-import { button } from './bits.ts';
+import { button, toggle } from './bits.ts';
 import { openCeremony } from './ceremony.ts';
+
+/** To a field that needs attention, the cursor after its text (number fields have no cursor to place). */
+export function focusEnd(el: HTMLElement | null): void {
+  el?.focus();
+  if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|url|search)$/.test(el.type))) el.setSelectionRange(el.value.length, el.value.length);
+}
 
 export function open(title: string, ...body: Node[]): HTMLDialogElement {
   const opener = (document.activeElement as HTMLElement | null)?.dataset.k;
@@ -16,8 +22,11 @@ export function open(title: string, ...body: Node[]): HTMLDialogElement {
     const find = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
     ((opener && find(opener)) || find('key') || find('first-add'))?.focus();
   });
+  dialog.tabIndex = -1;
   document.body.append(dialog);
   dialog.showModal();
+  // No field takes the cursor by itself: the window has the focus, Tab goes to its first control.
+  if (!dialog.querySelector('[autofocus]')) dialog.focus({ preventScroll: true });
   return dialog;
 }
 
@@ -214,9 +223,10 @@ export function coverField(initial: string): { el: HTMLElement; value: () => str
 
 export function addGameDialog(): void {
   let picked: Picked | null = null;
-  const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off', autofocus: true });
-  const viaSteam = h('input', { type: 'checkbox', 'data-k': 'add-via-steam', checked: true });
-  const steamRow = h('label', { class: 'check', hidden: true }, viaSteam, h('span', {}, t('file.steam')));
+  const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off' });
+  const steamRow = toggle('add-via-steam', true, () => {}, t('file.steam'));
+  const viaSteam = steamRow.querySelector('input')!;
+  steamRow.hidden = true;
   const fileName = h('p', { class: 'muted' }, t('add.fileOptional'));
   const error = h('p', { class: 'error', role: 'alert' });
   const picture = coverField('');
@@ -234,7 +244,7 @@ export function addGameDialog(): void {
   const submit = async (e: Event) => {
     e.preventDefault();
     const title = name.value.trim();
-    if (!title) { error.textContent = t('add.needName'); name.focus(); return; }
+    if (!title) { error.textContent = t('add.needName'); focusEnd(name); return; }
     save.disabled = true;
     try {
       const id = await api.addGame(title, picked?.token, !!picked?.launch.steam && viaSteam.checked, picked?.steamAppId, picture.value() || undefined);

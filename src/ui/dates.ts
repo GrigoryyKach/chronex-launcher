@@ -74,5 +74,4 @@ function calendar(f: DateField): void {
     h('div', { class: 'actions end' }, button('cal-clear', t('date.clear'), () => choose(undefined), { cls: 'ghost' }), button('cal-close', t('win.close'), () => dialog.close())));
   dialog.classList.add('calendar');
   draw();
-  dialog.querySelector<HTMLElement>('[aria-pressed="true"], [data-k="day-1"]')?.focus();
 }

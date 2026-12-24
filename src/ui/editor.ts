@@ -4,9 +4,9 @@ import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { monthName, t } from '../i18n.ts';
 import { errorText, run, ui } from '../store.ts';
-import { button } from './bits.ts';
+import { button, toggle } from './bits.ts';
 import { dateField, dayStart, pick } from './dates.ts';
-import { coverField, guard, open } from './dialogs.ts';
+import { coverField, focusEnd, guard, open } from './dialogs.ts';
 
 // As on the site; a name of the user's own already in a game is kept and offered too.
 const PLATFORMS = ['PC', 'PS5', 'PS4', 'PS3', 'PS2', 'PS1', 'PSP', 'PS Vita', 'Xbox Series X/S', 'Xbox One', 'Xbox 360', 'Nintendo Switch 2', 'Nintendo Switch', 'Nintendo Wii', 'GameCube', 'Nintendo 64', 'Steam Deck', 'Steam Machine', 'Mobile', 'VR'];
@@ -43,6 +43,7 @@ function build(d: GameDetail, first: Tab): void {
   const empty = new Set<number>(); // years added and still without a month
   const closed = new Set<number>();
   let platformsOf = ''; // the month whose platforms are shown
+  let order: string[] = []; // its tiles, in the order they opened with
   const dates: Record<DateKey, number | undefined> = { firstLaunchAt: d.firstLaunchAt, finishedAt: d.finishedAt, lastPlayedAt: d.lastPlayedAt };
   const minutes = Math.round(d.hours * 60);
 
@@ -50,7 +51,7 @@ function build(d: GameDetail, first: Tab): void {
   const field = (label: string, el: HTMLElement) => h('label', { class: 'field' }, h('span', {}, label), el);
   const number = (k: string, value: number | string, more: Record<string, unknown> = {}) => input(k, value, { type: 'number', min: 0, step: 'any', ...more });
 
-  const name = input('edit-name', d.title, { maxlength: 200, autofocus: first === 'general' });
+  const name = input('edit-name', d.title, { maxlength: 200 });
   const cover = coverField(d.coverUrl);
   const appid = input('edit-appid', d.steamAppId, { inputmode: 'numeric', maxlength: 12 });
   const price = number('edit-price', d.price || '', { placeholder: '0' });
@@ -118,21 +119,24 @@ function build(d: GameDetail, first: Tab): void {
     const taken = new Set(rows.filter(x => x.year === a.year && x !== a).map(x => x.month));
     const names = [...new Set([...PLATFORMS, ...(d.activities.find(x => x.id === a.id)?.platforms ?? []), ...d.activities.flatMap(x => x.platforms), ...a.platforms])];
     const shownPlatforms = platformsOf === a.id;
+    // The chosen ones lead when the tiles open; after that nothing moves under the hand.
+    if (shownPlatforms && !order.length) order = [...a.platforms, ...names.filter(p => !a.platforms.includes(p))];
     const months = pick(`act-month-${a.id}`, t('date.month'), a.month, Array.from({ length: 12 }, (_, i) => [i + 1, monthName(i + 1)]), m => { a.month = m; moved(a); drawActs(); });
     for (const o of months.querySelectorAll('option')) o.disabled = taken.has(+o.value);
-    return h('li', { 'data-k': `row-${a.id}` },
-      h('div', { class: 'act-line' },
-        months,
-        h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', { type: 'button', class: `seg s-${s}`, 'data-k': `act-${s}-${a.id}`, 'aria-pressed': String(a.status === s), onclick: () => { a.status = s; drawActs(); } }, t(`status.${s}`)))),
-        button(`act-delete-${a.id}`, `${t('editor.deleteMonth')}: ${monthName(a.month)} ${a.year}`, () => { rows.splice(rows.indexOf(a), 1); bad.delete(`act-last-${a.id}`); if (!rows.some(x => x.year === a.year)) empty.add(a.year); drawActs(); acts.querySelector<HTMLElement>(`[data-k="month-add-${a.year}"]`)?.focus(); }, { icon: icons.trash, iconOnly: true, cls: 'square ghost' })),
-      h('div', { class: 'act-line more' },
-        h('button', { type: 'button', class: 'btn ghost platforms', 'data-k': `act-platforms-${a.id}`, 'aria-expanded': String(shownPlatforms), onclick: () => { platformsOf = shownPlatforms ? '' : a.id; drawActs(); } },
-          h('span', {}, a.platforms.join(', ') || t('editor.noPlatforms')), icon(shownPlatforms ? icons.chevron : icons.chevronRight)),
-        dateField({ k: `act-last-${a.id}`, label: t('game.last'), value: a.lastPlayedAt, min: from, max: to, bad, set: next => { a.lastPlayedAt = next; drawActs(); } }),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-k': `act-plat-${a.id}`, checked: a.hasPlatinum, onchange: (e: Event) => { a.hasPlatinum = (e.currentTarget as HTMLInputElement).checked; } }), h('span', {}, t('platinum')))),
-      shownPlatforms && h('div', { class: 'platform-grid', role: 'group', 'aria-label': t('game.platforms') }, ...names.map(p => h('label', { class: 'check', 'data-k': `plat-label-${p}` },
-        h('input', { type: 'checkbox', 'data-k': `plat-${a.id}-${p}`, checked: a.platforms.includes(p), onchange: (e: Event) => { a.platforms = (e.currentTarget as HTMLInputElement).checked ? [...a.platforms, p] : a.platforms.filter(x => x !== p); drawActs(); } }),
-        h('span', {}, p)))));
+    const column = (cls: string, label: string, el: HTMLElement) => h('div', { class: `field ${cls}` }, h('span', { 'aria-hidden': 'true' }, label), el);
+    return h('li', { class: 'act', 'data-k': `row-${a.id}` },
+      column('act-month', t('date.month'), months),
+      column('act-status', t('game.status'), h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', { type: 'button', class: `seg s-${s}`, 'data-k': `act-${s}-${a.id}`, 'aria-pressed': String(a.status === s), onclick: () => { a.status = s; drawActs(); } }, t(`status.${s}`))))),
+      button(`act-delete-${a.id}`, `${t('editor.deleteMonth')}: ${monthName(a.month)} ${a.year}`, () => { rows.splice(rows.indexOf(a), 1); bad.delete(`act-last-${a.id}`); if (!rows.some(x => x.year === a.year)) empty.add(a.year); drawActs(); acts.querySelector<HTMLElement>(`[data-k="month-add-${a.year}"]`)?.focus(); }, { icon: icons.trash, iconOnly: true, cls: 'square ghost act-delete' }),
+      column('act-platforms', t('game.platforms'), h('button', { type: 'button', class: 'btn ghost platforms', 'data-k': `act-platforms-${a.id}`, 'aria-expanded': String(shownPlatforms), onclick: () => { platformsOf = shownPlatforms ? '' : a.id; order = []; drawActs(); } },
+        h('span', {}, a.platforms.join(', ') || t('editor.noPlatforms')), icon(shownPlatforms ? icons.chevron : icons.chevronRight))),
+      dateField({ k: `act-last-${a.id}`, label: t('game.last'), value: a.lastPlayedAt, min: from, max: to, bad, set: next => { a.lastPlayedAt = next; drawActs(); } }),
+      column('act-platinum', t('platinum'), h('span', { class: `platinum-switch ${a.hasPlatinum ? 'on' : ''}` }, icon(icons.trophy),
+        toggle(`act-plat-${a.id}`, a.hasPlatinum, on => { a.hasPlatinum = on; drawActs(); }, undefined, { 'aria-label': t('platinum') }))),
+      shownPlatforms && h('div', { class: 'platform-grid', role: 'group', 'aria-label': t('game.platforms') }, ...order.map(p => h('button', {
+        type: 'button', class: 'tile', 'data-k': `plat-${a.id}-${p}`, 'aria-pressed': String(a.platforms.includes(p)),
+        onclick: () => { a.platforms = a.platforms.includes(p) ? a.platforms.filter(x => x !== p) : [...a.platforms, p]; drawActs(); },
+      }, p))));
   }
 
   function drawActs(): void {
@@ -206,7 +210,7 @@ function build(d: GameDetail, first: Tab): void {
     if (!where) return;
     const k = at ?? where[1];
     show(where[0]);
-    dialog.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus();
+    focusEnd(dialog.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`));
   };
 
   const save = async () => {
@@ -215,7 +219,7 @@ function build(d: GameDetail, first: Tab): void {
     if (unread) {
       show(unread.startsWith('act-') ? 'activities' : 'progress');
       error.textContent = t('editor.badDate');
-      dialog.querySelector<HTMLElement>(`[data-k="${CSS.escape(`${unread}-date`)}"]`)?.focus();
+      focusEnd(dialog.querySelector<HTMLElement>(`[data-k="${CSS.escape(`${unread}-date`)}"]`));
       return;
     }
     for (const [el, code] of [[price, 'price'], [hours, 'hours'], [mins, 'hours'], [rating, 'rating']] as const) {
@@ -257,5 +261,4 @@ function build(d: GameDetail, first: Tab): void {
   drawActs();
   show(tab);
   leave = guard(dialog, () => bad.size > 0 || empty.size > 0 || Object.keys(changes()).length > 0);
-  (first === 'general' ? name : dialog.querySelector<HTMLElement>(`[data-k="edit-tab-${first}"]`))?.focus();
 }

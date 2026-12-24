@@ -5,7 +5,7 @@ import { icons } from '../icons.ts';
 import { clock, date, duration, monthName, t } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { beatBlock } from './beat.ts';
-import { art, button, cover } from './bits.ts';
+import { art, button, cover, toggle } from './bits.ts';
 import { confirmDiscard, pickStatus } from './dialogs.ts';
 import { editGame } from './editor.ts';
 import { gameMore } from './menus.ts';
@@ -95,9 +95,7 @@ function fileRow(g: GameView): HTMLElement {
       h('div', {}, h('p', { class: 'file-name', title: l.name }, l.name), h('p', { class: 'file-path', title: l.path }, h('bdi', {}, l.path)))),
     !!l && l.exists && !l.watchable && h('p', { class: 'hint' }, t('file.manual')),
     !!l && h('div', { class: 'file-actions' },
-      l.steam && h('label', { class: 'check' },
-        h('input', { type: 'checkbox', 'data-k': 'via-steam', checked: l.viaSteam, onchange: (e: Event) => void run(api.setViaSteam(g.id, (e.target as HTMLInputElement).checked)) }),
-        h('span', {}, t('file.steam'))),
+      l.steam && toggle('via-steam', l.viaSteam, on => void run(api.setViaSteam(g.id, on)), t('file.steam')),
       button('file-change', t('file.change'), () => void chooseFile(g.id), { cls: 'link' }),
       button('file-remove', t('file.remove'), () => void run(api.unbindFile(g.id)), { cls: 'link' })));
 }
