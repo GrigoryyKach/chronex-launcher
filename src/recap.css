@@ -13,7 +13,9 @@ dialog.recap:focus { outline: none; }
 dialog.recap::backdrop { background: var(--void); }
 
 /* the quiet background: soft spots that drift, and move and change weight from screen to screen */
-.rc-bg, .rc-blobs, .rc-dust { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.rc-bg { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+/* the layers follow the pointer (up to 18 and 34 px): they reach further than that past every edge */
+.rc-blobs, .rc-dust { position: absolute; inset: -48px; overflow: clip; }
 .rc-blob { position: absolute; width: 90vmax; height: 90vmax; margin: -45vmax; transition: translate 1.6s var(--ease), scale 1.6s var(--ease), opacity 1.6s linear; }
 .rc-blob i { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 40%, transparent) 45%, transparent); animation: rc-drift 26s ease-in-out infinite alternate; }
 .b1 { left: 0; top: 0; opacity: 0.34; --c: var(--mark-a); }
