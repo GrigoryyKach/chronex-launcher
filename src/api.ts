@@ -107,6 +107,24 @@ export interface Dashboard {
 export interface Yearly { total: number; year: number; lastYear: number }
 export interface StreakDay { day: number; state: 'active' | 'frozen' | 'missed' | 'pending' }
 export interface GameHours { gameId: string; hours: number }
+// Year in Review. Hours are exact, rounded only when shown; `month` is 1-12, `day` a midnight.
+export interface RecapYear { year: number; hours: number; games: number }
+export interface DayTotal { day: number; sessions: number; hours: number }
+export interface Recap {
+  year: number;
+  sessions: number; hours: number; daysPlayed: number;
+  longestSession: { gameId: string; hours: number; day: number } | null;
+  mostFrequent: { gameId: string; sessions: number } | null;
+  mostPlayed: { gameId: string; hours: number; longest: number } | null;
+  topGames: GameHours[];
+  topPlatforms: { name: string; games: number }[];
+  games: number; firstDone: number; replayed: number; platinums: number;
+  bestMonth: { month: number; hours: number; sessions: number; top: GameHours | null } | null;
+  months: number[];
+  mostSessionsDay: DayTotal | null;
+  mostHoursDay: DayTotal | null;
+  clock: { hours: number[]; percents: number[]; top: number | null }; // night, morning, day, evening
+}
 export interface GamePatch { // only what changed; null clears
   title?: string; coverUrl?: string; rating?: number | null;
   steamAppId?: string; price?: number; hours?: number;
@@ -202,6 +220,10 @@ export const api = {
   beatChoose: (gameId: string, igdbId: number | null) => call('beat_choose', { gameId, igdbId }),
   openIgdbHelp: () => call('open_igdb_help'),
   openIgdb: (gameId: string) => call('open_igdb', { gameId }),
+  recapYears: () => call<RecapYear[]>('recap_years'),
+  recap: (year: number) => call<Recap>('recap', { year }),
+  saveRecap: (year: number, png: string) => call<string>('save_recap', { year, png }),
+  coverImage: (gameId: string) => call<string | null>('cover_image', { gameId }),
   gameDetail: (gameId: string) => call<GameDetail>('game_detail', { gameId }),
   gameStats: (gameId: string) => call<GameStats>('game_stats', { gameId }),
   setNote: (sessionId: string, text: string) => call('set_note', { sessionId, text }),

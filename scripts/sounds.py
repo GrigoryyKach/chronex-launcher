@@ -1,4 +1,4 @@
-"""The sounds of the card pack, the level window, the finished game and achievements, synthesized from nothing: no recordings, no licences.
+"""The sounds of the card pack, the level window, the finished game, achievements and the year in review, synthesized from nothing: no recordings, no licences.
 
     python scripts/sounds.py [--wav DIR]
 
@@ -383,6 +383,63 @@ def stat(rng):
     return reverb(rng, s.mix, 0.5, 0.2)
 
 
+# --- the year in review ----------------------------------------------------------------------------
+
+def recap(rng):
+    """The year opens: a D major pad breathes in, glass notes climb as the digits fall into place (to 1.0 s)."""
+    s = Scene(2.6)
+    for f, side, a in ((D3, 0, 0.5), (A3, -0.3, 0.4), (Fs4, 0.3, 0.35), (A4, -0.15, 0.22)):
+        s.add(note(f, 2.4, 0.5, 1.1, start=side * 4) * np.array([[1 - side], [1 + side]]), 0, a * 0.2)
+    s.add(whoosh(rng, 1.1, ((0, 300), (0.9, 2600), (1.1, 1200)), ((0, 0), (0.8, 1), (1.1, 0)), q=1.0, grain=0.1), 0, 0.14)
+    for i, f in enumerate((D5, E5, Fs5, A5)):  # one for each digit
+        s.add(bell(f, 0.8, 6), 0.25 + i * 0.13, 0.11, -0.6 + i * 0.4)
+    s.add(thud(rng, D2, 0.6, 2.0, 1.0), 0.92, 0.4)
+    s.add(bell(D6, 1.2, 4), 0.92, 0.1)
+    s.add(sparkle(rng, 1.3, 12), 0.95, 0.05)
+    return reverb(rng, s.mix, 1.2, 0.24)
+
+
+def turn(rng):
+    """One page turns: a short breath of air, nothing that wears on the tenth time."""
+    s = Scene(0.3)
+    s.add(whoosh(rng, 0.26, ((0, 700), (0.13, 2100), (0.26, 900)), ((0, 0), (0.1, 1), (0.26, 0)), q=1.1,
+                 where=curve(0.26, (0, 0.25), (0.26, -0.25)), grain=0.15), 0, 1.0)
+    return reverb(rng, s.mix, 0.3, 0.1, 4200)
+
+
+def figure(rng):
+    """The screen's main number arrives: two glass notes a fifth apart on a soft low tap."""
+    s = Scene(0.9)
+    s.add(thud(rng, D3, 0.2, 1.4, 0.6), 0, 0.35)
+    s.add(bell(D5, 0.8, 6), 0.0, 0.3, -0.25)
+    s.add(bell(A5, 0.8, 7), 0.07, 0.2, 0.25)
+    s.add(note(D4, 0.6, 0.006, 6, ((1, 1.0), (2, 0.2))), 0, 0.16)
+    return reverb(rng, s.mix, 0.7, 0.2)
+
+
+def rank(rng):
+    """One step of a top five: a wooden mallet on D, raised along the chord by the player."""
+    t = clock(0.4)
+    body = (np.sin(2 * np.pi * D4 * t) * np.exp(-t * 13) + 0.45 * np.sin(2 * np.pi * D4 * 2 * t) * np.exp(-t * 28)
+            + 0.18 * np.sin(2 * np.pi * D4 * 3.01 * t) * np.exp(-t * 55)) * np.minimum(1, t / 0.003) * np.minimum(1, (0.4 - t) / 0.04)
+    s = Scene(0.42)
+    s.add(body + 0.25 * svf(noise(rng, 0.4), 2400, 1.2) * np.exp(-t * 420), 0, 1.0)
+    return reverb(rng, s.mix, 0.45, 0.16)
+
+
+def wrap(rng):
+    """The last screen: G, A and home to D, the chord left ringing."""
+    s = Scene(3.4)
+    for at, chord, length in ((0.0, (G3, B3, D4), 0.5), (0.3, (A3, E4, A4), 0.5), (0.62, (D3, A3, D4, Fs4, A4), 2.6)):
+        for i, f in enumerate(chord):
+            s.add(brass(f, length, 0.05, 0.9 if length > 1 else 2.0, 2600), at + i * 0.012, 0.075, -0.4 + i * 0.2)
+    for i, f in enumerate((D5, Fs5, A5, D6)):
+        s.add(bell(f, 1.6, 3.2), 0.66 + i * 0.1, 0.11, -0.5 + i * 0.33)
+    s.add(thud(rng, D2, 0.7, 2.0, 1.1), 0.62, 0.45)
+    s.add(sparkle(rng, 1.8, 20), 0.75, 0.05)
+    return reverb(rng, s.mix, 1.5, 0.26, 6500)
+
+
 # --- finishing -------------------------------------------------------------------------------------
 
 def biquad(x, b, a):
@@ -470,6 +527,12 @@ SOUNDS = {
     'stat': (stat, -24.0),
     'trophy': (trophy_scene, -18.0),
     'trophy2': (trophy_grand, -16.0),
+    # appended, so the seeds above stay as they were
+    'recap': (recap, -19.0),
+    'turn': (turn, -29.0),
+    'figure': (figure, -23.0),
+    'rank': (rank, -24.0),
+    'wrap': (wrap, -18.0),
 }
 
 

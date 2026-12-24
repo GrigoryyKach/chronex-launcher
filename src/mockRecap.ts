@@ -1,0 +1,108 @@
+// Dev-server stand-in for the core's `recap_years` and `recap`, with the site's rules
+// (components/year-in-review). ?recap=one (a single year) | fail.
+import type { GameView, Recap, RecapYear, SessionView, Status } from './api.ts';
+import { midnight } from './days.ts';
+
+export interface MockActivity { gameId: string; year: number; month: number; status: Status; platforms: string[]; hasPlatinum: boolean }
+
+const HOUR = 3_600_000;
+const sum = <T>(list: T[], of: (x: T) => number) => list.reduce((n, x) => n + of(x), 0);
+/** The first of the biggest, as the site picks: a later equal one does not take over. */
+const best = <T>(list: T[], of: (x: T) => number, then: (x: T) => number = () => 0): T | null =>
+  list.reduce<T | null>((top, x) => (!top || of(x) > of(top) || (of(x) === of(top) && then(x) > then(top)) ? x : top), null);
+
+function group<K, T>(list: T[], key: (x: T) => K): [K, T[]][] {
+  const by = new Map<K, T[]>();
+  for (const x of list) by.set(key(x), [...(by.get(key(x)) ?? []), x]);
+  return [...by];
+}
+
+function clockOf(list: SessionView[]): Recap['clock'] {
+  const spent = [0, 0, 0, 0];
+  for (const s of list) {
+    if (!s.endedAt || !(s.hours > 0)) continue;
+    const end = s.endedAt, start = end - s.hours * HOUR;
+    for (let day = midnight(start); day <= end; day = midnight(day, -1)) {
+      const d = new Date(day);
+      for (let i = 0; i < 4; i++) {
+        const from = new Date(d.getFullYear(), d.getMonth(), d.getDate(), i * 6).getTime();
+        const to = new Date(d.getFullYear(), d.getMonth(), d.getDate(), i * 6 + 6).getTime();
+        spent[i] += Math.max(0, Math.min(end, to) - Math.max(start, from));
+      }
+    }
+  }
+  const total = sum(spent, x => x);
+  if (!total) return { hours: [0, 0, 0, 0], percents: [0, 0, 0, 0], top: null };
+  const exact = spent.map(x => (x / total) * 100);
+  const percents = exact.map(Math.floor);
+  const order = exact.map((v, i) => ({ i, rest: v - Math.floor(v) })).sort((a, b) => b.rest - a.rest);
+  for (let k = 100 - sum(percents, x => x); k > 0; k--) percents[order[k - 1].i]++;
+  return { hours: spent.map(x => x / HOUR), percents, top: spent.indexOf(Math.max(...spent)) };
+}
+
+export function recapOf(year: number, sessions: SessionView[], activities: MockActivity[]): Recap {
+  const list = sessions.filter(s => new Date(s.day).getFullYear() === year);
+  const games = group(list, s => s.gameId).map(([gameId, own]) => ({ gameId, sessions: own.length, hours: sum(own, s => s.hours), longest: Math.max(...own.map(s => s.hours)) }));
+  const days = group(list, s => s.day).map(([day, own]) => ({ day, sessions: own.length, hours: sum(own, s => s.hours) }));
+  const months = Array<number>(12).fill(0);
+  for (const s of list) months[new Date(s.day).getMonth()] += s.hours;
+  const month = best(group(list, s => new Date(s.day).getMonth()), x => sum(x[1], s => s.hours));
+  const longest = best(list, s => s.hours);
+  const frequent = best(games, g => g.sessions);
+  const played = best(games, g => g.hours);
+  const own = activities.filter(a => a.year === year);
+  const done = group(activities, a => a.gameId).filter(([, acts]) => acts.some(a => a.year === year && a.status === 'DONE'));
+  const again = done.filter(([, acts]) => acts.some(a => a.year < year && a.status === 'DONE')).length;
+  const top = month && best(group(month[1], s => s.gameId).map(([gameId, l]) => ({ gameId, hours: sum(l, s => s.hours) })), g => g.hours);
+  return {
+    year, sessions: list.length, hours: sum(list, s => s.hours), daysPlayed: days.length,
+    longestSession: longest && { gameId: longest.gameId, hours: longest.hours, day: longest.day },
+    mostFrequent: frequent && { gameId: frequent.gameId, sessions: frequent.sessions },
+    mostPlayed: played && { gameId: played.gameId, hours: played.hours, longest: played.longest },
+    topGames: [...games].sort((a, b) => b.hours - a.hours).slice(0, 5).map(({ gameId, hours }) => ({ gameId, hours })),
+    topPlatforms: group(own.flatMap(a => a.platforms.map(name => ({ name, gameId: a.gameId }))), p => p.name)
+      .map(([name, l]) => ({ name, games: new Set(l.map(p => p.gameId)).size })).sort((a, b) => b.games - a.games).slice(0, 5),
+    games: new Set(own.filter(a => a.status !== 'PLANS').map(a => a.gameId)).size,
+    firstDone: done.length - again, replayed: again, platinums: own.filter(a => a.hasPlatinum).length,
+    bestMonth: month ? { month: month[0] + 1, hours: sum(month[1], s => s.hours), sessions: month[1].length, top } : null,
+    months,
+    mostSessionsDay: best(days, d => d.sessions, d => d.hours),
+    mostHoursDay: best(days, d => d.hours, d => d.sessions),
+    clock: clockOf(list),
+  };
+}
+
+export function recapCommands(sessions: () => SessionView[], games: () => GameView[], now: () => number): Record<string, (a: any) => unknown> {
+  const mode = new URLSearchParams(location.search).get('recap');
+  // The mock has no month entries of its own: one for each month played, and one year filled in by hand.
+  const activities = (): MockActivity[] => {
+    const known = new Map(games().map(g => [g.id, g]));
+    const made = group(sessions(), s => `${s.gameId} ${new Date(s.day).getFullYear()} ${new Date(s.day).getMonth()}`).flatMap(([, own]) => {
+      const g = known.get(own[0].gameId), d = new Date(own[0].day);
+      if (!g) return [];
+      const done = !!g.finishedAt && new Date(g.finishedAt).getFullYear() === d.getFullYear() && new Date(g.finishedAt).getMonth() === d.getMonth();
+      return [{ gameId: g.id, year: d.getFullYear(), month: d.getMonth() + 1, status: (done ? 'DONE' : 'PLAYING') as Status, platforms: g.platforms, hasPlatinum: done && g.hasPlatinum }];
+    });
+    const year = new Date(now()).getFullYear() - 3;
+    const hand: MockActivity[] = made.length ? [['g3', 'DONE', 'PS4'], ['g5', 'DONE', 'Nintendo Switch'], ['g8', 'PLAYING', 'PC']]
+      .filter(([id]) => known.has(id)).map(([gameId, status, platform], i) => ({ gameId, year, month: 3 + i, status: status as Status, platforms: [platform], hasPlatinum: i === 0 })) : [];
+    return [...made, ...hand];
+  };
+  const years = () => {
+    const all = activities(), list = sessions();
+    const found = [...new Set([...list.map(s => new Date(s.day).getFullYear()), ...all.map(a => a.year)])].sort((a, b) => b - a);
+    return mode === 'one' ? found.slice(0, 1) : found;
+  };
+  return {
+    recap_years: (): RecapYear[] => years().map(year => {
+      const r = recapOf(year, sessions(), activities());
+      return { year, hours: r.hours, games: r.games };
+    }),
+    recap: ({ year }: { year: number }) => recapOf(year, sessions(), activities()),
+    save_recap: ({ year, png }: { year: number; png: string }) => {
+      Object.assign(window, { __recapPng: png });
+      return `chronex-year-${year}.png`;
+    },
+    cover_image: ({ gameId }: { gameId: string }) => games().find(g => g.id === gameId)?.coverUrl || null,
+  };
+}

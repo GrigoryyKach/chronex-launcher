@@ -5,6 +5,7 @@ import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, hoursShort, lang, t, time } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
+import { recapButton } from './recap.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
@@ -21,7 +22,7 @@ export function dashboardView(): HTMLElement {
       button('dash-retry', t('load.retry'), () => { invalidate(); render(); }, { icon: icons.refresh })),
     !answer && h('div', { class: 'block', role: 'status', 'aria-label': t('load.label') }, h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton tall' })),
     data && numbers(data),
-    data && playMap(data),
+    data && recapButton(playMap(data)),
     data && h('div', { class: 'split' }, mostPlayed(data), recentSessions(data)),
     data && h('div', { class: `split ${data.onThisDay.length ? '' : 'one'}` }, timeOfDay(data), data.onThisDay.length > 0 && onThisDay(data))));
 }
