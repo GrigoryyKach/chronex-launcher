@@ -288,7 +288,8 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
    two gutters (--bar) and a card's own padding, the other two count both in. */
 .library { flex: 1; min-height: 0; display: flex; flex-direction: column; --outer: calc(max(var(--space-5), (100% - 2 * var(--bar) - 1600px) / 2) + var(--bar)); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) var(--outer) var(--space-3); }
-.filters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+/* the status tabs have the first line to themselves at every width: nothing chosen below can move them */
+.filters { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--space-1); }
 .filter { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink-2); font: var(--text-s)/1.25 var(--font-body); cursor: pointer; }
 .filter:hover { color: var(--ink); background: var(--panel-hi); }
 .filter:active { background: var(--panel); }
@@ -307,10 +308,11 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .narrowing > .btn.link:disabled { visibility: hidden; }
 .filters .count { display: inline-block; min-width: calc(var(--digits) * 1.1) }
 .platforms-filter { position: relative; }
-.platforms-panel { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); width: 440px; max-height: 360px; overflow-y: auto; padding: var(--space-3); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); }
+.platforms-panel { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); width: 600px; max-height: min(420px, calc(100vh - 170px)); overflow-y: auto; padding: var(--space-3); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); }
 .platforms-panel .platform-grid { align-self: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .platforms-panel .tile { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.platforms-panel .tile .count { margin: 0; color: inherit; opacity: 0.75; }
+.platforms-panel .tile .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.platforms-panel .tile .count { flex: none; margin: 0; color: inherit; opacity: 0.75; }
 /* the list and its direction are one control; with "Add" it keeps to the right edge, also when they wrap */
 .tools { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; }
 .sorting { display: flex; align-items: center; gap: var(--space-1); }
@@ -320,18 +322,6 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .volume input { width: 220px; accent-color: var(--action); cursor: pointer; }
 .volume input:disabled { cursor: default; }
 .volume .num { min-width: 3ch; color: var(--ink-2); }
-/* Where the toolbar's lines break depends on the window alone, never on what is chosen: below the width the
-   longest state needs (ru, four-digit counts) the status tabs have the first line to themselves. */
-@media (max-width: 1679px) {
-  .filters { flex-basis: 100%; }
-}
-@media (min-width: 1680px) {
-  .toolbar { column-gap: var(--space-2); }
-  .filters .filter { padding: 0 6px; }
-  .filters { gap: 0; }
-  .narrowing > .btn.link { margin-left: var(--space-1); }
-  .sort > span:not(.select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
 /* A narrow window saves room: the list says what it sorts by (its label is still read out). */
 @media (max-width: 1150px) {
   .toolbar { gap: var(--space-2); }
@@ -689,6 +679,8 @@ dialog.sessions-window[open] { display: flex; flex-direction: column; }
 .sess-scroll li { border-bottom: 1px solid var(--line); padding: 2px 0; }
 .sess-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 32px minmax(76px, auto) 32px; gap: var(--space-2); align-items: center; min-height: 36px; font-size: var(--text-s); }
 .sess-line > .num { text-align: right; }
+.sess-line .note-btn { color: var(--ink-2); }
+.sess-line .note-btn.has { color: var(--action-hi); background: var(--action-wash); }
 .sess-scroll button.note-text { font-family: var(--font-body); width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
 
 /* the game editor and its dates */

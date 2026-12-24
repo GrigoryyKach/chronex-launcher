@@ -83,8 +83,8 @@ function narrowing(games: GameView[]): HTMLElement {
       }, h('span', {}, summary), icon(icons.chevron)),
       ui.platformsOpen && h('div', { class: 'platforms-panel', role: 'group', 'aria-label': t('lib.platforms') },
         h('div', { class: 'platform-grid' }, ...names.map(p => h('button', {
-          type: 'button', class: 'tile', 'data-k': `on-${p}`, 'aria-pressed': String(ui.platforms.includes(p)), onclick: () => flip(p),
-        }, p, h('span', { class: 'count' }, narrow(games, { ...ui, platforms: [p] }).length)))),
+          type: 'button', class: 'tile', 'data-k': `on-${p}`, title: p, 'aria-pressed': String(ui.platforms.includes(p)), onclick: () => flip(p),
+        }, h('span', { class: 'name' }, p), h('span', { class: 'count' }, narrow(games, { ...ui, platforms: [p] }).length)))),
         button('platforms-clear', t('lib.clear'), () => go({ platforms: [] }), { cls: 'ghost', disabled: !chosen.length }))),
     select({ 'data-k': 'price', 'aria-label': t('lib.price'), class: ui.price ? 'on' : '', onchange: (e: Event) => go({ price: (e.target as HTMLSelectElement).value as Price }) },
       ...(['', 'free', 'paid'] as const).map(p => h('option', { value: p, selected: ui.price === p }, t(p === 'free' ? 'price.freeOnes' : `price.${p || 'all'}`)))),

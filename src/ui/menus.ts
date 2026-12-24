@@ -38,7 +38,8 @@ const point = (e: MouseEvent) => (e.button === 2 ? { x: e.clientX, y: e.clientY 
 /** The thing clicked, or the button inside it that can take the focus back. */
 const holder = (e: Event) => {
   const el = e.currentTarget as HTMLElement;
-  return el.matches('button') ? el : el.querySelector('button')!;
+  // A row's menu belongs to its "more" button, not to whichever button comes first.
+  return el.matches('button') ? el : el.querySelector<HTMLElement>('[aria-haspopup="menu"]') ?? el.querySelector('button')!;
 };
 
 /** For `oncontextmenu` of anything that stands for a game. */

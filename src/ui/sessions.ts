@@ -99,7 +99,10 @@ export function sessionsWindow(g: GameView): void {
       h('span', {}, date(s.day)),
       h('span', { class: 'muted' }, span(s)),
       s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
-      s.note ? h('button', { type: 'button', class: 'btn square ghost', 'data-k': `note-${s.id}`, 'aria-label': `${t('note.edit')}: ${date(s.day)}`, title: t('note.edit'), onclick: () => noteDialog(s) }, icon(icons.note)) : h('span', {}),
+      h('button', {
+        type: 'button', class: `btn square ghost note-btn ${s.note ? 'has' : ''}`, 'data-k': `note-${s.id}`, onclick: () => noteDialog(s),
+        'aria-label': `${t(s.note ? 'note.edit' : 'note.add')}: ${date(s.day)} ${span(s)}`, title: t(s.note ? 'note.edit' : 'note.add'),
+      }, icon(s.note ? icons.note : icons.notePlus)),
       h('span', { class: 'num' }, duration(s.hours)),
       h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s) }, icon(icons.more))),
     !!s.note && h('button', {
