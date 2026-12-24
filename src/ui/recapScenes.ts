@@ -127,7 +127,7 @@ function pulse(r: Recap): HTMLElement {
   const max = Math.max(...weeks, 1);
   const x = (i: number) => ((i + 0.5) / 53) * 100;
   // room above the highest week for its mark
-  const y = (n: number) => 96 - (n / max) * 72;
+  const y = (n: number) => 96 - (n / max) * 66;
   let line = `M0 ${y(weeks[0])} L${x(0)} ${y(weeks[0])}`;
   const drawn = lineWeeks(weeks, r.year, new Date(now()));
   // level at every week: smooth, and never past the values
@@ -151,8 +151,11 @@ function pulse(r: Recap): HTMLElement {
   // No mark on a year without a week that stands out.
   if (weeks.some(n => n !== weeks[0])) {
     const top = weeks.indexOf(max);
-    const mark = at(h('span', { class: 'rc-peak num' }, plural('sessions', max)), x(top), y(max));
-    mark.style.setProperty('--x', `${x(top)}%`);
+    // The arrow stands on the week itself; only the plate gives way at the edges of the chart.
+    const plate = at(h('span', { class: 'rc-peak num' }, t('recap.bestWeek', { sessions: plural('sessions', max) })), x(top), y(max));
+    plate.style.setProperty('--f', String(x(top) / 100));
+    const mark = h('div', { class: 'rc-mark' }, top < drawn.length - 1 && at(h('i', { class: 'rc-dot small' }), x(top), y(max)),
+      plate, at(h('i', { class: 'rc-tip', 'aria-hidden': 'true' }), x(top), y(max)));
     enter(mark, 1200, 'translateY(8px)', 320);
     chart.append(mark);
   }
