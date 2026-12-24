@@ -8,7 +8,7 @@ import { go, importFile, run, signIn, ui } from '../store.ts';
 import { button, select } from './bits.ts';
 import { confirmClear } from './dialogs.ts';
 import { syncError } from './empty.ts';
-import { exportBackup, integrationItems } from './integrations.ts';
+import { currentService, exportBackup, integrationItems, serviceTabs } from './integrations.ts';
 
 const preview = voices();
 
@@ -19,7 +19,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 /** `find` names the words this setting is also found by. */
-interface Item { tab: Tab; find: Key; title: string; body: (Node | false | null | undefined)[]; after?: Node[] } // `after`: under the row, full width
+interface Item { tab: Tab; find: Key; title: string; body: (Node | false | null | undefined)[]; after?: Node[]; service?: string } // `after`: under the row, full width
 
 /** On or off, how loud; letting the slider go plays a card. */
 function soundControls(): HTMLElement[] {
@@ -146,7 +146,8 @@ export function settingsView(): HTMLElement {
   const row = (item: Item, level: 'h2' | 'h3') => h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
 
   let content: Node[];
-  if (!words.length) content = [h('h1', {}, name(tab)), ...all.filter(x => x.tab === tab).flatMap(x => [row(x, 'h2'), ...(x.after ?? [])])];
+  if (!words.length) content = [h('h1', {}, name(tab)), ...(tab === 'integrations' ? [serviceTabs(s)] : []),
+    ...all.filter(x => x.tab === tab && (!x.service || x.service === currentService())).flatMap(x => [row(x, 'h2'), ...(x.after ?? [])])];
   else {
     const found = all.flatMap(item => {
       const el = row(item, 'h3');
@@ -175,5 +176,5 @@ export function settingsView(): HTMLElement {
         type: 'button', class: 'side-tab', 'data-k': `pane-${id}`, 'aria-current': !words.length && tab === id ? 'page' : undefined,
         onclick: () => go({ tab: id, find: '' }),
       }, icon(glyph), h('span', {}, name(id)))))),
-    h('div', { class: 'page', 'data-scroll': words.length ? 'found' : `settings-${tab}` }, h('div', { class: `settings-col ${full ? 'wide' : ''}` }, ...content)));
+    h('div', { class: 'page', 'data-scroll': words.length ? 'found' : `settings-${tab}${tab === 'integrations' ? `-${currentService()}` : ''}` }, h('div', { class: `settings-col ${full ? 'wide' : ''}` }, ...content)));
 }

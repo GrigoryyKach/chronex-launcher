@@ -32,12 +32,9 @@ function scale(g: GameView): HTMLElement | false {
     ...MARKS.filter(([k]) => g.beat![k] && g.beat![k]! < top).map(([k]) => h('span', { class: 'beat-tick', 'data-k': `tick-${k}`, style: `left:${percent(g.beat![k]!)}` })));
 }
 
-// The keys may be under a long Steam list: bring their row into view.
 function toKeys(): void {
-  go({ view: 'settings', tab: 'integrations', find: '' });
-  const field = document.querySelector<HTMLElement>('[data-k="igdb-id"]');
-  field?.closest('.row')?.scrollIntoView({ block: 'start' });
-  field?.focus({ preventScroll: true });
+  go({ view: 'settings', tab: 'integrations', service: 'igdb', find: '' });
+  focusOn('igdb-id');
 }
 
 export function beatBlock(g: GameView): HTMLElement {

@@ -279,20 +279,57 @@ function blocklist(): Node[] {
   ];
 }
 
-/** A key typed but not saved does not outlive the fields. */
-export function forgetTypedKeys(): void {
-  Object.assign(steam, { key: '', replacing: false, error: '' });
-  forgetTypedSecret();
+interface Service {
+  id: 'steam' | 'igdb'; name: string; note?: Key;
+  connected: (s: AppState) => boolean | undefined; // undefined: not known yet
+  rows: (s: AppState, shown: boolean, onPage: boolean) => { find: Key; title: string; body: Node[]; after?: Node[] }[];
 }
 
+/** The pages of "Integrations". A new service is one more entry here. */
+const SERVICES: Service[] = [
+  {
+    id: 'steam', name: 'Steam',
+    connected: () => { const a = savedAccount(); return account === 'asking' ? undefined : a.hasKey; },
+    // The blocklist belongs to the Steam import only.
+    rows: (_, shown, onPage) => {
+      const list = onPage ? review() : null;
+      return [
+        { find: 'find.steam', title: 'Steam', body: shown ? credentials() : [], after: list ? [list] : [] },
+        { find: 'find.blocklist', title: t('block.title'), body: shown ? blocklist() : [] },
+      ];
+    },
+  },
+  {
+    id: 'igdb', name: 'IGDB', note: 'beat.title',
+    connected: s => s.beat.ready,
+    rows: (s, shown) => [{ find: 'find.igdb', title: t('igdb.title'), body: shown ? beatSettings(s) : [] }],
+  },
+];
+
+export const currentService = () => (SERVICES.find(x => x.id === ui.service) ?? SERVICES[0]).id;
+
+export function serviceTabs(s: AppState): HTMLElement {
+  return h('nav', { class: 'services', 'aria-label': t('svc.label') }, ...SERVICES.map(x => {
+    const on = x.connected(s);
+    return h('button', {
+      type: 'button', class: 'filter', 'data-k': `svc-${x.id}`, 'aria-current': currentService() === x.id ? 'page' : undefined,
+      onclick: () => go({ service: x.id }),
+    }, h('span', {}, x.name), x.note ? h('span', { class: 'muted' }, t(x.note)) : false,
+    on === undefined ? false : h('span', { class: `svc-state ${on ? 'on' : ''}` }, t(on ? 'svc.on' : 'svc.off')));
+  }));
+}
+
+/** A key typed but not saved does not outlive its fields; `visible` names the page on screen, 'all' for the search. */
+export function forgetTypedKeys(visible: string): void {
+  if (visible === 'all') return;
+  if (visible !== 'steam') Object.assign(steam, { key: '', replacing: false, error: '' });
+  if (visible !== 'igdb') forgetTypedSecret();
+}
+
+/** `full`: the integrations tab itself is on screen. Nothing is asked of the core for a row that is not. */
 export function integrationItems(s: AppState, full: boolean) {
-  // Rows are built for the search too; the lists only when the tab itself is shown.
-  // Nothing is asked of the core until the rows are on screen.
-  const shown = full || !!ui.find;
-  const list = full ? review() : null;
-  return [
-    { tab: 'integrations' as const, find: 'find.steam' as Key, title: 'Steam', body: shown ? credentials() : [], after: list ? [list] : [] },
-    { tab: 'integrations' as const, find: 'find.igdb' as Key, title: t('igdb.title'), body: shown ? beatSettings(s) : [] },
-    { tab: 'integrations' as const, find: 'find.blocklist' as Key, title: t('block.title'), body: shown ? blocklist() : [] },
-  ];
+  return SERVICES.flatMap(x => {
+    const onPage = full && currentService() === x.id;
+    return x.rows(s, onPage || !!ui.find, onPage).map(row => ({ ...row, tab: 'integrations' as const, service: x.id }));
+  });
 }

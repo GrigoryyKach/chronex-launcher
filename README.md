@@ -82,7 +82,7 @@ in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the str
 
 ## Steam import and the backup file
 
-Settings, Integrations. Enter your Steam ID and a Web API key (the links there lead to both); the key is kept
+Settings, Integrations, the Steam page. Enter your Steam ID and a Web API key (the links there lead to both); the key is kept
 encrypted on this computer and is sent to Steam only. The list shows the games whose hours differ and the new ones,
 32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist. Profile
 privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
@@ -90,7 +90,7 @@ privacy "Game details" must be Public. Settings, Sync and data saves the backup 
 ## Time to beat
 
 A game's page shows how long the story, the story with extras and everything take, from IGDB, and how far the played
-hours are. It needs your own free Twitch application: Settings, Integrations has the three steps and takes the Client
+hours are. It needs your own free Twitch application: the IGDB page of Settings, Integrations has the three steps and takes the Client
 ID and Client Secret (kept encrypted on this computer, sent to Twitch only). Games are searched in the background by
 Steam ID or exact title; a wrong or missing one is chosen by hand. The times are kept in the library and its backup
 file, so they are shown without a connection too.

@@ -21,6 +21,7 @@ export const ui = {
   day: 0, // the chosen day, 0 = none
   topAll: false,
   tab: 'general', // the settings tab
+  service: '', // the page of "Integrations"; '' is the first one
   find: '', // the settings search
   first: 0, // index of the game the library's page is kept on
   columns: 7, // covers in a row, measured after each draw
@@ -50,6 +51,7 @@ export function readHash(): void {
   ui.reversed = p.has('rev') || ui.reversed;
   ui.first = Number(p.get('from')) || ui.first;
   ui.tab = p.get('tab') ?? ui.tab;
+  ui.service = p.get('service') ?? ui.service;
 }
 
 export function go(patch: Partial<typeof ui>): void {
@@ -60,6 +62,7 @@ export function go(patch: Partial<typeof ui>): void {
   if (ui.view !== 'settings') ui.find = '';
   const p = new URLSearchParams();
   if (ui.view === 'settings') p.set('tab', ui.tab);
+  if (ui.view === 'settings' && ui.tab === 'integrations' && ui.service) p.set('service', ui.service);
   if (ui.view === 'game') p.set('game', ui.selected);
   if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first)); }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);

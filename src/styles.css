@@ -363,6 +363,12 @@ mark { border-radius: 2px; background: var(--action-wash); color: var(--ink); bo
 .beat-pick > :last-child { flex: none; font-size: var(--text-xs); }
 dialog > .search { width: 100%; }
 .beat-legend { margin: var(--space-3) 0; }
+.services { display: flex; gap: var(--space-2); margin-bottom: var(--space-2); }
+.services .filter { gap: var(--space-2); white-space: nowrap; font-size: var(--text-m); }
+.services .filter[aria-current] { background: var(--action-wash); color: var(--ink); border-color: var(--action); }
+.services .muted, .svc-state { font-size: var(--text-xs); }
+.svc-state { color: var(--ink-2); }
+.svc-state.on { color: var(--done); }
 .steps { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-1); }
 .beat-progress progress { width: 320px; max-width: 100%; accent-color: var(--time-ink); }
 .settings-col.wide > .row, .settings-col.wide > h1 { max-width: 712px; }
