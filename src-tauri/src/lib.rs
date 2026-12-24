@@ -6,6 +6,7 @@
 //! - `igdb`, `beat` - time to beat: asked from IGDB, kept in the file and beside it;
 //! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
 //! - `scan`    - finding games in the user's folders;
+//! - `update`  - a newer release on GitHub: checked, downloaded, installed;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
 //! - `shell`   - commands, window and tray.
 //!
@@ -30,6 +31,7 @@ mod shell;
 pub mod stats;
 pub mod steam;
 pub mod sync;
+mod update;
 pub mod watch;
 
 pub use shell::run;

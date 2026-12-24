@@ -89,6 +89,7 @@ export interface Update {
   received: number;
   total: number; // bytes; 0: not known
   error?: string; // 'update_network' | 'update_signature' | 'update_failed'
+  hidden: boolean; // "Later": the notice stays away until the next start or a newer version
 }
 
 export interface AppState {
@@ -197,6 +198,7 @@ export const api = {
   getState: () => call<AppState>('get_state'),
   checkUpdate: () => call<boolean>('check_update'),
   installUpdate: () => call('install_update'),
+  laterUpdate: () => call('later_update'),
   openRelease: () => call('open_release'),
   gameSessions: (gameId: string) => call<SessionView[]>('game_sessions', { gameId }),
   pickFile: () => call<Picked | null>('pick_file'),

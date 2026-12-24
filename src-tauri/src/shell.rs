@@ -14,6 +14,7 @@ use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
 use crate::igdb::{Igdb, IgdbAccount, Times};
 use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamReview};
+use crate::update::{self, UpdateView};
 use crate::{launch, watch};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +52,9 @@ struct SyncStatus {
     next_at: Option<i64>,
 }
 
-struct App {
+pub(crate) struct App {
+    /// A newer version, if one was found.
+    pub(crate) update: update::Updates,
     engine: Mutex<Engine>,
     auth: Auth,
     drive: Drive,
@@ -138,9 +141,15 @@ struct StateView {
     beat: BeatView,
     #[serde(rename = "askNote", skip_serializing_if = "Option::is_none")]
     ask_note: Option<AskNote>,
+    update: Option<UpdateView>,
+    /// Only in the first answer after an update.
+    #[serde(rename = "updatedFrom", skip_serializing_if = "Option::is_none")]
+    updated_from: Option<String>,
 }
 
-fn state_view(app: &App) -> StateView {
+fn state_view(handle: &AppHandle) -> StateView {
+    let app = handle.state::<App>();
+    let update = update::view(handle); // before the engine is locked
     let (account, expired) = app.auth.account();
     let mut engine = app.engine.lock().unwrap();
     let merged = engine.merged();
@@ -153,6 +162,8 @@ fn state_view(app: &App) -> StateView {
         Some(_) => status.last.unwrap_or("idle"),
     };
     StateView {
+        update,
+        updated_from: None,
         version: env!("CARGO_PKG_VERSION"),
         platform: if cfg!(windows) { "windows" } else { "linux" },
         games: engine.games(&merged, &Env::system()),
@@ -185,10 +196,10 @@ fn changed(handle: &AppHandle) {
     search_times(handle, false);
 }
 
-fn refresh(handle: &AppHandle) {
+pub(crate) fn refresh(handle: &AppHandle) {
     let app = handle.state::<App>();
     if handle.get_webview_window("main").is_some() {
-        let _ = handle.emit("state", &state_view(&app));
+        let _ = handle.emit("state", &state_view(handle));
     } else {
         // Earned with no window: dated now, and announced when there is one.
         let mut engine = app.engine.lock().unwrap();
@@ -334,6 +345,7 @@ fn game_page(id: &str) -> String {
 /// on the page of `game` if one is given.
 /// Not to be called on the main thread: creating a window there deadlocks on Windows.
 fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
+    update::check_if_stale(handle);
     let Some(mut config) = handle.config().app.windows.first().cloned() else { return };
     if let Some(game) = game {
         config.url = WebviewUrl::App(game_page(game).into());
@@ -372,6 +384,7 @@ fn open_window(handle: &AppHandle) {
     let handle = handle.clone();
     std::thread::spawn(move || match handle.get_webview_window("main") {
         Some(window) => {
+            update::check_if_stale(&handle);
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
@@ -425,13 +438,32 @@ fn put_away(handle: &AppHandle) {
     app.put_away.store(true, Ordering::SeqCst);
 }
 
-fn quit(handle: &AppHandle) {
+/// What must be on disk before the program ends.
+pub(crate) fn before_exit(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
         save_bounds(&window);
     }
     // A running timer is in watch.json and goes on at the next start.
     handle.state::<App>().engine.lock().unwrap().watcher.save();
+}
+
+fn quit(handle: &AppHandle) {
+    before_exit(handle);
     handle.exit(0);
+}
+
+/// A game or a timer is on: not the time to close the launcher for an update.
+pub(crate) fn playing(handle: &AppHandle) -> bool {
+    let app = handle.state::<App>();
+    let engine = app.engine.lock().unwrap();
+    engine.watcher.timer.is_some() || engine.watcher.lingering()
+}
+
+pub(crate) fn restore_tray(handle: &AppHandle) {
+    if handle.tray_by_id("main").is_none() {
+        handle.state::<App>().tray.lock().unwrap().0.clear(); // the menu is built anew
+        let _ = build_tray(handle);
+    }
 }
 
 // ───────────────────────── tray ─────────────────────────
@@ -862,6 +894,8 @@ fn with<T>(handle: &AppHandle, f: impl FnOnce(&mut Engine) -> T) -> T {
 
 #[tauri::command]
 async fn get_state(handle: AppHandle, app: State<'_, App>) -> CmdResult<StateView> {
+    let mut view = state_view(&handle);
+    view.updated_from = update::updated_from(&handle);
     let queued = std::mem::take(&mut *app.queued.lock().unwrap());
     if !queued.is_empty() {
         tauri::async_runtime::spawn(async move {
@@ -871,7 +905,7 @@ async fn get_state(handle: AppHandle, app: State<'_, App>) -> CmdResult<StateVie
             }
         });
     }
-    Ok(state_view(&app))
+    Ok(view)
 }
 
 #[tauri::command]
@@ -1330,6 +1364,27 @@ async fn open_site() -> CmdResult {
 }
 
 #[tauri::command]
+async fn check_update(handle: AppHandle) -> CmdResult<bool> {
+    update::check(&handle, true).await
+}
+
+#[tauri::command]
+async fn install_update(handle: AppHandle) -> CmdResult {
+    update::install(&handle)
+}
+
+#[tauri::command]
+async fn later_update(handle: AppHandle) -> CmdResult {
+    update::later(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+async fn open_release() -> CmdResult {
+    launch::open(update::RELEASE_PAGE)
+}
+
+#[tauri::command]
 async fn open_support() -> CmdResult {
     launch::open(SUPPORT_URL)
 }
@@ -1345,6 +1400,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // For "Paste" in the launcher's own menu: the page may only read text (see capabilities).
         .plugin(tauri_plugin_clipboard_manager::init());
     #[cfg(target_os = "linux")]
@@ -1358,7 +1414,8 @@ pub fn run() {
             achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
             export_backup, reveal_backup, game_detail, set_note, note_asked, game_stats, recap_years, recap, cover_image, save_recap, open_steam_help,
             igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb,
-            add_scan_folder, remove_scan_folder, scan, stop_scan
+            add_scan_folder, remove_scan_folder, scan, stop_scan,
+            check_update, install_update, later_update, open_release
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
@@ -1380,6 +1437,7 @@ pub fn run() {
                 beat: Default::default(),
                 scan: Default::default(),
                 saved_backup: Default::default(),
+                update: Default::default(),
                 sync_lock: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
                 put_away: Default::default(),
@@ -1390,7 +1448,9 @@ pub fn run() {
             let handle = tauri_app.handle().clone();
             build_tray(&handle)?;
             autostart::refresh();
-            if !autostart::in_tray(std::env::args()) {
+            // After an update the window opens even if the program had been started in the tray.
+            let updated = update::start(&handle);
+            if updated || !autostart::in_tray(std::env::args()) {
                 create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
             }
             tauri::async_runtime::spawn({

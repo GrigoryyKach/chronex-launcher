@@ -8,12 +8,11 @@ import { t } from '../i18n.ts';
 import { errorText, render, run } from '../store.ts';
 import { button } from './bits.ts';
 
-let later = false; // "Later": the notice stays away until the next launch
 let checking = false;
 let answer = ''; // what the last "Check for updates" came to, when there is nothing to offer
 
 const playing = (s: AppState) => !!s.timer;
-const install = () => { later = false; render(); void run(api.installUpdate()); };
+const install = () => void run(api.installUpdate());
 const openPage = () => void run(api.openRelease());
 
 async function check(): Promise<void> {
@@ -22,7 +21,6 @@ async function check(): Promise<void> {
   render();
   try {
     if (!(await api.checkUpdate())) answer = t('update.latest');
-    else later = false;
   } catch (e) {
     answer = `${t('update.notChecked')} ${errorText(e)}`;
   }
@@ -54,13 +52,13 @@ function parts(s: AppState, u: Update, at: 'update' | 'about') {
 
 export function updatePlate(s: AppState): HTMLElement | null {
   const u = s.update;
-  if (!u || later) return null;
+  if (!u || u.hidden) return null;
   const { said, bar, wait, actions } = parts(s, u, 'update');
   return h('aside', { class: 'update-plate', 'data-k': 'update-plate', 'aria-label': t('update.label') },
     icon(u.error ? icons.alert : icons.download),
     h('div', { class: 'update-text' }, h('p', { role: 'status' }, said), bar, wait),
     actions.length > 0 && h('div', { class: 'update-actions' }, ...actions,
-      button('update-later', t('update.later'), () => { later = true; render(); }, { cls: 'ghost' })));
+      button('update-later', t('update.later'), () => void run(api.laterUpdate()), { cls: 'ghost' })));
 }
 
 export function aboutUpdate(s: AppState): (Node | false)[] {

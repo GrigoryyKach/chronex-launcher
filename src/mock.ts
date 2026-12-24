@@ -245,7 +245,7 @@ function unlock(...ids: string[]): void {
 function newer(): Update | null {
   const how = params.get('update');
   if (!how || how === 'updated') return null;
-  const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000 };
+  const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
   if (how === 'error') u.error = 'update_network';
@@ -414,12 +414,14 @@ const commands: Record<string, (a: any) => unknown> = {
   // Nothing newer unless ?update= says so; ?fail=check_update:update_network.
   check_update: async () => {
     await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    if (state.update) state.update.hidden = false;
+    emit();
     return !!state.update;
   },
   install_update: () => {
     const u = state.update!;
     if (state.timer) throw 'playing';
-    Object.assign(u, { phase: 'downloading', received: 0, error: undefined });
+    Object.assign(u, { phase: 'downloading', received: 0, error: undefined, hidden: false });
     const step = () => {
       u.received = Math.min(u.total, u.received + u.total / 4);
       if (u.received === u.total) u.phase = 'installing';
@@ -427,6 +429,10 @@ const commands: Record<string, (a: any) => unknown> = {
       emit();
     };
     setTimeout(step, params.has('slow') ? 1500 : 250);
+  },
+  later_update: () => {
+    state.update!.hidden = true;
+    emit();
   },
   open_release: () => {},
   game_detail: ({ gameId }) => {
