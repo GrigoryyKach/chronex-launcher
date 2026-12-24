@@ -258,7 +258,7 @@ function unlock(...ids: string[]): void {
 function newer(): Update | null {
   const how = params.get('update');
   if (!how || how === 'updated' || how === 'off') return null;
-  const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
+  const u: Update = { version: '0.9.9', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
   if (how === 'error') u.error = 'update_network';
