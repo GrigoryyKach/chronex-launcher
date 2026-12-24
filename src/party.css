@@ -282,6 +282,26 @@ dialog.finish { background: var(--void); }
 .ach-bar > span { display: block; height: 100%; background: color-mix(in srgb, var(--r) 75%, var(--line)); transform-origin: left; }
 .ach.flash { animation: ach-flash 1.2s var(--ease) 2; }
 @keyframes ach-flash { 30% { box-shadow: 0 0 0 3px var(--r), 0 0 36px color-mix(in srgb, var(--r) 60%, transparent); } }
+/* the nearest to being earned: five in a row from 960 */
+.ach-closest { display: flex; flex-direction: column; gap: var(--space-2); }
+.ach-closest > h2 { font: 600 var(--text-l) var(--font-display); }
+.ach-nears { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ach-near { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; align-content: start; gap: var(--space-1) var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--r) 35%, var(--line)); border-radius: var(--radius-l); background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--r) 14%, var(--panel)), var(--panel) 70%); }
+.ach-near > .medal { --size: 40px; align-self: center; }
+.ach-near h3 { align-self: center; margin: 0; font: 600 var(--text-s)/1.25 var(--font-display); overflow-wrap: anywhere; }
+.ach-near h3, .ach-near .ach-how { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ach-near .ach-how { grid-column: 1 / -1; margin: 0; font-size: var(--text-xs); line-height: 1.35; }
+.ach-near .ach-bar { grid-column: 1 / -1; background: var(--line); }
+.ach-near .ach-when { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--space-2); margin: 0; font-size: var(--text-xs); }
+.ach-near .ach-when b { margin-left: auto; color: var(--r); }
+/* the light under the pointer: moved and shown by the script alone */
+.ach > .ach-glare, .ach-near > .ach-glare { position: absolute; inset: 0; grid-area: auto; overflow: hidden; border-radius: inherit; pointer-events: none; }
+/* the card under the pointer lies over its neighbours, on layers of its own while it moves */
+.ach:hover, .ach-near:hover { z-index: 2; will-change: transform; }
+.ach:hover > .medal, .ach-near:hover > .medal { will-change: translate, scale; }
+.ach:hover > .ach-glare > i, .ach-near:hover > .ach-glare > i { will-change: transform, opacity; }
+.ach-glare > i { position: absolute; left: -130px; top: -130px; width: 260px; height: 260px; opacity: 0; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 13%, transparent), transparent); }
+@media (max-width: 720px) { .ach-nears { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
 .ach-none { padding: var(--space-6) 0; text-align: center; color: var(--ink-2); }
 /* only the two highest answer the pointer */
 .ach.earned:is(.r-epic, .r-legendary) > .medal { transition: transform 300ms var(--ease); }
