@@ -23,12 +23,12 @@ export const CSS = `
 .cxg-btn.cxg-main { background: var(--action, #4f8ef7); border-color: transparent; color: var(--action-ink, #0d1117); min-width: 124px; }
 .cxg-btn.cxg-icon { padding: 0; }
 .cxg-card { position: absolute; z-index: 3; left: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 24px); padding: 18px 28px; border: 1px solid var(--line-hi, #3a414c); border-radius: 16px; background: color-mix(in srgb, var(--panel, #161b22) 96%, transparent); box-shadow: 0 24px 70px #000c; text-align: center; font-family: var(--font-body, 'Onest', system-ui, sans-serif); color: var(--ink, #e6edf3); animation: cxg-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.cxg-card p { margin: 0; }
+.cxg-card p { margin: 0; color: inherit; }
 .cxg-card .cxg-title { font: 600 20px var(--font-display, 'Tektur', system-ui, sans-serif); }
 .cxg-card .cxg-record { color: var(--gold, #f5c518); font-weight: 600; }
 .cxg-card .cxg-line { color: var(--ink-soft, #c3ccd6); font-size: 14px; }
 .cxg-card .cxg-btn { margin-top: 8px; }
-.cxg-toast { position: absolute; z-index: 4; right: 16px; bottom: 44px; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 16px 10px 10px; border: 1px solid var(--rare, #4f9dff); border-radius: 12px; background: var(--panel, #161b22); box-shadow: 0 16px 40px #000a, 0 0 28px color-mix(in srgb, var(--tone, #4f9dff) 35%, transparent); font-family: var(--font-body, 'Onest', system-ui, sans-serif); color: var(--ink, #e6edf3); pointer-events: none; animation: cxg-toast 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; border-color: var(--tone, #4f9dff); }
+.cxg-toast { position: absolute; z-index: 4; left: 50%; translate: -50% 0; width: max-content; bottom: 112px; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 10px 16px 10px 10px; border: 1px solid var(--rare, #4f9dff); border-radius: 12px; background: var(--panel, #161b22); box-shadow: 0 16px 40px #000a, 0 0 28px color-mix(in srgb, var(--tone, #4f9dff) 35%, transparent); font-family: var(--font-body, 'Onest', system-ui, sans-serif); color: var(--ink, #e6edf3); pointer-events: none; animation: cxg-toast 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; border-color: var(--tone, #4f9dff); }
 .cxg-toast b { display: grid; place-items: center; width: 40px; height: 40px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: var(--tone, #4f9dff); color: var(--paper, #0f1115); }
 .cxg-toast b svg { width: 20px; height: 20px; }
 .cxg-toast small { display: block; font-size: 11px; color: var(--tone, #4f9dff); }
@@ -37,6 +37,7 @@ export const CSS = `
 .cxg-pad button { position: absolute; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, var(--mark-b, #8162fe) 55%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--paper, #0f1115) 62%, transparent); color: var(--mark-a, #2eb6fe); touch-action: none; user-select: none; -webkit-user-select: none; }
 .cxg-pad button:active { background: color-mix(in srgb, var(--mark-b, #8162fe) 45%, transparent); color: var(--ink, #e6edf3); }
 .cxg-pad svg { width: 30px; height: 30px; fill: currentColor; }
+.cxg-pad svg .cxg-way { fill: none; stroke: var(--paper, #0f1115); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .cxg-pad [data-k='game-up'] { left: 56px; top: 0; }
 .cxg-pad [data-k='game-left'] { left: 0; top: 56px; }
 .cxg-pad [data-k='game-right'] { right: 0; top: 56px; }
@@ -53,7 +54,6 @@ export const CSS = `
   .cxg-btn { padding: 0 10px; font-size: 14px; }
   .cxg-btn.cxg-main { min-width: 108px; }
   .cxg-btn.cxg-icon { padding: 0; }
-  .cxg-toast { right: 8px; bottom: auto; top: 50%; }
 }
 @media (max-height: 520px) { .cxg-legend { display: none; } .cxg-hud { bottom: 12px; } }
 @keyframes cxg-in { from { opacity: 0; scale: 0.9; } }

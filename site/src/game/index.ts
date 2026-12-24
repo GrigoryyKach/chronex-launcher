@@ -16,12 +16,12 @@ interface Spark { x: number; y: number; vx: number; vy: number; age: number; lif
 
 const RECORD = 'chronex-game-record';
 const KEYS: Record<string, Dir> = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3 };
-// the four big arrows of the Chronex mark, as a pad
+// the four big arrows of the Chronex mark, as a pad; they point to the middle, so each carries a small sign of its way
 const PAD = [
-  ['M16 10.8036L12.4444 7.248V0H19.5556V7.248Z', '10 -1 12 13'],
-  ['M24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556Z', '20 10 13 12'],
-  ['M12.4444 32V24.752L16 21.1964L19.5556 24.752V32Z', '10 20 12 13'],
-  ['M0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556Z', '-1 10 13 12'],
+  ['M16 10.8036L12.4444 7.248V0H19.5556V7.248Z', '10 -1 12 13', 'M14 5.5 16 3.5 18 5.5'],
+  ['M24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556Z', '20 10 13 12', 'M26.5 14 28.5 16 26.5 18'],
+  ['M12.4444 32V24.752L16 21.1964L19.5556 24.752V32Z', '10 20 12 13', 'M14 26.5 16 28.5 18 26.5'],
+  ['M0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556Z', '-1 10 13 12', 'M5.5 14 3.5 16 5.5 18'],
 ] as const;
 
 const store = {
@@ -42,7 +42,8 @@ const mix = (a: string, b: string, t: number) => {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`;
 };
 
-export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?: HTMLElement }): { destroy(): void } {
+/** `peek` is for the tests: what is on the field right now. */
+export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?: HTMLElement }): { destroy(): void; peek(): { mode: Mode; game: Game } } {
   const { texts, clear } = options;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const off = new AbortController();
@@ -88,13 +89,13 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   const hud = el('div', 'cxg-hud', legend, el('div', 'cxg-bar',
     el('dl', 'cxg-stats', stat(texts.session, clock), stat(texts.streak, streak), stat(texts.best, best)),
     el('div', 'cxg-buttons', main, mute)));
-  const pad = el('div', 'cxg-pad', ...PAD.map(([d, box], i) => {
+  const pad = el('div', 'cxg-pad', ...PAD.map(([d, box, way], i) => {
     const k = ['up', 'right', 'down', 'left'][i] as 'up' | 'right' | 'down' | 'left';
     const b = el('button');
     b.type = 'button';
     b.dataset.k = `game-${k}`;
     b.setAttribute('aria-label', texts[k]);
-    b.innerHTML = `<svg viewBox="${box}" aria-hidden="true"><path d="${d}"/></svg>`;
+    b.innerHTML = `<svg viewBox="${box}" aria-hidden="true"><path d="${d}"/><path class="cxg-way" d="${way}"/></svg>`;
     // on touching, not on letting go; a click from a keyboard still works
     on(b, 'pointerdown', (e: PointerEvent) => { e.preventDefault(); press(i as Dir); });
     on(b, 'click', (e: MouseEvent) => { if (!e.detail) press(i as Dir); });
@@ -112,7 +113,7 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   let board: Board = { cols: 0, rows: 0, blocked: new Uint8Array() };
   let pitch = 32, side = 28, ox = 0, oy = 0, width = 0, height = 0, dpr = 1;
   let prev: number[] = []; // where each part of the streak was before the last step
-  let since = 0, graced = false, shake = 0, flash = 0, clockShown = '';
+  let since = 0, graced = false, shake = 0, flash = 0, clockShown = '', died = 0;
   let waves: Wave[] = [], sparks: Spark[] = [];
   let card: HTMLElement | null = null;
   let reached = new Set<string>();
@@ -335,6 +336,8 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
       ...(fresh ? [el('p', 'cxg-record', texts.record)] : []),
       el('p', 'cxg-line', `${time} · ${texts.streak}: ${plural(texts.days, length)} · ${texts.best}: ${plural(texts.days, record)}`), again);
     status.textContent = `${texts.saved}. ${card.querySelector('.cxg-line')!.textContent}`;
+    died = performance.now();
+    host.querySelector('.cxg-toast')?.remove();
     setMode('over');
     host.append(card);
     place();
@@ -352,6 +355,8 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
     t.setAttribute('role', 'status');
     on(t, 'animationend', () => t.remove());
     host.append(t);
+    // just above the bar, where the legend stands: no streak runs there
+    t.style.bottom = `${host.getBoundingClientRect().bottom - hud.querySelector('.cxg-bar')!.getBoundingClientRect().top + 6}px`;
     sound.milestone();
   }
 
@@ -565,6 +570,9 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
     } else if (mode === 'pause') {
       // the arrows scroll the page again; Esc and Enter on the field take it back
       if (e.code === 'Escape' || e.code === 'Enter' && here) { e.preventDefault(); if (!e.repeat) resume(); }
+    } else if (mode === 'over' && dir !== undefined && performance.now() - died < 900) {
+      // keys still being pressed as the game ends must not throw the page down
+      e.preventDefault();
     } else if (here && (dir !== undefined || e.code === 'Enter')) {
       e.preventDefault();
       if (!e.repeat) play(dir);
@@ -604,6 +612,7 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   layout();
 
   return {
+    peek: () => ({ mode, game }),
     destroy() {
       off.abort();
       cancelAnimationFrame(frame);
