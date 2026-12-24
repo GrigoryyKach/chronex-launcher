@@ -4,6 +4,7 @@
 
 use crate::auth::{Account, Auth, Endpoints, TokenError};
 use crate::data::{self, now_ms};
+use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
 use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
 use crate::stats::{Dashboard, GameHours};
@@ -71,6 +72,7 @@ struct StateView {
     platform: &'static str,
     games: Vec<GameView>,
     level: LevelView,
+    achievements: Summary,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -92,6 +94,7 @@ fn state_view(app: &App) -> StateView {
         platform: if cfg!(windows) { "windows" } else { "linux" },
         games: engine.games(&merged, &Env::system()),
         level: engine.level(&merged),
+        achievements: engine.achievement_summary(&merged),
         timer: engine.timer(),
         sync: SyncView {
             configured: app.auth.configured(),
@@ -111,6 +114,11 @@ fn changed(handle: &AppHandle) {
     let app = handle.state::<App>();
     if handle.get_webview_window("main").is_some() {
         let _ = handle.emit("state", &state_view(&app));
+    } else {
+        // Earned with no window: dated now, and announced when there is one.
+        let mut engine = app.engine.lock().unwrap();
+        let merged = engine.merged();
+        engine.achievements(&merged);
     }
     update_tray(handle);
 }
@@ -693,6 +701,19 @@ async fn delete_game(handle: AppHandle, game_id: String) -> CmdResult {
 }
 
 #[tauri::command]
+async fn achievements(app: State<'_, App>) -> CmdResult<Vec<Achievement>> {
+    let mut engine = app.engine.lock().unwrap();
+    let merged = engine.merged();
+    Ok(engine.achievements(&merged))
+}
+
+#[tauri::command]
+async fn achievements_seen(handle: AppHandle, ids: Vec<String>) -> CmdResult {
+    with(&handle, |e| e.achievements_seen(&ids));
+    Ok(())
+}
+
+#[tauri::command]
 async fn level_seen(handle: AppHandle) -> CmdResult {
     with(&handle, Engine::level_seen);
     Ok(())
@@ -837,7 +858,8 @@ pub fn run() {
             get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
-            delete_session, delete_game, level_seen
+            delete_session, delete_game, level_seen,
+            achievements, achievements_seen
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();

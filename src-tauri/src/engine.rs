@@ -3,6 +3,7 @@
 
 use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
+use crate::achievements::{self, Achievement, Book, Summary};
 use crate::level::{self, Celebrate, LevelView};
 use crate::library::{self as lib, Change, Delta, Op};
 use crate::stats::{self, Dashboard, GameHours};
@@ -219,6 +220,8 @@ pub struct Engine {
     pub watcher: Watcher,
     launch: BTreeMap<String, Binding>,
     shown: Shown,
+    /// `achievements.json`; none until the library has had a game.
+    book: Option<Book>,
     /// Files returned by the system dialog during this run: the page can only name them by token.
     picked: HashMap<String, PathBuf>,
     launching: bool,
@@ -275,6 +278,7 @@ impl Engine {
             settings: data::read_json(&dir.join("settings.json"))?.unwrap_or_default(),
             launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
             shown: data::read_json(&dir.join("level.json"))?.unwrap_or_default(),
+            book: data::read_json(&dir.join("achievements.json"))?,
             watcher: Watcher::load(dir.join("watch.json"), sys)?,
             dir,
             picked: HashMap::new(),
@@ -411,6 +415,42 @@ impl Engine {
     pub fn game_sessions(&self, game_id: &str) -> Vec<SessionView> {
         let merged = self.merged();
         self.sessions(&merged, |s| lib::str_of(s, "gameId") == game_id)
+    }
+
+    /// Awards what `merged` has earned and returns all achievements.
+    pub fn achievements(&mut self, merged: &Value) -> Vec<Achievement> {
+        let now = self.watcher.now();
+        let values = achievements::values(merged, now);
+        if achievements::update(&mut self.book, &values, !lib::list(merged, "games").is_empty(), now) {
+            self.save_book();
+        }
+        achievements::list(self.book.as_ref(), &values)
+    }
+
+    pub fn achievement_summary(&mut self, merged: &Value) -> Summary {
+        let all = self.achievements(merged);
+        let fresh = self.book.as_ref().map_or(&[][..], |b| &b.fresh);
+        Summary {
+            earned: all.iter().filter(|a| a.earned).count(),
+            total: all.len(),
+            currency: achievements::currency(merged),
+            fresh: all.into_iter().filter(|a| fresh.contains(&a.id)).collect(),
+        }
+    }
+
+    /// The user has been shown these.
+    pub fn achievements_seen(&mut self, ids: &[String]) {
+        let Some(book) = &mut self.book else { return };
+        let before = book.fresh.len();
+        book.fresh.retain(|id| !ids.contains(id));
+        if book.fresh.len() != before {
+            self.save_book();
+        }
+    }
+
+    fn save_book(&self) {
+        // Not written: the worst is a trophy announced twice.
+        let _ = data::write_json(&self.dir.join("achievements.json"), &self.book);
     }
 
     /// The level of `merged` and what there is to congratulate on.
@@ -974,14 +1014,14 @@ impl Engine {
             data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
         }
         // The library goes last: without it nothing is left that could be sent or reported as missing.
-        for name in ["level.json", "sync.json", "ops.json", "library.json"] {
+        for name in ["achievements.json", "level.json", "sync.json", "ops.json", "library.json"] {
             match std::fs::remove_file(self.dir.join(name)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err("failed"),
                 _ => {}
             }
         }
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
-        self.shown = Shown::default();
+        (self.shown, self.book) = (Shown::default(), None);
         self.ops.clear();
         self.generation += 1;
         self.watcher.sync(None);

@@ -120,8 +120,20 @@ fn add<'a>(sums: &mut Vec<(&'a str, f64)>, id: &'a str, hours: f64) {
     }
 }
 
-/// `calculateStreak` of the site: (current, longest).
-fn streak(sessions: &[Session], now: i64) -> (u32, u32) {
+#[derive(Default)]
+pub struct Streak {
+    pub current: u32,
+    pub longest: u32,
+    /// Days a freeze was spent on.
+    pub frozen: u32,
+}
+
+pub fn streak_of(merged: &Value, now: i64) -> Streak {
+    streak(&sessions(merged), now)
+}
+
+/// `calculateStreak` of the site.
+fn streak(sessions: &[Session], now: i64) -> Streak {
     let mut totals: HashMap<NaiveDate, f64> = HashMap::new();
     for s in sessions {
         let Some(end) = s.saved_at.or(s.date) else { continue };
@@ -137,8 +149,8 @@ fn streak(sessions: &[Session], now: i64) -> (u32, u32) {
         }
     }
     let today = local(now).date_naive();
-    let Some(mut day) = totals.keys().min().copied() else { return (0, 0) };
-    let (mut current, mut longest, mut freezes) = (0, 0, 0);
+    let Some(mut day) = totals.keys().min().copied() else { return Streak::default() };
+    let (mut current, mut longest, mut freezes, mut frozen) = (0, 0, 0, 0);
     while day <= today {
         let active = totals.get(&day).copied().unwrap_or(0.0) >= STREAK_MIN_HOURS;
         if day == today && !active {
@@ -151,13 +163,14 @@ fn streak(sessions: &[Session], now: i64) -> (u32, u32) {
             }
         } else if freezes > 0 {
             freezes -= 1;
+            frozen += 1;
         } else {
             current = 0;
         }
         longest = longest.max(current);
         day = day + Days::new(1);
     }
-    (current, longest)
+    Streak { current, longest, frozen }
 }
 
 fn hours_of_day(sessions: &[Session]) -> [f64; 24] {
@@ -221,15 +234,15 @@ pub fn dashboard(merged: &Value, now: i64, recent: Vec<SessionView>) -> Dashboar
     }
     let playtime: Vec<(&str, f64)> = games.iter().map(|g| (lib::str_of(g, "id"), lib::num_of(g, "totalPlaytimeDecimal").unwrap_or(0.0))).collect();
     let unique = |keep: &dyn Fn(&Value) -> bool| acts.iter().filter(|a| keep(a)).map(|a| lib::str_of(a, "gameId")).collect::<HashSet<_>>().len();
-    let (current, best) = streak(&sessions, now);
+    let streak = streak(&sessions, now);
 
     Dashboard {
         week: sum(&|d| d >= monday && d < next_monday),
         prev_week: sum(&|d| d >= last_monday && d < monday),
         year: sum(&|d| d.year() == today.year()),
         total: playtime.iter().fold(0.0, |a, (_, h)| a + h),
-        streak: current,
-        best_streak: best,
+        streak: streak.current,
+        best_streak: streak.longest,
         done_this_year: unique(&|a| lib::str_of(a, "status") == "DONE" && lib::year_month(a).0 == i64::from(today.year())),
         platinum: unique(&|a| a.get("hasPlatinum").and_then(Value::as_bool) == Some(true)),
         most_played: MostPlayed { all: top(playtime), year: top(this_year) },

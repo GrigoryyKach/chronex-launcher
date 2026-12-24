@@ -8,6 +8,7 @@
 //!
 //! Errors returned to the page are codes; the page translates them.
 
+pub mod achievements;
 pub mod auth;
 pub mod data;
 pub mod engine;
