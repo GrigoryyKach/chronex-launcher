@@ -241,10 +241,10 @@ function unlock(...ids: string[]): void {
   state.achievements = summary([...state.achievements.fresh, ...list]);
 }
 
-// ?update=ready|page|downloading|installing|error|playing|updated
+// ?update=ready|page|downloading|installing|error|playing|updated|off (a build without a key)
 function newer(): Update | null {
   const how = params.get('update');
-  if (!how || how === 'updated') return null;
+  if (!how || how === 'updated' || how === 'off') return null;
   const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
@@ -414,6 +414,7 @@ const commands: Record<string, (a: any) => unknown> = {
   // Nothing newer unless ?update= says so; ?fail=check_update:update_network.
   check_update: async () => {
     await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    if (params.get('update') === 'off') throw 'update_off';
     if (state.update) state.update.hidden = false;
     emit();
     return !!state.update;

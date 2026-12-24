@@ -132,7 +132,7 @@ async fn ask(handle: &AppHandle) -> Result<Option<Update>, Error> {
 /// Looks for a newer version; true if there is one. `asked`: by the button, which also ends "Later".
 pub async fn check(handle: &AppHandle, asked: bool) -> Result<bool, &'static str> {
     if !enabled(handle) {
-        return Ok(false);
+        return Err("update_off"); // it never looked: not the same as "nothing newer"
     }
     with(handle, |s| s.checked = Some(Instant::now()));
     let found = ask(handle).await.map_err(|_| "update_network")?;

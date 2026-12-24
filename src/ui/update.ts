@@ -22,7 +22,7 @@ async function check(): Promise<void> {
   try {
     if (!(await api.checkUpdate())) answer = t('update.latest');
   } catch (e) {
-    answer = `${t('update.notChecked')} ${errorText(e)}`;
+    answer = e === 'update_off' ? errorText(e) : `${t('update.notChecked')} ${errorText(e)}`;
   }
   checking = false;
   render();
