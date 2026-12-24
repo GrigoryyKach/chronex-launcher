@@ -525,7 +525,7 @@ const commands: Record<string, (a: any) => unknown> = {
     Object.assign(state.sync, { account: null, phase: 'off', pending: 0, missing: [], lastSyncAt: undefined, error: undefined });
   },
   resolve_missing: () => { state.sync.missing = []; },
-  set_settings: ({ settings }) => { state.settings = settings; },
+  set_settings: ({ settings }) => { state.settings = { ...settings, scanFolders: state.settings.scanFolders }; },
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
