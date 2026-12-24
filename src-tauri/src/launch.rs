@@ -4,6 +4,20 @@ use crate::engine::Plan;
 use crate::folder;
 use std::path::{Path, PathBuf};
 
+/// Shows a file in its folder (Linux: the folder).
+pub fn reveal(path: &Path) -> Result<(), &'static str> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Explorer reads its own command line: the path is quoted, not the whole argument.
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn().map(drop).map_err(|_| "failed")
+    }
+    #[cfg(not(windows))]
+    {
+        open(&path.parent().ok_or("failed")?.to_string_lossy())
+    }
+}
+
 #[cfg(windows)]
 mod win {
     use std::path::{Path, PathBuf};

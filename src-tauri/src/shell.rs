@@ -10,6 +10,7 @@ use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionVie
 use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
+use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamReview};
 use crate::{launch, watch};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +24,9 @@ use tauri_plugin_notification::NotificationExt;
 
 const SITE_URL: &str = "https://mychronex.vercel.app";
 const SUPPORT_URL: &str = "https://donatello.to/MicsGame";
+/// Where the site sends for the Steam ID and the Web API key.
+const STEAM_ID_URL: &str = "https://steamid.xyz/";
+const STEAM_KEY_URL: &str = "https://steamcommunity.com/dev/apikey";
 const SYNC_AFTER_CHANGE_MS: i64 = 5_000;
 const SYNC_ON_FOCUS_MS: i64 = 5 * 60_000;
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
@@ -41,6 +45,11 @@ struct App {
     engine: Mutex<Engine>,
     auth: Auth,
     drive: Drive,
+    steam: Steam,
+    /// Held while Steam is asked: one question at a time.
+    steam_lock: tokio::sync::Mutex<()>,
+    /// The last backup file saved, for "show in folder".
+    saved_backup: Mutex<Option<std::path::PathBuf>>,
     sync_lock: tokio::sync::Mutex<()>,
     status: Mutex<SyncStatus>,
     /// The window was put away for a game: bring it back when the game closes.
@@ -870,6 +879,79 @@ async fn set_currency(handle: AppHandle, currency: String) -> CmdResult {
 }
 
 #[tauri::command]
+async fn steam_account(app: State<'_, App>) -> CmdResult<SteamAccount> {
+    Ok(app.steam.account().await)
+}
+
+#[tauri::command]
+async fn steam_fetch(app: State<'_, App>, steam_id: String, key: Option<String>) -> CmdResult<SteamReview> {
+    let _asking = app.steam_lock.try_lock().map_err(|_| "busy")?;
+    let games = app.steam.fetch(&steam_id, key.as_deref()).await?;
+    Ok(app.engine.lock().unwrap().steam_review(games))
+}
+
+#[tauri::command]
+async fn steam_import(handle: AppHandle, choices: Vec<SteamChoice>) -> CmdResult<Imported> {
+    with(&handle, |e| e.steam_import(&choices))
+}
+
+#[tauri::command]
+async fn steam_forget(app: State<'_, App>) -> CmdResult {
+    let _asking = app.steam_lock.lock().await;
+    app.steam.forget().await;
+    app.engine.lock().unwrap().steam_forget();
+    Ok(())
+}
+
+#[tauri::command]
+async fn blocklist(app: State<'_, App>) -> CmdResult<Vec<Blocked>> {
+    Ok(app.engine.lock().unwrap().blocklist())
+}
+
+#[tauri::command]
+async fn steam_block(handle: AppHandle, appid: u64, name: String) -> CmdResult {
+    with(&handle, |e| e.set_blocked(&[Blocked { appid, name }], true))
+}
+
+#[tauri::command]
+async fn steam_unblock(handle: AppHandle, appid: u64) -> CmdResult {
+    with(&handle, |e| e.set_blocked(&[Blocked { appid, name: String::new() }], false))
+}
+
+#[tauri::command]
+async fn clear_blocklist(handle: AppHandle) -> CmdResult {
+    with(&handle, Engine::clear_blocklist)
+}
+
+#[tauri::command]
+async fn export_backup(app: State<'_, App>) -> CmdResult<String> {
+    // A test copy keeps its files to itself.
+    let folder = match std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").filter(|v| !v.is_empty()) {
+        Some(_) => data::data_dir().join("downloads"),
+        None => dirs::download_dir().or_else(dirs::home_dir).ok_or("failed")?,
+    };
+    let path = app.engine.lock().unwrap().export_backup(&folder).map_err(|_| "failed")?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    *app.saved_backup.lock().unwrap() = Some(path);
+    Ok(name)
+}
+
+#[tauri::command]
+async fn reveal_backup(app: State<'_, App>) -> CmdResult {
+    let path = app.saved_backup.lock().unwrap().clone().filter(|p| p.exists()).ok_or("missing")?;
+    launch::reveal(&path)
+}
+
+#[tauri::command]
+async fn open_steam_help(which: String) -> CmdResult {
+    launch::open(match which.as_str() {
+        "id" => STEAM_ID_URL,
+        "key" => STEAM_KEY_URL,
+        _ => return Err("failed"),
+    })
+}
+
+#[tauri::command]
 async fn open_data_folder(app: State<'_, App>) -> CmdResult {
     let dir = app.engine.lock().unwrap().dir().to_string_lossy().into_owned();
     launch::open(&dir)
@@ -901,7 +983,8 @@ pub fn run() {
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
             delete_session, delete_game, level_seen,
-            achievements, achievements_seen, streak_days, set_currency
+            achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
+            export_backup, reveal_backup, open_steam_help
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
@@ -917,6 +1000,9 @@ pub fn run() {
                 engine: Mutex::new(engine),
                 auth,
                 drive: Drive::google(),
+                steam: Steam::system(data::data_dir()),
+                steam_lock: Default::default(),
+                saved_backup: Default::default(),
                 sync_lock: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
                 put_away: Default::default(),

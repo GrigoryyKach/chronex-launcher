@@ -1,6 +1,7 @@
 //! The launcher's state and everything that changes it. No window and no network in here.
 //! "What the user sees" is always `library.json` plus the operations that are not sent yet.
 
+use crate::steam::{self, Blocked, Imported, Resolution, SteamChoice, SteamGame, SteamItem, SteamReview};
 use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
 use crate::achievements::{self, Achievement, Book, Summary};
@@ -250,6 +251,9 @@ pub struct Engine {
     shown: Shown,
     /// `achievements.json`.
     book: Book,
+    /// The last answer of Steam, and what of it the user was shown (by app id).
+    steam: Vec<SteamGame>,
+    steam_shown: HashMap<u64, SteamItem>,
     /// Files returned by the system dialog during this run: the page can only name them by token.
     picked: HashMap<String, PathBuf>,
     launching: bool,
@@ -309,6 +313,8 @@ impl Engine {
             book: data::read_json(&dir.join("achievements.json"))?.unwrap_or_default(),
             watcher: Watcher::load(dir.join("watch.json"), sys)?,
             dir,
+            steam: Vec::new(),
+            steam_shown: HashMap::new(),
             picked: HashMap::new(),
             launching: false,
             generation: 0,
@@ -467,9 +473,10 @@ impl Engine {
         Ok(())
     }
 
-    /// Is there anything to make a file on Drive of? A currency chosen in an empty launcher alone is not.
+    /// Is there anything to make a file on Drive of? A currency or a blocklist of an empty launcher is not.
     pub fn has_content(&self) -> bool {
-        self.library.is_some() || self.ops.iter().any(|op| op.pending() && !matches!(op.change, Change::SetCurrency { .. }))
+        let settings_only = |op: &Op| matches!(op.change, Change::SetCurrency { .. } | Change::Blocklist { .. });
+        self.library.is_some() || self.ops.iter().any(|op| op.pending() && !settings_only(op))
     }
 
     pub fn streak(&self, merged: &Value) -> Streak {
@@ -574,7 +581,7 @@ impl Engine {
         }
         // An added game that disappeared without any session of its own.
         for op in self.ops.iter().filter(|op| op.missing) {
-            if let Change::AddGame { game } = &op.change {
+            if let Change::AddGame { game, .. } = &op.change {
                 if !with_sessions.contains(op.id()) {
                     let at = lib::ms_of(game, "createdAt").unwrap_or(0);
                     out.push(Missing { kind: "game", session_id: op.id().into(), title: lib::str_of(game, "title").into(), hours: 0.0, ended_at: at });
@@ -685,7 +692,7 @@ impl Engine {
         if let Some(steam) = steam {
             game["steamAppId"] = json!(steam);
         }
-        self.record(Op::new(Change::AddGame { game })).map_err(|_| "failed")?;
+        self.record(Op::new(Change::AddGame { game, activity: None })).map_err(|_| "failed")?;
         if let Some(path) = path {
             self.launch.insert(id.clone(), Binding { path, via_steam });
             self.save_launch().map_err(|_| "failed")?;
@@ -879,12 +886,31 @@ impl Engine {
         if self.ops.iter().any(|o| o.id() == op.id()) {
             return Ok(());
         }
+        self.record_all(vec![op])
+    }
+
+    /// New operations, the journal written once.
+    fn record_all(&mut self, ops: Vec<Op>) -> io::Result<()> {
         let before = self.ops.clone();
-        // The copies of the game kept for "add them back" follow its edits.
-        if let Change::EditGame { game_id, changes, .. } = &op.change {
+        for op in ops {
+            self.follow_edit(&op);
+            self.ops.push(op);
+        }
+        lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
+        if let Err(e) = self.save_ops() {
+            self.ops = before;
+            return Err(e);
+        }
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// The copies of the game kept for "add them back" follow its edits.
+    fn follow_edit(&mut self, op: &Op) {
+        if let Change::EditGame { game_id, changes, .. } | Change::SteamUpdate { game_id, changes, .. } = &op.change {
             for stored in &mut self.ops {
                 let (game, with_picture) = match &mut stored.change {
-                    Change::AddGame { game } => (game, true),
+                    Change::AddGame { game, .. } => (game, true),
                     Change::AddSession { game, .. } => (game, false),
                     _ => continue,
                 };
@@ -903,14 +929,163 @@ impl Engine {
                 }
             }
         }
-        self.ops.push(op);
-        lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
-        if let Err(e) = self.save_ops() {
-            self.ops = before;
-            return Err(e);
+    }
+
+    // ───────── Steam and the blocklist ─────────
+
+    /// Compares what Steam answered with the library (`fetchGames` of the site) and keeps both.
+    pub fn steam_review(&mut self, games: Vec<SteamGame>) -> SteamReview {
+        let review = steam::review(&self.merged(), &games);
+        self.steam = games;
+        self.steam_shown = review.items.iter().map(|i| (i.appid, i.clone())).collect();
+        review
+    }
+
+    pub fn steam_forget(&mut self) {
+        self.steam.clear();
+        self.steam_shown.clear();
+    }
+
+    /// `handleImport` of the site, all choices in one write of the journal. Every game is compared again:
+    /// one that is no longer what the user was shown is left alone.
+    pub fn steam_import(&mut self, choices: &[SteamChoice]) -> Result<Imported, &'static str> {
+        let merged = self.merged();
+        let now = self.watcher.now();
+        let mut current: HashMap<u64, SteamItem> = steam::review(&merged, &self.steam).items.into_iter().map(|i| (i.appid, i)).collect();
+        let mut statuses: HashMap<(&str, (i64, i64)), &str> = HashMap::new();
+        for act in lib::list(&merged, "activities") {
+            statuses.entry((lib::str_of(act, "gameId"), lib::year_month(act))).or_insert(lib::str_of(act, "status"));
         }
-        self.dirty = true;
-        Ok(())
+        let (mut ops, mut done, mut out) = (Vec::new(), HashSet::new(), Imported::default());
+        for choice in choices {
+            if !["PLANS", "PLAYING", "DONE", "DROPPED"].contains(&choice.status.as_str()) {
+                return Err("failed");
+            }
+            let Some(item) = current.remove(&choice.appid) else { continue };
+            let game_of = |i: &SteamItem| i.local.as_ref().map(|l| l.game_id.clone());
+            if self.steam_shown.get(&choice.appid).is_none_or(|shown| game_of(shown) != game_of(&item)) {
+                continue;
+            }
+            done.insert(choice.appid);
+            let month = lib::month_at(item.last_played_at.unwrap_or(now));
+            let id = uuid::Uuid::new_v4().to_string();
+            let change = match &item.local {
+                None => {
+                    out.added += 1;
+                    let mut game = json!({
+                        "id": id,
+                        "steamAppId": item.appid.to_string(),
+                        "title": item.name,
+                        "coverUrl": format!("https://cdn.akamai.steamstatic.com/steam/apps/{}/library_600x900.jpg", item.appid),
+                        "price": 0,
+                        "totalPlaytimeDecimal": item.hours,
+                        "hasPlatinum": false,
+                    });
+                    if let Some(t) = item.last_played_at {
+                        game["lastPlayedAt"] = json!(t);
+                    }
+                    game["createdAt"] = json!(now);
+                    game["updatedAt"] = json!(now);
+                    let activity = lib::activity(&uuid::Uuid::new_v4().to_string(), &id, month, &choice.status, item.last_played_at);
+                    Change::AddGame { game, activity: Some(activity) }
+                }
+                Some(local) => {
+                    out.updated += 1;
+                    let hours = match choice.resolution {
+                        Resolution::Replace => item.hours,
+                        Resolution::Add => local.hours + item.hours,
+                    };
+                    let mut changes = BTreeMap::from([("totalPlaytimeDecimal".to_string(), Delta { from: json!(local.hours), to: json!(hours) })]);
+                    if local.by_title {
+                        changes.insert("steamAppId".into(), Delta { from: Value::Null, to: json!(item.appid.to_string()) });
+                    }
+                    Change::SteamUpdate {
+                        from: statuses.get(&(local.game_id.as_str(), month)).map(|s| s.to_string()),
+                        game_id: local.game_id.clone(),
+                        at: now,
+                        id,
+                        changes,
+                        last_played_at: item.last_played_at,
+                        year: month.0,
+                        month: month.1,
+                        status: choice.status.clone(),
+                    }
+                }
+            };
+            ops.push(Op::new(change));
+        }
+        if !ops.is_empty() {
+            self.record_all(ops).map_err(|_| "failed")?;
+            // Importing the same answer again must not add the hours twice.
+            self.steam.retain(|g| !done.contains(&g.appid));
+        }
+        Ok(out)
+    }
+
+    pub fn blocklist(&self) -> Vec<Blocked> {
+        lib::list(&self.merged(), "blocklist")
+            .iter()
+            .filter_map(|b| lib::appid_of(b).map(|appid| Blocked { appid, name: lib::str_of(b, "name").into() }))
+            .collect()
+    }
+
+    /// Adds or removes entries of the site's blocklist, one operation each. A change that has not left
+    /// this computer is taken back instead of being answered with another.
+    pub fn set_blocked(&mut self, entries: &[Blocked], blocked: bool) -> Result<(), &'static str> {
+        let ids: HashSet<u64> = entries.iter().map(|e| e.appid).collect();
+        let opposite: HashSet<String> = self
+            .ops
+            .iter()
+            .filter(|op| matches!(&op.change, Change::Blocklist { appid, blocked: b, .. } if *b != blocked && ids.contains(appid)) && self.never_sent(op))
+            .map(|op| op.id().to_string())
+            .collect();
+        let before = self.ops.clone();
+        self.ops.retain(|op| !opposite.contains(op.id()));
+        let listed: HashSet<u64> = self.blocklist().iter().map(|b| b.appid).collect();
+        let at = self.watcher.now();
+        let ops = entries
+            .iter()
+            .filter(|e| listed.contains(&e.appid) != blocked)
+            .map(|e| Op::new(Change::Blocklist { appid: e.appid, name: e.name.clone(), blocked, at, id: uuid::Uuid::new_v4().to_string() }))
+            .collect();
+        self.record_all(ops).map_err(|_| {
+            self.ops = before;
+            "failed"
+        })
+    }
+
+    pub fn clear_blocklist(&mut self) -> Result<(), &'static str> {
+        let all = self.blocklist();
+        self.set_blocked(&all, false)
+    }
+
+    // ───────── backup file ─────────
+
+    /// Writes what would go to Drive, changes not sent included, as a new file in `folder`.
+    pub fn export_backup(&self, folder: &Path) -> io::Result<PathBuf> {
+        let now = self.watcher.now();
+        let mut body = self.merged();
+        body["exportedAt"] = json!(now);
+        body["version"] = json!(3);
+        let bytes = serde_json::to_vec_pretty(&body)?;
+        std::fs::create_dir_all(folder)?;
+        let day = lib::local(now).format("%Y-%m-%d");
+        for n in 0..1000 {
+            let suffix = if n == 0 { String::new() } else { format!(" ({n})") };
+            let path = folder.join(format!("chronex-backup-{day}{suffix}.json"));
+            // `create_new`: an existing file is never written over.
+            let mut file = match std::fs::File::create_new(&path) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                file => file?,
+            };
+            if let Err(e) = io::Write::write_all(&mut file, &bytes).and_then(|()| file.sync_all()) {
+                drop(file);
+                let _ = std::fs::remove_file(&path);
+                return Err(e);
+            }
+            return Ok(path);
+        }
+        Err(io::ErrorKind::AlreadyExists.into())
     }
 
     // ───────── timer and launch ─────────
@@ -1092,6 +1267,7 @@ impl Engine {
         }
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
         (self.shown, self.book) = (Shown::default(), Book::default());
+        self.steam_forget();
         self.ops.clear();
         self.generation += 1;
         self.watcher.sync(None);
@@ -1191,9 +1367,8 @@ impl Engine {
             if !op.pending() {
                 return true;
             }
-            let before = op.is_edit().then(|| probe.clone());
-            lib::apply(&mut probe, op);
-            before.is_none_or(|before| before != probe)
+            // Nor is an imported game that the site has added meanwhile.
+            lib::apply(&mut probe, op) || !(op.is_edit() || matches!(op.change, Change::AddGame { activity: Some(_), .. }))
         });
         self.save_ops()?;
         self.unbind_deleted(deleting)?;

@@ -88,6 +88,8 @@ pub struct Request {
     pub method: String,
     pub target: String,
     pub auth: String,
+    /// `x-webapi-key` of Steam.
+    pub key: String,
     pub body: String,
 }
 
@@ -109,7 +111,7 @@ fn serve(socket: TcpStream, handler: &impl Fn(&Request) -> Option<(u16, String)>
     reader.read_line(&mut line).ok()?;
     let mut words = line.split_whitespace();
     let (method, target) = (words.next()?.to_string(), words.next()?.to_string());
-    let (mut auth, mut length) = (String::new(), 0);
+    let (mut auth, mut key, mut length) = (String::new(), String::new(), 0);
     loop {
         let mut header = String::new();
         reader.read_line(&mut header).ok()?;
@@ -117,12 +119,13 @@ fn serve(socket: TcpStream, handler: &impl Fn(&Request) -> Option<(u16, String)>
         match name.to_ascii_lowercase().as_str() {
             "content-length" => length = value.trim().parse().ok()?,
             "authorization" => auth = value.trim().to_string(),
+            "x-webapi-key" => key = value.trim().to_string(),
             _ => {}
         }
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body).ok()?;
-    let request = Request { method, target, auth, body: String::from_utf8_lossy(&body).into_owned() };
+    let request = Request { method, target, auth, key, body: String::from_utf8_lossy(&body).into_owned() };
     let (status, text) = handler(&request)?;
     let response = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{text}", text.len());
     reader.into_inner().write_all(response.as_bytes()).ok()

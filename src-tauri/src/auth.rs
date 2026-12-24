@@ -195,7 +195,7 @@ impl Auth {
     /// At startup.
     pub async fn load(&self) {
         let mut state = self.state.lock().await;
-        state.stored = secret::load(&self.dir).await.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        state.stored = secret::load(&self.dir, &secret::GOOGLE).await.and_then(|bytes| serde_json::from_slice(&bytes).ok());
         self.show(&state);
     }
 
@@ -253,7 +253,7 @@ impl Auth {
 
     async fn persist(&self, stored: &Stored) {
         if let Ok(bytes) = serde_json::to_vec(stored) {
-            secret::save(&self.dir, &bytes).await;
+            secret::save(&self.dir, &secret::GOOGLE, &bytes).await;
         }
     }
 
@@ -323,7 +323,7 @@ impl Auth {
         let old = state.stored.take();
         *state = State::default();
         self.show(&state);
-        secret::clear(&self.dir).await;
+        secret::clear(&self.dir, &secret::GOOGLE).await;
         old.map(|o| o.refresh_token)
     }
 }
