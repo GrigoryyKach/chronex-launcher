@@ -919,6 +919,15 @@ pub fn run() {
                         }
                     }
                 }
+                // WebView2 goes on calling a minimized window visible: the page would show (and sound) what
+                // nobody sees. Hiding the webview with it makes `document.hidden` true.
+                #[cfg(windows)]
+                WindowEvent::Resized(_) => {
+                    if let Some(w) = handle.get_webview_window("main") {
+                        let webview: &tauri::Webview = w.as_ref();
+                        let _ = if w.is_minimized().unwrap_or(false) { webview.hide() } else { webview.show() };
+                    }
+                }
                 WindowEvent::Focused(true) => {
                     let due = now_ms() - handle.state::<App>().status.lock().unwrap().last_attempt >= SYNC_ON_FOCUS_MS;
                     if due {
