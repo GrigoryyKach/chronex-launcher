@@ -1,0 +1,267 @@
+// The picture that is saved: the site's share card (1080×1350 at 1.5) in the colours of the current theme.
+import { api, type Recap } from '../api.ts';
+import { duration, hoursShort, t } from '../i18n.ts';
+import { fontsReady } from './fx.ts';
+import { MARK, monthName, PERIODS } from './recapScenes.ts';
+
+const W = 1080, H = 1350, SCALE = 1.5, PAD = 72, INNER = W - PAD * 2;
+
+type Game = (id: string) => { title: string };
+
+async function picture(gameId: string): Promise<HTMLImageElement | null> {
+  try {
+    const url = await api.coverImage(gameId);
+    if (!url) return null;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement | null> {
+  const heroId = r.mostPlayed?.gameId ?? r.topGames[0]?.gameId;
+  if (!heroId) return null;
+  const top = r.topGames.filter(g => g.gameId !== heroId).slice(0, 4);
+  const ids = [heroId, ...top.map(g => g.gameId)];
+  const words = ['Chronex', t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
+    hoursShort(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
+  const [images] = await Promise.all([Promise.all(ids.map(picture)), fontsReady(words)]);
+
+  const css = getComputedStyle(document.documentElement);
+  const c = (name: string) => css.getPropertyValue(`--${name}`).trim();
+  const canvas = document.createElement('canvas');
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(SCALE, SCALE);
+  ctx.imageSmoothingQuality = 'high';
+
+  const font = (weight: number, size: number) => { ctx.font = `${weight} ${size}px 'Tektur', 'Onest', sans-serif`; };
+  const fit = (text: string, weight: number, size: number, max: number, min = 14) => {
+    for (font(weight, size); size > min && ctx.measureText(text).width > max; font(weight, --size));
+    return size;
+  };
+  const cut = (text: string, max: number) => {
+    if (ctx.measureText(text).width <= max) return text;
+    while (text.length > 1 && ctx.measureText(`${text}…`).width > max) text = text.slice(0, -1);
+    return `${text.trimEnd()}…`;
+  };
+  const write = (text: string, x: number, y: number, color: string | CanvasGradient, align: CanvasTextAlign = 'left') => {
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y);
+  };
+  const across = (x: number, w: number) => {
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, c('mark-a'));
+    g.addColorStop(1, c('mark-b'));
+    return g;
+  };
+  const box = (x: number, y: number, w: number, hh: number, radius: number) => { ctx.beginPath(); ctx.roundRect(x, y, w, hh, radius); };
+  const glow = (x: number, y: number, radius: number, color: string, alpha: number) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'transparent');
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  };
+  const art = (img: HTMLImageElement | null, x: number, y: number, w: number, hh: number, radius: number) => {
+    ctx.save();
+    box(x, y, w, hh, radius);
+    ctx.clip();
+    if (img) {
+      // as `object-fit: cover`
+      const k = Math.max(w / img.width, hh / img.height);
+      ctx.drawImage(img, x + (w - img.width * k) / 2, y + (hh - img.height * k) / 2, img.width * k, img.height * k);
+    } else {
+      // no picture: the program's mark, tilted and grey (the title is always written beside it)
+      ctx.fillStyle = c('panel-hi');
+      ctx.fillRect(x, y, w, hh);
+      ctx.translate(x + w / 2, y + hh / 2);
+      ctx.rotate((-12 * Math.PI) / 180);
+      ctx.scale((w * 0.56) / 32, (w * 0.56) / 32);
+      ctx.translate(-16, -16);
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = c('ink-2');
+      ctx.fill(new Path2D(MARK));
+    }
+    ctx.restore();
+    box(x, y, w, hh, radius);
+    ctx.strokeStyle = '#ffffff24';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+
+  // background
+  const base = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  base.addColorStop(0, c('stage-hi'));
+  base.addColorStop(0.75, c('stage-lo'));
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+  glow(60, 120, 760, c('mark-a'), 0.2);
+  glow(W - 40, 900, 760, c('mark-b'), 0.26);
+  const heroH = 576, heroW = 384, heroY = 150, heroX = W - PAD - heroW;
+  if (images[0]) {
+    // The cover's colour round the cover: a tiny copy blown up is as good as a blur, and costs nothing.
+    const small = document.createElement('canvas');
+    small.width = small.height = 12;
+    small.getContext('2d')?.drawImage(images[0], 1, 1, 10, 10);
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(small, heroX - 190, heroY - 140, heroW + 380, heroH + 280);
+    ctx.globalAlpha = 1;
+  }
+
+  // header
+  ctx.save();
+  ctx.translate(PAD, PAD + 2);
+  ctx.scale(36 / 32, 36 / 32);
+  const mark = ctx.createLinearGradient(16, 0, 16, 32);
+  mark.addColorStop(0, c('brand-a'));
+  mark.addColorStop(1, c('brand-b'));
+  ctx.fillStyle = mark;
+  ctx.fill(new Path2D(MARK));
+  ctx.restore();
+  font(800, 34);
+  write('Chronex', PAD + 50, PAD + 32, c('ink'));
+  font(500, 28);
+  write(t('recap.title'), W - PAD, PAD + 31, c('ink-2'), 'right');
+
+  // the year, the favourite time of day, the game of the year and its cover
+  art(images[0], heroX, heroY, heroW, heroH, 24);
+  const col = heroX - 48 - PAD;
+  font(800, 200);
+  const year = String(r.year);
+  const yearSize = Math.min(240, Math.floor((200 * col) / ctx.measureText(year).width));
+  font(800, yearSize);
+  ctx.save();
+  ctx.shadowColor = c('mark-a');
+  ctx.shadowBlur = 40;
+  write(year, PAD - 4, heroY + yearSize * 0.72, across(PAD, col));
+  ctx.restore();
+
+  const bottom = heroY + heroH;
+  const hero = hoursShort(r.mostPlayed?.hours ?? r.topGames[0].hours);
+  const size = fit(hero, 800, 80, col, 36);
+  write(hero, PAD - 2, bottom, c('ink'));
+  font(800, 46);
+  const lines: string[] = [];
+  for (const word of game(heroId).title.split(/\s+/)) {
+    const joined = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && ctx.measureText(joined).width <= col) lines[lines.length - 1] = joined;
+    else lines.push(word);
+  }
+  if (lines.length > 2) lines.splice(1, lines.length - 1, lines.slice(1).join(' '));
+  const first = bottom - size - 26 - (lines.length - 1) * 54;
+  lines.forEach((line, i) => write(cut(line, col), PAD, first + i * 54, c('ink')));
+  const labelY = first - 58;
+  font(500, 26);
+  write(t('recap.card.gameOfYear'), PAD, labelY, c('time-ink'));
+
+  if (r.clock.top !== null) {
+    const best = r.clock.top;
+    const max = Math.max(...r.clock.percents);
+    const radius = 46, cx = PAD + radius, cy = (heroY + yearSize * 0.72 + labelY - 26) / 2;
+    r.clock.percents.forEach((p, i) => {
+      const from = (i * Math.PI) / 2 - Math.PI / 2;
+      const wedge = (rr: number) => { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rr, from, from + Math.PI / 2); ctx.closePath(); };
+      wedge(radius);
+      ctx.fillStyle = c('line');
+      ctx.fill();
+      if (p <= 0) return;
+      wedge(radius * Math.max(0.1, p / max));
+      ctx.fillStyle = [c('mark-b'), c('mark-a'), c('gold'), c('time')][i];
+      ctx.globalAlpha = i === best ? 1 : 0.55;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    const x = cx + radius + 24;
+    font(500, 24);
+    write(t('recap.card.favoriteTime'), x, cy - 10, c('ink-2'));
+    const name = `${t(`recap.${PERIODS[best]}`)} · ${r.clock.percents[best]}%`;
+    fit(name, 800, 38, PAD + col - x, 20);
+    write(name, x, cy + 34, c('ink'));
+  }
+
+  // numbers
+  const done = r.firstDone + r.replayed;
+  const cells = [
+    { value: hoursShort(r.hours), label: t('recap.card.totalHours'), wide: 1.8 },
+    { value: String(r.sessions), label: t('recap.card.sessions'), wide: 1 },
+    { value: String(r.games), label: t('recap.card.games'), wide: 1 },
+    ...(done ? [{ value: String(done), label: t('recap.card.completed'), wide: 1 }] : []),
+    ...(r.platinums ? [{ value: String(r.platinums), label: t('recap.card.platinums'), wide: 1 }] : []),
+  ];
+  const listH = top.length ? 34 + top.length * 62 : 0;
+  const factsY = H - PAD - 70;
+  // What is left between the cover and the facts is shared out evenly.
+  const gap = (factsY - bottom - 116 - listH) / (top.length ? 3 : 2);
+  const statsY = bottom + gap;
+  const unit = INNER / cells.reduce((n, x) => n + x.wide, 0);
+  let x = PAD;
+  for (const cell of cells) {
+    const w = unit * cell.wide;
+    fit(cell.value, 800, cell.wide > 1 ? 68 : 56, w - 18, 24);
+    write(cell.value, x, statsY + 66, cell.wide > 1 ? across(x, w) : c('ink'));
+    fit(cell.label, 500, 24, w - 18);
+    write(cell.label, x, statsY + 108, c('ink-2'));
+    x += w;
+  }
+
+  // the other top games
+  if (top.length) {
+    const y = statsY + 116 + gap;
+    font(500, 24);
+    write(t('recap.card.topGames'), PAD, y + 22, c('ink-2'));
+    const textX = PAD + 98, right = W - PAD;
+    const max = r.mostPlayed?.hours || r.topGames[0].hours || 1;
+    top.forEach((g, i) => {
+      const row = y + 34 + i * 62;
+      font(700, 28);
+      write(String(i + 2), PAD, row + 36, c('ink-2'));
+      art(images[i + 1], PAD + 44, row + 2, 36, 54, 8);
+      const hours = hoursShort(g.hours);
+      font(700, 28);
+      write(hours, right, row + 26, c('ink'), 'right');
+      const room = right - ctx.measureText(hours).width - 28 - textX;
+      write(cut(game(g.gameId).title, room), textX, row + 26, c('ink'));
+      box(textX, row + 40, right - textX, 4, 2);
+      ctx.fillStyle = c('line');
+      ctx.fill();
+      box(textX, row + 40, Math.max(6, (right - textX) * Math.min(1, g.hours / max)), 4, 2);
+      ctx.fillStyle = across(textX, right - textX);
+      ctx.fill();
+    });
+  }
+
+  // facts
+  const facts = [
+    r.bestMonth && { label: t('recap.card.bestMonth'), value: monthName(r.bestMonth.month).replace(/^./, m => m.toUpperCase()), extra: hoursShort(r.bestMonth.hours) },
+    r.longestSession && { label: t('recap.card.longest'), value: duration(r.longestSession.hours), extra: game(r.longestSession.gameId).title },
+    r.topPlatforms[0] && { label: t('recap.card.platform'), value: r.topPlatforms[0].name, extra: '' },
+  ].filter(f => !!f);
+  // The longest session names its game, so its column is the wide one.
+  const shares = facts.map(f => (f === facts[0] && r.bestMonth ? 1 : f.extra ? 1.6 : 0.9));
+  const share = INNER / shares.reduce((n, x) => n + x, 0);
+  let at = PAD;
+  facts.forEach((f, i) => {
+    const max = shares[i] * share - 24;
+    fit(f.label, 500, 22, max, 13);
+    write(f.label, at, factsY + 20, c('ink-2'));
+    const vs = fit(f.value, 700, 32, max, 16);
+    write(f.value, at, factsY + 62, c('ink'));
+    font(700, vs);
+    const used = ctx.measureText(f.value).width + 12;
+    if (f.extra && max - used >= 60) {
+      font(500, 24);
+      write(cut(`· ${f.extra}`, max - used), at + used, factsY + 62, c('ink-2'));
+    }
+    at += max + 24;
+  });
+  return canvas;
+}

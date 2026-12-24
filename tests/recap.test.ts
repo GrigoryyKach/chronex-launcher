@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Recap, SessionView } from '../src/api.ts';
+import { recapOf, type MockActivity } from '../src/mockRecap.ts';
+import { screens, wheelGate } from '../src/recap.ts';
+
+const s = (gameId: string, y: number, m: number, d: number, hours: number): SessionView =>
+  ({ id: `${gameId}-${y}-${m}-${d}-${hours}`, gameId, hours, day: new Date(y, m, d).getTime(), endedAt: new Date(y, m, d, 20).getTime(), pending: false });
+
+test('a year filled in by hand keeps only the screens it can show', () => {
+  const acts: MockActivity[] = [{ gameId: 'a', year: 2023, month: 1, status: 'DONE', platforms: ['PC'], hasPlatinum: false }];
+  const r: Recap = recapOf(2023, [], acts);
+  assert.deepEqual(screens(r), ['intro', 'platforms', 'milestones', 'outro']);
+  assert.deepEqual(screens(recapOf(2000, [], [])), ['intro', 'outro']);
+});
+
+test('ties go to the longer day, percents make 100, New Year belongs to the session date', () => {
+  const r = recapOf(2025, [s('a', 2025, 0, 1, 1), s('b', 2025, 0, 1, 1), s('a', 2025, 2, 3, 2), s('b', 2025, 2, 3, 2), s('a', 2024, 11, 31, 9)], []);
+  assert.equal(r.sessions, 4);
+  assert.equal(r.mostSessionsDay?.day, new Date(2025, 2, 3).getTime());
+  assert.equal(r.clock.percents.reduce((a, b) => a + b, 0), 100);
+  assert.equal(r.bestMonth?.month, 3);
+  assert.equal(screens(r).length, 8); // no platforms or milestones without activities
+});
+
+test('the wheel turns one page per push', () => {
+  const gate = wheelGate();
+  // a touchpad swipe: a strong start, then a second of fading inertia
+  const swipe = [8, 30, 90, 140, 120, 100, 80, 60, 50, 40, 30, 22, 16, 12, 8, 6, 4, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+  assert.equal(swipe.reduce((n, d, i) => n + gate(d, 1000 + i * 40), 0), 1);
+  assert.equal(gate(-100, 5000), -1); // one notch of a mouse
+  assert.equal(gate(-100, 5100), 0);
+  assert.equal(gate(-100, 5600), -1);
+});

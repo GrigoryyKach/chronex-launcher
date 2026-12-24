@@ -13,6 +13,7 @@ import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
 import type { Achievement, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
+import { recapCommands } from './mockRecap.ts';
 
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'default';
@@ -274,6 +275,7 @@ state.beat = { ready: igdb.hasSecret, busy: beatMode === 'busy', done: beatMode 
 let beatRun = 0;
 
 const commands: Record<string, (a: any) => unknown> = {
+  ...recapCommands(() => history, () => state.games, now),
   igdb_account: () => ({ ...igdb }),
   igdb_save: async ({ clientId, secret }: { clientId: string; secret?: string }) => {
     await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
@@ -442,7 +444,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

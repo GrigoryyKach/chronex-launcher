@@ -62,8 +62,10 @@ import plug from 'lucide-static/icons/plug.svg?raw';
 import download from 'lucide-static/icons/download.svg?raw';
 import ban from 'lucide-static/icons/ban.svg?raw';
 import key from 'lucide-static/icons/key-round.svg?raw';
+import sparkles from 'lucide-static/icons/sparkles.svg?raw';
 
 export const icons = {
+  sparkles,
   bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, palette, info, plug, download, ban, key,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
