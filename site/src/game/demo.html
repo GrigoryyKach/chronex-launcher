@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chronex: the game of the first screen</title>
+  <style>
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); }
+    #hero { position: relative; height: 100svh; overflow: hidden; }
+    #head { position: relative; z-index: 1; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; padding-top: 4svh; text-align: center; pointer-events: none; }
+    h1 { margin: 0 0 8px; font: 700 clamp(28px, 5vw, 56px)/1.1 var(--font-display); }
+    p { margin: 0 0 14px; color: var(--ink-2); }
+    a { display: inline-block; padding: 10px 22px; border-radius: 10px; background: var(--action); color: var(--action-ink); font-weight: 600; pointer-events: auto; }
+    section { height: 140vh; padding: 40px; }
+  </style>
+</head>
+<body>
+  <div id="hero">
+    <header id="head"><h1>Chronex Launcher</h1><p>Start a game, and the time counts itself.</p><a href="#more">Download</a></header>
+  </div>
+  <section id="more">More of the page.</section>
+  <script type="module">
+    import '../../../src/fonts.css';
+    import '../../../src/tokens.css';
+    import { mountGame, ENGLISH } from './index.ts';
+    window.game = mountGame(document.getElementById('hero'), { texts: ENGLISH, clear: document.getElementById('head') });
+  </script>
+</body>
+</html>
