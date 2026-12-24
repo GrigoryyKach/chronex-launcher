@@ -155,11 +155,4 @@ pub struct Summary {
     pub earned: usize,
     pub total: usize,
     pub fresh: Vec<Achievement>,
-    pub currency: String,
-}
-
-/// The currency chosen on the site, from the settings in its file.
-pub fn currency(library: &Value) -> String {
-    let code = library.get("settings").map_or("", |s| lib::str_of(s, "currency"));
-    if matches!(code, "USD" | "UAH" | "EUR") { code } else { "USD" }.into()
 }

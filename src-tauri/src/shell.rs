@@ -7,7 +7,7 @@ use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
 use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
-use crate::stats::{Dashboard, GameHours};
+use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
 use crate::{launch, watch};
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
+use tauri::window::Color;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -67,12 +68,22 @@ struct SyncView {
 }
 
 #[derive(Serialize)]
+struct StreakView {
+    current: u32,
+    longest: u32,
+    freezes: u32,
+    today: bool,
+}
+
+#[derive(Serialize)]
 struct StateView {
     version: &'static str,
     platform: &'static str,
     games: Vec<GameView>,
     level: LevelView,
     achievements: Summary,
+    streak: StreakView,
+    currency: &'static str,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -82,6 +93,7 @@ fn state_view(app: &App) -> StateView {
     let (account, expired) = app.auth.account();
     let mut engine = app.engine.lock().unwrap();
     let merged = engine.merged();
+    let streak = engine.streak(&merged);
     let status = app.status.lock().unwrap();
     let phase = match &account {
         None => "off",
@@ -95,6 +107,8 @@ fn state_view(app: &App) -> StateView {
         games: engine.games(&merged, &Env::system()),
         level: engine.level(&merged),
         achievements: engine.achievement_summary(&merged),
+        streak: StreakView { current: streak.current, longest: streak.longest, freezes: streak.freezes, today: streak.today },
+        currency: crate::library::currency(&merged),
         timer: engine.timer(),
         sync: SyncView {
             configured: app.auth.configured(),
@@ -282,6 +296,13 @@ fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
         }
         builder = builder.maximized(b.maximized);
     }
+    let settings = handle.state::<App>().engine.lock().unwrap().settings.clone();
+    let (theme, [r, g, b]) = (settings.theme.clone(), settings.background());
+    // The colours of the theme from the first paint on; `theme` is one of the known names.
+    builder = builder.background_color(Color(r, g, b, 255)).initialization_script(format!(
+        "(()=>{{const set=()=>document.documentElement&&(document.documentElement.dataset.theme='{theme}',true);\
+         if(!set())new MutationObserver((_,o)=>set()&&o.disconnect()).observe(document,{{childList:true}})}})()"
+    ));
     let _ = builder.build(); // an error: the window is already there
 }
 
@@ -316,8 +337,12 @@ fn bring_back(handle: &AppHandle, game: Option<&str>) {
 
 fn put_away(handle: &AppHandle) {
     let app = handle.state::<App>();
+    app.put_away.store(false, Ordering::SeqCst); // only what is put away now is brought back
     let mode = {
         let engine = app.engine.lock().unwrap();
+        if !engine.settings.hide_on_play {
+            return;
+        }
         // A timer stopped by hand needs the window: nothing would bring a destroyed one back.
         match engine.settings.when_playing.as_str() {
             "tray" if !engine.watcher.watching() => "minimize".to_string(),
@@ -523,6 +548,7 @@ fn spawn_sync(handle: &AppHandle) {
 // ───────────────────────── once a second ─────────────────────────
 
 fn heartbeat(handle: AppHandle) {
+    let mut today = crate::library::midnight(now_ms());
     loop {
         std::thread::sleep(Duration::from_millis(watch::POLL_MS as u64));
         let app = handle.state::<App>();
@@ -549,7 +575,9 @@ fn heartbeat(handle: AppHandle) {
         if lost && (app.put_away.swap(false, Ordering::SeqCst) || app.quit_after_game.swap(false, Ordering::SeqCst)) {
             bring_back(&handle, game.as_deref());
         }
-        if had_news || before != after {
+        // A new day changes the streak and the month.
+        let new_day = std::mem::replace(&mut today, crate::library::midnight(now_ms())) != today;
+        if had_news || new_day || before != after {
             changed(&handle);
         } else if after.is_some() {
             update_tray(&handle);
@@ -734,10 +762,8 @@ async fn play(handle: AppHandle, game_id: String) -> CmdResult {
 #[tauri::command]
 async fn start_timer(handle: AppHandle, game_id: String) -> CmdResult {
     with(&handle, |e| e.start_timer(&game_id))?;
-    // In "tray" mode a manual timer only minimizes the window (`put_away` sees nothing is watched).
-    if handle.state::<App>().engine.lock().unwrap().settings.when_playing == "tray" {
-        put_away(&handle);
-    }
+    // A manual timer only minimizes the window, whatever the setting (`put_away` sees nothing is watched).
+    put_away(&handle);
     Ok(())
 }
 
@@ -824,7 +850,23 @@ async fn set_settings(handle: AppHandle, settings: Settings) -> CmdResult {
     if !settings.valid() {
         return Err("failed");
     }
-    with(&handle, |e| e.set_settings(settings)).map_err(|_| "failed")
+    with(&handle, |e| e.set_settings(settings)).map_err(|_| "failed")?;
+    let settings = handle.state::<App>().engine.lock().unwrap().settings.clone();
+    let [r, g, b] = settings.background();
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.set_background_color(Some(Color(r, g, b, 255)));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn streak_days(app: State<'_, App>) -> CmdResult<Vec<StreakDay>> {
+    Ok(app.engine.lock().unwrap().streak_days())
+}
+
+#[tauri::command]
+async fn set_currency(handle: AppHandle, currency: String) -> CmdResult {
+    with(&handle, |e| e.set_currency(&currency))
 }
 
 #[tauri::command]
@@ -859,7 +901,7 @@ pub fn run() {
             stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
             delete_session, delete_game, level_seen,
-            achievements, achievements_seen
+            achievements, achievements_seen, streak_days, set_currency
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();

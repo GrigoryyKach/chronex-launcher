@@ -167,3 +167,25 @@ fn closing_the_game_writes_the_session_even_under_a_minute() {
     let out = engine.merged();
     assert_eq!(out["sessions"][0]["savedAt"].as_i64(), Some(NOW + 20_000));
 }
+
+#[test]
+fn settings_of_an_older_version_are_read_and_hiding_stays_off() {
+    for (file, place) in [(r#"{"language":"ru","whenPlaying":"tray","closeToTray":false}"#, "tray"), (r#"{"whenPlaying":"minimize"}"#, "minimize"), (r#"{"whenPlaying":"stay"}"#, "tray")] {
+        let tmp = Tmp::new();
+        std::fs::write(tmp.path().join("settings.json"), file).unwrap();
+        let engine = common::engine(tmp.path(), &Fake::at(NOW));
+        let s = &engine.settings;
+        assert_eq!((s.when_playing.as_str(), s.hide_on_play, s.theme.as_str()), (place, false, "chronex"), "{file}");
+        assert!(s.valid());
+    }
+    let tmp = Tmp::new();
+    let mut engine = common::engine(tmp.path(), &Fake::at(NOW));
+    let mut s = engine.settings.clone();
+    (s.hide_on_play, s.theme) = (true, "sakura".into());
+    engine.set_settings(s.clone()).unwrap();
+    assert_eq!(engine.settings.background(), [0x16, 0x0e, 0x15]);
+    s.theme = "no such".into();
+    engine.set_settings(s).unwrap();
+    let engine = common::engine(tmp.path(), &Fake::at(NOW));
+    assert_eq!((engine.settings.theme.as_str(), engine.settings.hide_on_play), ("chronex", true));
+}

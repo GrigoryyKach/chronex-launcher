@@ -1,5 +1,5 @@
 //! The numbers of the dashboard, counted by the rules of the site: `useDashboardData` (done, platinum,
-//! most played, on this day), `calculateStreak` (the streak) and the year in review (time of day).
+//! the cards, most played, on this day), `calculateStreak` (the streak) and the year in review (time of day).
 //! Days are stepped by the calendar: a day with a clock change is not 24 hours long.
 
 use crate::engine::SessionView;
@@ -43,18 +43,29 @@ pub struct OnThisDay {
     pub year: i32,
 }
 
+/// A number of a card: of all time, of this year and of the one before.
+#[derive(Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Yearly {
+    pub total: f64,
+    pub year: f64,
+    pub last_year: f64,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dashboard {
     pub days: Vec<DayHours>,
-    pub week: f64,
-    pub prev_week: f64,
-    pub year: f64,
-    pub total: f64,
-    pub streak: u32,
-    pub best_streak: u32,
-    pub done_this_year: usize,
-    pub platinum: usize,
+    /// Games with a month that is not Plans.
+    pub played: usize,
+    /// Games that read as Playing now.
+    pub active: usize,
+    pub hours: Yearly,
+    pub done: Yearly,
+    pub dropped: Yearly,
+    pub platinum: Yearly,
+    pub spent: f64,
+    pub per_hour: Option<f64>,
     pub most_played: MostPlayed,
     pub recent: Vec<SessionView>,
     pub hours_of_day: [f64; 24],
@@ -120,12 +131,25 @@ fn add<'a>(sums: &mut Vec<(&'a str, f64)>, id: &'a str, hours: f64) {
     }
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+pub struct StreakDay {
+    pub day: i64,
+    /// `active` | `frozen` | `missed` | `pending` (today, not counted yet)
+    pub state: &'static str,
+}
+
 #[derive(Default)]
 pub struct Streak {
     pub current: u32,
     pub longest: u32,
     /// Days a freeze was spent on.
     pub frozen: u32,
+    /// Freezes not spent.
+    pub freezes: u32,
+    /// Today is counted already.
+    pub today: bool,
+    /// From the first day with a session to today.
+    pub days: Vec<StreakDay>,
 }
 
 pub fn streak_of(merged: &Value, now: i64) -> Streak {
@@ -151,12 +175,17 @@ fn streak(sessions: &[Session], now: i64) -> Streak {
     let today = local(now).date_naive();
     let Some(mut day) = totals.keys().min().copied() else { return Streak::default() };
     let (mut current, mut longest, mut freezes, mut frozen) = (0, 0, 0, 0);
+    let (mut counted, mut days) = (false, Vec::new());
     while day <= today {
         let active = totals.get(&day).copied().unwrap_or(0.0) >= STREAK_MIN_HOURS;
+        let mut mark = |state| days.push(StreakDay { day: midnight_of(day), state });
         if day == today && !active {
-            break; // not over yet
+            mark("pending"); // not over yet
+            break;
         }
+        counted |= day == today;
         if active {
+            mark("active");
             current += 1;
             if current % FREEZE_EVERY_N_DAYS == 0 {
                 freezes += 1;
@@ -164,13 +193,15 @@ fn streak(sessions: &[Session], now: i64) -> Streak {
         } else if freezes > 0 {
             freezes -= 1;
             frozen += 1;
+            mark("frozen");
         } else {
+            mark("missed");
             current = 0;
         }
         longest = longest.max(current);
         day = day + Days::new(1);
     }
-    Streak { current, longest, frozen }
+    Streak { current, longest, frozen, freezes, today: counted, days }
 }
 
 fn hours_of_day(sessions: &[Session]) -> [f64; 24] {
@@ -214,15 +245,12 @@ pub fn dashboard(merged: &Value, now: i64, recent: Vec<SessionView>) -> Dashboar
     let acts = lib::list(merged, "activities");
     let sessions = sessions(merged);
     let today = local(now).date_naive();
-    let monday = today - Days::new(today.weekday().num_days_from_monday().into());
-    let last_monday = monday - Days::new(7);
-    let next_monday = monday + Days::new(7);
+    let year = i64::from(today.year());
 
     let mut days: BTreeMap<NaiveDate, f64> = BTreeMap::new();
     for (day, hours) in sessions.iter().flat_map(Session::days) {
         *days.entry(day).or_default() += hours;
     }
-    let sum = |keep: &dyn Fn(NaiveDate) -> bool| days.iter().filter(|(d, _)| keep(**d)).fold(0.0, |a, (_, h)| a + h);
 
     let known: HashSet<&str> = games.iter().map(|g| lib::str_of(g, "id")).collect();
     let year_start = NaiveDate::from_ymd_opt(today.year(), 1, 1).map_or(0, midnight_of);
@@ -233,18 +261,40 @@ pub fn dashboard(merged: &Value, now: i64, recent: Vec<SessionView>) -> Dashboar
         }
     }
     let playtime: Vec<(&str, f64)> = games.iter().map(|g| (lib::str_of(g, "id"), lib::num_of(g, "totalPlaytimeDecimal").unwrap_or(0.0))).collect();
-    let unique = |keep: &dyn Fn(&Value) -> bool| acts.iter().filter(|a| keep(a)).map(|a| lib::str_of(a, "gameId")).collect::<HashSet<_>>().len();
-    let streak = streak(&sessions, now);
+    let ids = |keep: &dyn Fn(&Value) -> bool| acts.iter().filter(|a| keep(a)).map(|a| lib::str_of(a, "gameId")).collect::<HashSet<_>>();
+    let status = |a: &Value, wanted: &str| lib::str_of(a, "status") == wanted;
+    let of = |a: &Value, y: i64| lib::year_month(a).0 == y;
+    let count = |keep: &dyn Fn(&Value) -> bool| ids(keep).len() as f64;
+    let yearly = |keep: &dyn Fn(&Value) -> bool| Yearly { total: count(keep), year: count(&|a| keep(a) && of(a, year)), last_year: count(&|a| keep(a) && of(a, year - 1)) };
+    // Dropped and never finished: of all time, or within that year.
+    let dropped = |y: Option<i64>| {
+        let within = |a: &Value| y.is_none_or(|y| of(a, y));
+        let done = ids(&|a| within(a) && status(a, "DONE"));
+        ids(&|a| within(a) && status(a, "DROPPED")).difference(&done).count() as f64
+    };
+    // By the date of the session, as the site counts the year.
+    let start = |y: i64| NaiveDate::from_ymd_opt(y as i32, 1, 1).map_or(0, midnight_of);
+    let played_between = |from: i64, to: i64| sessions.iter().filter(|s| s.date.is_some_and(|d| d >= from && d < to)).fold(0.0, |a, s| a + s.hours);
+    let hours = Yearly {
+        total: playtime.iter().fold(0.0, |a, (_, h)| a + h),
+        year: played_between(start(year), i64::MAX),
+        last_year: played_between(start(year - 1), start(year)),
+    };
+    let spent = games.iter().filter_map(|g| lib::num_of(g, "price")).fold(0.0, |a, p| a + p);
+    let mut by_game: HashMap<&str, Vec<&Value>> = HashMap::new();
+    for act in acts {
+        by_game.entry(lib::str_of(act, "gameId")).or_default().push(act);
+    }
 
     Dashboard {
-        week: sum(&|d| d >= monday && d < next_monday),
-        prev_week: sum(&|d| d >= last_monday && d < monday),
-        year: sum(&|d| d.year() == today.year()),
-        total: playtime.iter().fold(0.0, |a, (_, h)| a + h),
-        streak: streak.current,
-        best_streak: streak.longest,
-        done_this_year: unique(&|a| lib::str_of(a, "status") == "DONE" && lib::year_month(a).0 == i64::from(today.year())),
-        platinum: unique(&|a| a.get("hasPlatinum").and_then(Value::as_bool) == Some(true)),
+        played: ids(&|a| !status(a, "PLANS")).len(),
+        active: known.iter().filter(|id| by_game.get(*id).is_some_and(|a| lib::status(a) == "PLAYING")).count(),
+        done: yearly(&|a| status(a, "DONE")),
+        dropped: Yearly { total: dropped(None), year: dropped(Some(year)), last_year: dropped(Some(year - 1)) },
+        platinum: yearly(&|a| a.get("hasPlatinum").and_then(Value::as_bool) == Some(true)),
+        spent,
+        per_hour: (hours.total >= 1.0 && spent > 0.0).then(|| spent / hours.total),
+        hours,
         most_played: MostPlayed { all: top(playtime), year: top(this_year) },
         recent,
         hours_of_day: hours_of_day(&sessions),

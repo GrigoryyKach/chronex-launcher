@@ -2,7 +2,7 @@
 
 use chrono::NaiveDate;
 use chronex_launcher_lib::library::{midnight_of, skeleton};
-use chronex_launcher_lib::stats::{dashboard, day_games, Dashboard, GameHours};
+use chronex_launcher_lib::stats::{dashboard, day_games, streak_of, Dashboard, GameHours, Streak, Yearly};
 use serde_json::{json, Value};
 
 const HOUR: i64 = 3_600_000;
@@ -38,7 +38,8 @@ fn an_empty_library_is_all_zeros() {
     let d = dashboard(&skeleton(), day(2026, 6, 10), Vec::new());
     assert!(d.days.is_empty() && d.recent.is_empty() && d.on_this_day.is_empty());
     assert!(d.most_played.all.is_empty() && d.most_played.year.is_empty());
-    assert_eq!((d.week, d.prev_week, d.year, d.total, d.streak, d.best_streak, d.done_this_year, d.platinum), (0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0));
+    assert_eq!((d.played, d.active, d.spent, d.per_hour), (0, 0, 0.0, None));
+    assert_eq!([d.hours, d.done, d.dropped, d.platinum], <[Yearly; 4]>::default());
     assert_eq!(d.hours_of_day, [0.0; 24]);
 }
 
@@ -66,28 +67,76 @@ fn a_broken_duration_does_not_hang_the_count() {
 }
 
 #[test]
-fn weeks_start_on_monday_and_years_on_the_first_of_january() {
-    // Friday, 2 January 2026: the week began on Monday, 29 December.
+fn hours_of_the_year_and_of_the_one_before() {
     let d = count(
         vec![
-            dated("g1", day(2025, 12, 21), 16.0), // Sunday before the previous week
-            dated("g1", day(2025, 12, 22), 1.0),
-            dated("g2", day(2025, 12, 28), 2.0),
-            dated("g1", day(2025, 12, 29), 4.0),
+            dated("g1", day(2024, 12, 31), 16.0),
+            dated("g1", day(2025, 1, 1), 1.0),
+            dated("g2", day(2025, 12, 31), 2.0),
             dated("g2", day(2026, 1, 1), 8.0),
         ],
         day(2026, 1, 2) + 12 * HOUR,
     );
-    assert_eq!((d.week, d.prev_week, d.year), (12.0, 3.0, 8.0));
+    assert_eq!((d.hours.year, d.hours.last_year), (8.0, 3.0));
     assert_eq!(d.most_played.year, [GameHours { game_id: "g2".into(), hours: 8.0 }]);
+}
+
+#[test]
+fn the_cards() {
+    let games = json!([
+        { "id": "g1", "title": "A", "price": 30, "totalPlaytimeDecimal": 4 },
+        { "id": "g2", "title": "B", "price": 10.5, "totalPlaytimeDecimal": 6 },
+        { "id": "g3", "title": "C" },
+        { "id": "g4", "title": "D" },
+    ]);
+    let act = |game: &str, year: i32, status: &str, platinum: bool| json!({ "gameId": game, "year": year, "month": 3, "status": status, "hasPlatinum": platinum });
+    let acts = json!([
+        // finished last year, played again and dropped this year
+        act("g1", 2025, "DONE", true),
+        act("g1", 2026, "DROPPED", false),
+        // dropped last year, finished this year
+        act("g2", 2025, "DROPPED", false),
+        act("g2", 2026, "DONE", true),
+        act("g3", 2026, "PLAYING", false),
+        act("g4", 2026, "PLANS", false),
+    ]);
+    let d = dashboard(&library(games, acts, Vec::new()), day(2026, 6, 10), Vec::new());
+    let yearly = |total, year, last_year| Yearly { total, year, last_year };
+    assert_eq!((d.played, d.active), (3, 1));
+    assert_eq!(d.done, yearly(2.0, 1.0, 1.0));
+    assert_eq!(d.platinum, yearly(2.0, 1.0, 1.0));
+    // Of all time none counts: both were finished some time. Each year by itself has one.
+    assert_eq!(d.dropped, yearly(0.0, 1.0, 1.0));
+    assert_eq!((d.hours.total, d.spent, d.per_hour), (10.0, 40.5, Some(4.05)));
+    // Less than an hour: no price of an hour.
+    let short = library(json!([{ "id": "g1", "price": 5, "totalPlaytimeDecimal": 0.9 }]), json!([]), Vec::new());
+    assert_eq!(dashboard(&short, day(2026, 6, 10), Vec::new()).per_hour, None);
+}
+
+#[test]
+fn the_days_of_the_streak_and_its_freezes() {
+    let mut sessions: Vec<Value> = [1, 2, 3, 4, 5, 6, 7, 9].iter().map(|d| dated("g1", day(2026, 6, *d), 0.5)).collect();
+    let of = |sessions: &[Value], now: u32| streak_of(&library(json!([]), json!([]), sessions.to_vec()), day(2026, 6, now) + 12 * HOUR);
+    let states = |s: &Streak| s.days.iter().map(|d| d.state).collect::<Vec<_>>();
+    let s = of(&sessions, 10);
+    assert_eq!((s.current, s.longest, s.freezes, s.today), (8, 8, 0, false));
+    assert_eq!(states(&s), ["active", "active", "active", "active", "active", "active", "active", "frozen", "active", "pending"]);
+    assert_eq!((s.days[0].day, s.days[9].day), (day(2026, 6, 1), day(2026, 6, 10)));
+    // The freeze is still there while the seventh day is the last.
+    assert_eq!(of(&sessions[..7], 8).freezes, 1);
+    sessions.push(dated("g1", day(2026, 6, 10), 0.5));
+    let s = of(&sessions, 10);
+    assert_eq!((s.current, s.today, s.days.last().unwrap().state), (9, true, "active"));
+    assert_eq!(states(&of(&sessions, 12))[10..], ["missed", "pending"]);
+    assert!(of(&[], 1).days.is_empty());
 }
 
 #[test]
 fn the_streak_is_frozen_once_for_every_seven_days() {
     let run = |days: &[u32]| days.iter().map(|d| dated("g1", day(2026, 6, *d), 0.5)).collect::<Vec<_>>();
     let streak = |sessions, now: u32| {
-        let d = count(sessions, day(2026, 6, now) + 12 * HOUR);
-        (d.streak, d.best_streak)
+        let d = streak_of(&library(json!([]), json!([]), sessions), day(2026, 6, now) + 12 * HOUR);
+        (d.current, d.longest)
     };
     // Seven days earn a freeze that covers the 8th; today is not decided yet.
     assert_eq!(streak(run(&[1, 2, 3, 4, 5, 6, 7, 9]), 10), (8, 8));
@@ -113,7 +162,7 @@ fn done_platinum_most_played_and_on_this_day() {
         { "gameId": "g2", "year": 2025, "month": 2, "status": "DONE", "hasPlatinum": true },
     ]);
     let d = dashboard(&library(games, acts, Vec::new()), at(2026, 6, 10), Vec::new());
-    assert_eq!((d.done_this_year, d.platinum, d.total), (1, 2, 40.0));
+    assert_eq!((d.done.year, d.platinum.total, d.hours.total), (1.0, 2.0, 40.0));
     assert_eq!(d.most_played.all.iter().map(|g| g.game_id.as_str()).collect::<Vec<_>>(), ["g2", "g1"]);
     let events: Vec<_> = d.on_this_day.iter().map(|e| (e.game_id.as_str(), e.event, e.year)).collect();
     // Newest year first, then by title; this year is not an anniversary.

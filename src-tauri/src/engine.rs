@@ -6,7 +6,7 @@ use crate::folder::{self, Env, Target};
 use crate::achievements::{self, Achievement, Book, Summary};
 use crate::level::{self, Celebrate, LevelView};
 use crate::library::{self as lib, Change, Delta, Op};
-use crate::stats::{self, Dashboard, GameHours};
+use crate::stats::{self, Dashboard, GameHours, Streak, StreakDay};
 use crate::watch::{Event, Sys, Timer, Watcher};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// The themes of the page and the background of each: the window is painted with it before the page is.
+const THEMES: [(&str, [u8; 3]); 6] = [
+    ("chronex", [0x0d, 0x11, 0x17]),
+    ("onyx", [0x00, 0x00, 0x00]),
+    ("ember", [0x14, 0x10, 0x0d]),
+    ("aurora", [0x09, 0x14, 0x13]),
+    ("sakura", [0x16, 0x0e, 0x15]),
+    ("synthwave", [0x0f, 0x0a, 0x1f]),
+];
+
 /// Sent operations are remembered this long, to notice that the site wrote over them.
 const KEEP_SENT_MS: i64 = 30 * 24 * 3_600_000;
 
@@ -22,20 +32,38 @@ const KEEP_SENT_MS: i64 = 30 * 24 * 3_600_000;
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub language: String,
-    /// `tray` | `minimize` | `stay`
+    /// Put the window away when a game or a timer starts. Off unless the user turns it on.
+    pub hide_on_play: bool,
+    /// Where to, then: `tray` | `minimize`.
     pub when_playing: String,
     pub close_to_tray: bool,
+    pub theme: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), when_playing: "tray".into(), close_to_tray: true }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into() }
     }
 }
 
 impl Settings {
     pub fn valid(&self) -> bool {
-        ["en", "ru", "uk"].contains(&self.language.as_str()) && ["tray", "minimize", "stay"].contains(&self.when_playing.as_str())
+        ["en", "ru", "uk"].contains(&self.language.as_str()) && ["tray", "minimize"].contains(&self.when_playing.as_str())
+    }
+
+    /// A file of 0.8 may say `stay`; a theme of a newer version may be unknown.
+    fn normalized(mut self) -> Self {
+        if self.when_playing == "stay" {
+            (self.when_playing, self.hide_on_play) = ("tray".into(), false);
+        }
+        if !THEMES.iter().any(|(id, _)| *id == self.theme) {
+            self.theme = "chronex".into();
+        }
+        self
+    }
+
+    pub fn background(&self) -> [u8; 3] {
+        THEMES.iter().find(|(id, _)| *id == self.theme).map_or(THEMES[0].1, |t| t.1)
     }
 }
 
@@ -275,7 +303,7 @@ impl Engine {
             library: data::read_json(&dir.join("library.json"))?,
             ops: data::read_json(&dir.join("ops.json"))?.unwrap_or_default(),
             cursor: data::read_json(&dir.join("sync.json"))?.unwrap_or_default(),
-            settings: data::read_json(&dir.join("settings.json"))?.unwrap_or_default(),
+            settings: data::read_json::<Settings>(&dir.join("settings.json"))?.unwrap_or_default().normalized(),
             launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
             shown: data::read_json(&dir.join("level.json"))?.unwrap_or_default(),
             book: data::read_json(&dir.join("achievements.json"))?.unwrap_or_default(),
@@ -315,6 +343,7 @@ impl Engine {
     }
 
     pub fn set_settings(&mut self, settings: Settings) -> io::Result<()> {
+        let settings = settings.normalized();
         data::write_json(&self.dir.join("settings.json"), &settings)?;
         self.settings = settings;
         Ok(())
@@ -408,6 +437,49 @@ impl Engine {
         stats::dashboard(&merged, self.watcher.now(), recent)
     }
 
+    /// The currency of the site's settings. A change is one more operation for the file; nothing else of
+    /// the settings is touched.
+    pub fn set_currency(&mut self, currency: &str) -> Result<(), &'static str> {
+        if !lib::CURRENCIES.contains(&currency) {
+            return Err("failed");
+        }
+        let merged = self.merged();
+        if lib::currency(&merged) == currency {
+            return Ok(());
+        }
+        // A change that has not left this computer is replaced, keeping what the file had before it.
+        let unsent = |op: &Op| matches!(op.change, Change::SetCurrency { .. }) && self.never_sent(op);
+        let before = self.ops.iter().find(|op| unsent(op)).and_then(|op| match &op.change {
+            Change::SetCurrency { from, .. } => Some(from.clone()),
+            _ => None,
+        });
+        let replaced: HashSet<String> = self.ops.iter().filter(|op| unsent(op)).map(|op| op.id().to_string()).collect();
+        // Chosen back: nothing is left to send.
+        let back = before.as_ref().is_some_and(|from| lib::currency_code(from.as_str()) == currency);
+        let then = (!back).then(|| Change::SetCurrency {
+            from: before.unwrap_or_else(|| lib::raw_currency(&merged)),
+            to: currency.into(),
+            at: self.watcher.now(),
+            id: uuid::Uuid::new_v4().to_string(),
+        });
+        self.replace_ops(|op| replaced.contains(op.id()), then)?;
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// Is there anything to make a file on Drive of? A currency chosen in an empty launcher alone is not.
+    pub fn has_content(&self) -> bool {
+        self.library.is_some() || self.ops.iter().any(|op| op.pending() && !matches!(op.change, Change::SetCurrency { .. }))
+    }
+
+    pub fn streak(&self, merged: &Value) -> Streak {
+        stats::streak_of(merged, self.watcher.now())
+    }
+
+    pub fn streak_days(&self) -> Vec<StreakDay> {
+        self.streak(&self.merged()).days
+    }
+
     pub fn day_games(&self, day: i64) -> Vec<GameHours> {
         stats::day_games(&self.merged(), day)
     }
@@ -433,7 +505,6 @@ impl Engine {
         Summary {
             earned: all.iter().filter(|a| a.earned).count(),
             total: all.len(),
-            currency: achievements::currency(merged),
             fresh: all.into_iter().filter(|a| fresh.contains(&a.id)).collect(),
         }
     }

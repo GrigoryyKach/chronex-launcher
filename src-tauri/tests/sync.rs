@@ -661,7 +661,7 @@ fn a_finished_game_is_played_again_and_finished_again() {
     let past = finished_last_year();
     let rig = synced(past.clone());
     assert_eq!(view(&rig), is("DONE", "DONE", 1, true, false));
-    let done_this_year = |rig: &Rig| rig.engine().dashboard().done_this_year;
+    let done_this_year = |rig: &Rig| rig.engine().dashboard().done.year as usize;
     assert_eq!(done_this_year(&rig), 0);
     assert_eq!(rig.engine().set_status("g1", "PLANS"), Err("locked"));
     assert_eq!(rig.engine().set_status("g1", "FINISHED"), Err("failed"));
@@ -1208,12 +1208,12 @@ fn the_dashboard_forgets_what_was_deleted() {
     let day = chronex_launcher_lib::library::midnight(day);
     rig.engine().delete_game("g2").unwrap();
     let d = rig.engine().dashboard();
-    assert_eq!(d.total, 3.5);
+    assert_eq!(d.hours.total, 3.5);
     assert!(d.recent.iter().all(|s| s.game_id == "g1"));
     assert!(d.most_played.all.iter().all(|g| g.game_id == "g1"));
     rig.engine().delete_session("s1").unwrap();
     let d = rig.engine().dashboard();
-    assert_eq!(d.total, 1.0);
+    assert_eq!(d.hours.total, 1.0);
     assert!(!d.recent.iter().any(|s| s.id == "s1"));
     assert!(rig.engine().day_games(day).iter().all(|g| g.game_id != "g2"));
 }
@@ -1335,4 +1335,132 @@ fn done_or_dropped_during_a_session_outlasts_it() {
     let out = rig.cloud().json();
     assert_eq!(out["activities"][1]["status"], "DONE");
     assert_eq!(out["games"][0]["finishDateAt"], 1000);
+}
+
+// ───────── the currency of the site ─────────
+
+fn site_settings() -> Value {
+    json!({ "locale": "uk", "currency": "EUR", "timeFormat": "24", "defaultPlatform": "PS5", "sessionNotePrompt": true })
+}
+
+/// The file of `two_games`, saved by the site at `saved` with these settings (null: none at all).
+fn with_settings(settings: Value, saved: i64) -> Value {
+    let mut file = two_games();
+    file["exportedAt"] = json!(saved);
+    match settings {
+        Value::Null => _ = file.as_object_mut().unwrap().shift_remove("settings"),
+        s => file["settings"] = s,
+    }
+    file
+}
+
+fn rig_with(file: Value) -> Rig {
+    let rig = Rig::new(Some(file));
+    rig.sync().unwrap();
+    rig
+}
+
+fn currency_of(rig: &Rig) -> &'static str {
+    chronex_launcher_lib::library::currency(&rig.engine().merged())
+}
+
+#[test]
+fn a_currency_chosen_here_changes_one_field_of_the_settings() {
+    let rig = rig_with(with_settings(site_settings(), NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    assert_eq!((currency_of(&rig), rig.engine().pending_count()), ("UAH", 1));
+    rig.sync().unwrap();
+    let mut expected = site_settings();
+    expected["currency"] = json!("UAH");
+    // The same fields in the same order, one of them changed.
+    assert_eq!(rig.cloud().json()["settings"].to_string(), expected.to_string());
+    assert_eq!(rig.cloud().json()["games"], two_games()["games"]);
+    // Sent: forgotten, as an edit is.
+    assert!(rig.engine().ops.is_empty());
+    assert_eq!(rig.engine().set_currency("GBP"), Err("failed"));
+}
+
+#[test]
+fn a_later_choice_on_the_site_stays() {
+    let rig = rig_with(with_settings(site_settings(), NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    let mut site = with_settings(site_settings(), NOW + HOUR);
+    site["settings"]["currency"] = json!("USD");
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    assert_eq!((currency_of(&rig), rig.engine().pending_count()), ("USD", 0));
+}
+
+#[test]
+fn an_older_file_or_an_untouched_value_takes_the_choice() {
+    // Saved before the change, though with another value.
+    let rig = rig_with(with_settings(site_settings(), NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    let mut site = with_settings(site_settings(), NOW - 1);
+    site["settings"]["currency"] = json!("USD");
+    rig.cloud().write(site.to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().json()["settings"]["currency"], "UAH");
+    // Saved after the change, the value as it was.
+    let rig = rig_with(with_settings(site_settings(), NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    rig.cloud().write(with_settings(site_settings(), NOW + HOUR).to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().json()["settings"]["currency"], "UAH");
+}
+
+#[test]
+fn a_file_without_settings_gets_one_field_and_dollars_are_the_default() {
+    for settings in [Value::Null, json!(null)] {
+        let rig = rig_with(with_settings(settings, NOW - HOUR));
+        assert_eq!(currency_of(&rig), "USD");
+        rig.engine().set_currency("USD").unwrap();
+        assert!(rig.engine().ops.is_empty());
+        rig.engine().set_currency("EUR").unwrap();
+        rig.sync().unwrap();
+        assert_eq!(rig.cloud().json()["settings"], json!({ "currency": "EUR" }));
+    }
+}
+
+#[test]
+fn choosing_again_leaves_one_change_and_choosing_back_none() {
+    let rig = rig_with(with_settings(site_settings(), NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    rig.engine().set_currency("USD").unwrap();
+    assert_eq!((currency_of(&rig), rig.engine().pending_count()), ("USD", 1));
+    rig.engine().set_currency("EUR").unwrap();
+    assert!(rig.engine().ops.is_empty());
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    // Without a currency in the file: dollars chosen back leave nothing either.
+    let rig = rig_with(with_settings(Value::Null, NOW - HOUR));
+    rig.engine().set_currency("UAH").unwrap();
+    rig.engine().set_currency("USD").unwrap();
+    assert!(rig.engine().ops.is_empty());
+}
+
+#[test]
+fn a_currency_alone_makes_no_file_and_waits_for_the_library() {
+    let rig = Rig::new(None);
+    rig.engine().set_currency("UAH").unwrap();
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    assert_eq!((currency_of(&rig), rig.engine().pending_count()), ("UAH", 1));
+    rig.cloud().write(with_settings(site_settings(), NOW - HOUR).to_string());
+    rig.sync().unwrap();
+    let mut expected = site_settings();
+    expected["currency"] = json!("UAH");
+    assert_eq!(rig.cloud().json()["settings"], expected);
+}
+
+#[test]
+fn an_imported_file_takes_the_currency_without_google() {
+    let rig = Rig::new(None);
+    rig.engine().import(&with_settings(site_settings(), NOW - HOUR).to_string()).unwrap();
+    rig.engine().set_currency("UAH").unwrap();
+    assert_eq!(currency_of(&rig), "UAH");
+    // It is still there after a restart.
+    let again = common::engine(rig.tmp.path(), &rig.fake);
+    assert_eq!(chronex_launcher_lib::library::currency(&again.merged()), "UAH");
 }

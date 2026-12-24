@@ -182,7 +182,7 @@ fn earned_stays_fresh_waits_to_be_seen_and_clearing_forgets_all() {
     engine.import(&library.to_string()).unwrap();
     assert_eq!(fresh(&mut engine), ["marathoner:1", "nightOwl:1"]);
     let merged = engine.merged();
-    assert_eq!(engine.achievement_summary(&merged).currency, "UAH");
+    assert_eq!(chronex_launcher_lib::library::currency(&merged), "UAH");
 
     // Not yet shown: they are still there after a restart.
     drop(engine);

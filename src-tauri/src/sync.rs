@@ -128,7 +128,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
                 if !manual && !stale(&e) && e.cursor.file_id.is_some() {
                     return Err(SyncError::Gone);
                 }
-                if stale(&e) || (e.library.is_none() && e.pending_count() == 0) {
+                if stale(&e) || !e.has_content() {
                     None
                 } else {
                     let mut body = e.merged();
