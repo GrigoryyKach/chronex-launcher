@@ -7,6 +7,7 @@
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
 //      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
+//      Pictures: ?covers=mix (some games have none, some have one that does not open).
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
@@ -262,6 +263,7 @@ function steamGames(): SteamItem[] {
 }
 
 // Time to beat: all three, one, searched in vain, not searched, played past the last mark; the rest as they come.
+if (params.get('covers') === 'mix') for (const [i, g] of games.entries()) if (i % 3 !== 1) g.coverUrl = i % 3 ? 'data:image/png;base64,AAAA' : '';
 const beatMode = params.get('beat');
 const times = (igdbId: number, name: string, year: number, main?: number, extra?: number, full?: number): Beat =>
   ({ igdbId, name, year, main, extra, full, manual: false, updatedAt: 0 });

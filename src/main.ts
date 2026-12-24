@@ -6,7 +6,7 @@ import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
 import { achievementsView } from './ui/achievements.ts';
 import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui } from './store.ts';
-import { button } from './ui/bits.ts';
+import { button, MARK } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
 import { levelChip, levelPanel } from './ui/level.ts';
@@ -44,7 +44,7 @@ const search = () => h('label', { class: 'search' }, icon(icons.search), h('inpu
 const mark = () => {
   // The Chronex mark (site app/icon.svg), the one place with its gradient.
   const span = h('span', { class: 'mark', 'aria-hidden': 'true', 'data-tauri-drag-region': true });
-  span.innerHTML = '<svg viewBox="0 0 32 32"><defs><linearGradient id="mark" x1="16" y1="0" x2="16" y2="32" gradientUnits="userSpaceOnUse"><stop class="mark-a"/><stop offset="1" class="mark-b"/></linearGradient></defs><path fill="url(#mark)" d="M16 10.8036L12.4444 7.248V0H19.5556V7.248L16 10.8036ZM24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556H24.752ZM0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556H0ZM12.4444 32V24.752L16 21.1964L19.5556 24.752V32H12.4444ZM16 8.26667L17.7778 6.48889V1.77778H14.2222V6.48889L16 8.26667ZM14.2222 30.2222H17.7778V25.5111L16 23.7333L14.2222 25.5111V30.2222ZM25.5111 17.7778H30.2222V14.2222H25.5111L23.7333 16L25.5111 17.7778Z"/></svg>';
+  span.innerHTML = '<svg viewBox="0 0 32 32"><defs><linearGradient id="mark" x1="16" y1="0" x2="16" y2="32" gradientUnits="userSpaceOnUse"><stop class="mark-a"/><stop offset="1" class="mark-b"/></linearGradient></defs><path fill="url(#mark)" d="' + MARK + '"/></svg>';
   return span;
 };
 

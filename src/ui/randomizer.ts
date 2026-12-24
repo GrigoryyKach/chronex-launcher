@@ -6,7 +6,7 @@ import { duration, t, tn } from '../i18n.ts';
 import { deck } from '../roll.ts';
 import { prepare, voices, type Sound } from '../sound.ts';
 import { openGame, ui } from '../store.ts';
-import { button, soundButton, statusClass, statusText } from './bits.ts';
+import { blankCover, button, soundButton, statusClass, statusText } from './bits.ts';
 import { animate, burst, calm, fontsReady, loadCover, spread } from './fx.ts';
 
 type Pool = 'PLAYING' | 'PLANS' | 'DROPPED';
@@ -144,7 +144,7 @@ export function openRandomizer(): void {
 
   /** The cover (or a tile with the title) on the front, the mark on the back. */
   function face(g: GameView, img: HTMLImageElement | null): HTMLElement {
-    const front = h('span', { class: 'card-front' }, h('span', { class: 'card-blank', 'aria-hidden': 'true' }, g.title));
+    const front = h('span', { class: 'card-front' }, blankCover());
     // A picture that failed has no width; one still on its way appears when it arrives.
     if (img && !(img.complete && !img.naturalWidth)) front.append(img);
     front.append(h('span', { class: 'shine', 'aria-hidden': 'true' }), glare());

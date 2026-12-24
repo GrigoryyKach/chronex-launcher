@@ -42,7 +42,7 @@ function recentGames(): HTMLElement {
             : first.lastPlayedAt ? t('dash.last', { date: date(first.lastPlayedAt) }) : label),
           h('span', { class: 'plate-title' }, first.title),
           h('span', { class: 'plate-note' }, `${duration(first.hours)} · ${statusText(first)}`)))),
-    ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id), oncontextmenu: gameMenu(g) }, cover(g))));
+    ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id), oncontextmenu: gameMenu(g) }, cover(g, true))));
 }
 
 function numbers(data: Dashboard): HTMLElement {

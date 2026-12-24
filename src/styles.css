@@ -134,7 +134,12 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .cover { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--radius-s); overflow: hidden; background: var(--panel-hi); }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover img, .art img { outline: 1px solid var(--img-edge); outline-offset: -1px; }
-.cover-title { font-size: var(--text-xs); line-height: 1.3; color: var(--ink-2); text-align: center; padding: var(--space-1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.blank { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--panel-hi); container-type: size; }
+.blank svg { width: 50cqmin; height: 50cqmin; fill: var(--ink-2); opacity: 0.45; transform: rotate(-12deg); }
+.blank-title { position: absolute; inset: auto var(--space-1) var(--space-1); font-size: var(--text-xs); line-height: 1.3; color: var(--ink-2); text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+/* Across a wide banner it is larger and quieter, behind the text. */
+.art .blank { background: var(--panel); }
+.art .blank svg { width: 72cqmin; height: 72cqmin; opacity: 0.14; }
 .art { position: absolute; inset: 0; overflow: hidden; background: var(--panel); }
 .art img { width: 100%; height: 100%; object-fit: cover; }
 .art img.dim { filter: brightness(0.5); object-position: 50% 30%; }
@@ -199,7 +204,6 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .row-game { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; width: 100%; min-height: 53px; padding: var(--space-1); border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); font: var(--text-s)/1.35 var(--font-body); text-align: left; cursor: pointer; }
 .row-game:hover { background: var(--panel-hi); }
 .row-game:active { transform: translateY(1px); }
-.row-game .cover-title { display: none; }
 .row-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-detail { font-size: var(--text-xs); color: var(--ink-2); }
@@ -410,7 +414,7 @@ input[type='password'] { min-height: var(--control); border: 1px solid var(--fie
 .steam-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .steam-pick { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding-right: var(--space-6); cursor: pointer; }
 .capsule { flex: none; width: 116px; aspect-ratio: 231 / 87; overflow: hidden; border-radius: var(--radius-s); background: var(--panel-hi); }
-.capsule { position: relative; display: grid; place-items: center; color: var(--ink-2); }
+.capsule { position: relative; }
 .capsule img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .steam-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--text-s); }
 .steam-name > :first-child { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

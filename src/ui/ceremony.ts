@@ -4,7 +4,7 @@ import { h } from '../dom.ts';
 import { finishStats, type FinishStats } from '../finish.ts';
 import { date, duration, lang, t, tn } from '../i18n.ts';
 import { prepare, voices } from '../sound.ts';
-import { button } from './bits.ts';
+import { blankCover, button } from './bits.ts';
 import { animate, burst, calm, fontsReady, loadCover, parallax, spread } from './fx.ts';
 
 const BURST = 1500; // the line has closed round the cover; the words and numbers are timed from here
@@ -70,7 +70,7 @@ export async function openCeremony(game: GameView, sessions: SessionView[], time
   const shine = h('span', { class: 'shine' });
   const glare = h('span', { class: 'fin-glare' });
   const veil = h('span', { class: 'fin-veil' });
-  const card = h('div', { class: 'fin-card' }, h('span', { class: 'card-blank' }, game.title), img, shine, glare, veil);
+  const card = h('div', { class: 'fin-card' }, blankCover(), img, shine, glare, veil);
   const line = svg('fin-line', '<defs><linearGradient id="fin-grad" x1="0" y1="1" x2="1" y2="0"><stop class="mark-a"/><stop offset="0.5" class="fin-stop-done"/><stop offset="1" class="mark-b"/></linearGradient></defs>'
     + '<rect x="0" y="0" width="100%" height="100%" rx="20" pathLength="100" stroke="url(#fin-grad)"/>');
   const seal = h('div', { class: 'fin-seal' }, h('span', { class: 'roll-mark' }));

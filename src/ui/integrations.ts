@@ -7,7 +7,7 @@ import { pageSlots } from '../pages.ts';
 import { allIncluded, change, choices, included, named, result, shared, start, unplayedSkipped, type Pick } from '../steam.ts';
 import { cached, errorText, go, run, toast, ui } from '../store.ts';
 import { beatSettings, forgetTypedSecret } from './beat.ts';
-import { button, select } from './bits.ts';
+import { blankCover, button, picture, select } from './bits.ts';
 import { confirmDelete, open } from './dialogs.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
@@ -157,9 +157,9 @@ async function block(item: SteamItem): Promise<void> {
 
 function art(appid: number): HTMLElement {
   const box = h('span', { class: 'capsule', 'data-keep': `capsule-${appid}` });
-  const img = h('img', { src: capsule(appid), alt: '', loading: 'lazy', draggable: 'false' });
-  img.addEventListener('error', () => img.remove());
-  box.append(icon(icons.gamepad), img); // the picture covers the icon; many a beta has none
+  box.append(blankCover()); // many a beta has no picture
+  const img = picture(capsule(appid), { loading: 'lazy' });
+  if (img) box.append(img);
   return box;
 }
 
