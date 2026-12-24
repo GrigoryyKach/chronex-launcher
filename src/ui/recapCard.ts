@@ -2,9 +2,10 @@
 import { api, type Recap } from '../api.ts';
 import { duration, hoursShort, t } from '../i18n.ts';
 import { fontsReady } from './fx.ts';
-import { MARK, monthName, PERIODS } from './recapScenes.ts';
+import { MARK, monthName, PERIOD_COLORS, PERIODS } from './recapScenes.ts';
 
 const W = 1080, H = 1350, SCALE = 1.5, PAD = 72, INNER = W - PAD * 2;
+const HERO_Y = 150, STATS_H = 116, FACTS_H = 70, LABEL_H = 48, ROW_H = 60, MIN_GAP = 40;
 
 type Game = (id: string) => { title: string };
 
@@ -106,7 +107,14 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   ctx.fillRect(0, 0, W, H);
   glow(60, 120, 760, c('mark-a'), 0.2);
   glow(W - 40, 900, 760, c('mark-b'), 0.26);
-  const heroH = 576, heroW = 384, heroY = 150, heroX = W - PAD - heroW;
+  // As the site's layout(): the cover grows when the list is short, and what is left is shared out evenly.
+  const listH = top.length ? LABEL_H + top.length * ROW_H : 0;
+  const avail = H - PAD - HERO_Y;
+  const rest = STATS_H + listH + FACTS_H;
+  const gaps = top.length ? 3 : 2;
+  const heroH = Math.round(Math.max(540, Math.min(660, avail - rest - gaps * MIN_GAP)));
+  const gap = (avail - heroH - rest) / gaps;
+  const heroW = Math.round((heroH * 2) / 3), heroY = HERO_Y, heroX = W - PAD - heroW;
   if (images[0]) {
     // The cover's colour round the cover: a tiny copy blown up is as good as a blur, and costs nothing.
     const small = document.createElement('canvas');
@@ -175,7 +183,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
       ctx.fill();
       if (p <= 0) return;
       wedge(radius * Math.max(0.1, p / max));
-      ctx.fillStyle = [c('mark-b'), c('mark-a'), c('gold'), c('time')][i];
+      ctx.fillStyle = PERIOD_COLORS[i];
       ctx.globalAlpha = i === best ? 1 : 0.55;
       ctx.fill();
       ctx.globalAlpha = 1;
@@ -197,10 +205,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
     ...(done ? [{ value: String(done), label: t('recap.card.completed'), wide: 1 }] : []),
     ...(r.platinums ? [{ value: String(r.platinums), label: t('recap.card.platinums'), wide: 1 }] : []),
   ];
-  const listH = top.length ? 34 + top.length * 62 : 0;
-  const factsY = H - PAD - 70;
-  // What is left between the cover and the facts is shared out evenly.
-  const gap = (factsY - bottom - 116 - listH) / (top.length ? 3 : 2);
+  const factsY = H - PAD - FACTS_H;
   const statsY = bottom + gap;
   const unit = INNER / cells.reduce((n, x) => n + x.wide, 0);
   let x = PAD;
@@ -215,13 +220,13 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
 
   // the other top games
   if (top.length) {
-    const y = statsY + 116 + gap;
+    const y = statsY + STATS_H + gap;
     font(500, 24);
     write(t('recap.card.topGames'), PAD, y + 22, c('ink-2'));
     const textX = PAD + 98, right = W - PAD;
     const max = r.mostPlayed?.hours || r.topGames[0].hours || 1;
     top.forEach((g, i) => {
-      const row = y + 34 + i * 62;
+      const row = y + LABEL_H + i * ROW_H;
       font(700, 28);
       write(String(i + 2), PAD, row + 36, c('ink-2'));
       art(images[i + 1], PAD + 44, row + 2, 36, 54, 8);

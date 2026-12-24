@@ -31,6 +31,11 @@ export const plural = (key: string, n: number) => t(`${key}.${new Intl.PluralRul
 export const monthName = (m: number) => new Intl.DateTimeFormat(lang, { month: 'long' }).format(new Date(2024, m - 1, 1));
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
 export const PERIODS = ['night', 'morning', 'day', 'evening'] as const;
+/** The site's colours for them: the same in every theme, so the four never run together. */
+export const PERIOD_COLORS = ['#6366f1', '#f5c518', '#22c55e', '#f97316'];
+const PERIOD_ICONS = [icons.moon, icons.sunrise, icons.sun, icons.sunset];
+/** Everything else is a console or a handheld. */
+const platformIcon = (name: string) => ({ PC: icons.monitor, Mobile: icons.smartphone, VR: icons.goggles } as Record<string, string>)[name] ?? icons.gamepad;
 /** The program's mark (the one in the header), 32×32. */
 export const MARK = 'M16 10.8036L12.4444 7.248V0H19.5556V7.248L16 10.8036ZM24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556H24.752ZM0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556H0ZM12.4444 32V24.752L16 21.1964L19.5556 24.752V32H12.4444ZM16 8.26667L17.7778 6.48889V1.77778H14.2222V6.48889L16 8.26667ZM14.2222 30.2222H17.7778V25.5111L16 23.7333L14.2222 25.5111V30.2222ZM25.5111 17.7778H30.2222V14.2222H25.5111L23.7333 16L25.5111 17.7778Z';
 
@@ -203,12 +208,12 @@ function platforms(st: Stage): Node[] {
     const bar = h('i');
     bar.style.width = `${(p.games / max) * 100}%`;
     if (!calm()) animate(bar, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 800, delay: at + 100, easing: out });
-    const row = h('li', {}, h('span', { class: 'rc-rank num' }, String(i + 1)), title(p.name),
+    const row = h('li', {}, h('span', { class: 'rc-rank num' }, String(i + 1)), icon(platformIcon(p.name), 'ico rc-platform'), title(p.name),
       h('span', { class: 'rc-value num' }, plural('recap.games', p.games)), h('span', { class: 'rc-bar', 'aria-hidden': 'true' }, bar));
     enter(row, at, 'translateX(-80px)');
     return row;
   });
-  return [eyebrow(list.length === 5 ? 'recap.top5Platforms' : 'recap.topPlatforms'), h('ol', { class: 'rc-platforms' }, ...rows)];
+  return [eyebrow(list.length === 5 ? 'recap.top5Platforms' : 'recap.topPlatforms'), h('ol', { class: `rc-platforms ${list.length < 3 ? 'few' : ''}` }, ...rows)];
 }
 
 function milestones(st: Stage): Node[] {
@@ -281,11 +286,11 @@ function day(st: Stage): Node[] {
     enter(words, at + 500);
     return h('div', { class: 'rc-day' }, sheet, words);
   };
-  return [eyebrow('recap.busiest'), h('div', { class: 'rc-days' }, ...days.map(leaf))];
+  return [eyebrow(same || days.length < 2 ? 'recap.busiest' : 'recap.busiestDays'), h('div', { class: 'rc-days' }, ...days.map(leaf))];
 }
 
 function clock(st: Stage): Node[] {
-  const { percents } = st.r.clock;
+  const { percents, hours: spent } = st.r.clock;
   const top = st.r.clock.top!;
   const max = Math.max(...percents, 1);
   const NS = 'http://www.w3.org/2000/svg';
@@ -321,8 +326,10 @@ function clock(st: Stage): Node[] {
     dial.append(el);
   });
   const legend = h('ul', { class: 'rc-legend' }, ...percents.map((p, i) => {
-    const row = h('li', { class: `w${i} ${i === top ? 'top' : ''}` }, h('i', { 'aria-hidden': 'true' }),
-      h('span', {}, t(`recap.${PERIODS[i]}`)), h('b', { class: 'num' }, `${p}%`));
+    const at = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+    const row = h('li', { class: `w${i} ${i === top ? 'top' : ''}` }, icon(PERIOD_ICONS[i]),
+      h('span', {}, t(`recap.${PERIODS[i]}`), h('small', { class: 'num' }, `${at(i * 6)}–${at(i * 6 + 6)}`)),
+      h('span', { class: 'rc-spent num' }, duration(spent[i])), h('b', { class: 'num' }, `${p}%`));
     enter(row, 450 + i * 250, 'translateX(30px)');
     return row;
   }));
