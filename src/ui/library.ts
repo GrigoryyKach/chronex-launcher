@@ -46,7 +46,8 @@ export function libraryView(): HTMLElement {
   return h('div', { class: 'library' },
     h('div', { class: 'toolbar' },
       h('h1', { class: 'sr' }, t('nav.library')),
-      h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter') }, ...FILTERS.map(f => h('button', {
+      // the counts keep the width of the whole library's, so choosing a filter moves nothing
+      h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter'), style: `--digits: ${String(games.length).length}ch` }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
       }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))),
       narrowing(games),
@@ -86,10 +87,11 @@ function narrowing(games: GameView[]): HTMLElement {
         }, p, h('span', { class: 'count' }, narrow(games, { ...ui, platforms: [p] }).length)))),
         button('platforms-clear', t('lib.clear'), () => go({ platforms: [] }), { cls: 'ghost', disabled: !chosen.length }))),
     select({ 'data-k': 'price', 'aria-label': t('lib.price'), class: ui.price ? 'on' : '', onchange: (e: Event) => go({ price: (e.target as HTMLSelectElement).value as Price }) },
-      ...(['', 'free', 'paid'] as const).map(p => h('option', { value: p, selected: ui.price === p }, t(`price.${p || 'all'}`)))),
+      ...(['', 'free', 'paid'] as const).map(p => h('option', { value: p, selected: ui.price === p }, t(p === 'free' ? 'price.freeOnes' : `price.${p || 'all'}`)))),
     h('button', { type: 'button', class: 'filter platinum-filter', 'data-k': 'platinum', 'aria-pressed': String(ui.platinum), onclick: () => go({ platinum: !ui.platinum }) },
       icon(icons.trophy), h('span', {}, t('platinum'))),
-    (ui.platforms.length > 0 || !!ui.price || ui.platinum) && button('clear-filters', t('lib.clearAll'), () => go({ ...NO_NARROWING }), { cls: 'link' }));
+    // always there, unseen while there is nothing to reset: its place is kept
+    button('clear-filters', t('lib.clearAll'), () => go({ ...NO_NARROWING }), { cls: 'link', disabled: !ui.platforms.length && !ui.price && !ui.platinum }));
 }
 
 // The panel closes on a press outside it and on Escape; choosing in it keeps it open.

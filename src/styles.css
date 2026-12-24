@@ -296,14 +296,16 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 /* inline in the label's own line, so the figure sits on the word's baseline */
 .count { margin-left: var(--space-2); font-size: var(--text-xs); line-height: 1; color: var(--ink-2); }
 .narrowing { display: flex; align-items: center; gap: var(--space-1); }
-.narrowing .select select { min-height: 32px; font-size: var(--text-s); }
+.narrowing .select select { width: 142px; min-height: 32px; font-size: var(--text-s); }
 .narrowing select.on { border-color: var(--action); background: var(--action-wash); }
-.filter.drop { gap: var(--space-2); max-width: 220px; border-color: var(--field-line); white-space: nowrap; }
+.filter.drop { justify-content: space-between; gap: var(--space-2); width: 176px; border-color: var(--field-line); white-space: nowrap; }
 .filter.drop > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .filter.drop.on { background: var(--action-wash); color: var(--ink); border-color: var(--action); }
 .platinum-filter { gap: var(--space-2); }
 .platinum-filter[aria-pressed='true'] { background: color-mix(in srgb, var(--gold) 16%, transparent); border-color: var(--gold); color: var(--gold); }
 .narrowing > .btn.link { margin-left: var(--space-2); font-size: var(--text-s); }
+.narrowing > .btn.link:disabled { visibility: hidden; }
+.filters .count { display: inline-block; min-width: calc(var(--digits) * 1.1); font-variant-numeric: tabular-nums; }
 .platforms-filter { position: relative; }
 .platforms-panel { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); width: 440px; max-height: 360px; overflow-y: auto; padding: var(--space-3); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); }
 .platforms-panel .platform-grid { align-self: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -318,7 +320,19 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .volume input { width: 220px; accent-color: var(--action); cursor: pointer; }
 .volume input:disabled { cursor: default; }
 .volume .num { min-width: 3ch; color: var(--ink-2); }
-/* A narrow window keeps the toolbar on one line: the list says what it sorts by (its label is still read out). */
+/* Where the toolbar's lines break depends on the window alone, never on what is chosen: below the width the
+   longest state needs (ru, four-digit counts) the status tabs have the first line to themselves. */
+@media (max-width: 1679px) {
+  .filters { flex-basis: 100%; }
+}
+@media (min-width: 1680px) {
+  .toolbar { column-gap: var(--space-2); }
+  .filters .filter { padding: 0 6px; }
+  .filters { gap: 0; }
+  .narrowing > .btn.link { margin-left: var(--space-1); }
+  .sort > span:not(.select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* A narrow window saves room: the list says what it sorts by (its label is still read out). */
 @media (max-width: 1150px) {
   .toolbar { gap: var(--space-2); position: relative; }
   /* the button may sit near the right edge: the panel keeps to the toolbar's, right under it */
