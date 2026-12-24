@@ -8,7 +8,8 @@ use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
 use crate::achievements::{self, Achievement, Book, Summary};
 use crate::level::{self, Celebrate, LevelView};
-use crate::library::{self as lib, Change, Delta, Op};
+use crate::library::{self as lib, Change, Delta, Op, Row};
+use crate::recap::{self, GameStats, Recap, RecapYear};
 use crate::stats::{self, Dashboard, GameHours, Streak, StreakDay};
 use crate::watch::{Event, Sys, Timer, Watcher};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -41,11 +42,13 @@ pub struct Settings {
     pub when_playing: String,
     pub close_to_tray: bool,
     pub theme: String,
+    /// Ask for a note after a session, as the site's setting does. Off unless the user turns it on.
+    pub note_prompt: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into() }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false }
     }
 }
 
@@ -106,13 +109,186 @@ pub struct Attempt {
     pub ids: Vec<String>,
 }
 
-/// What `edit_game` may change. `rating: 0` removes the rating, `coverUrl: ""` the cover.
+/// What `edit_game` may change, only what did. `rating: 0` or null removes the rating, `coverUrl: ""` the
+/// cover, null a date.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Patch {
     pub title: Option<String>,
     pub cover_url: Option<String>,
+    #[serde(deserialize_with = "nullable")]
+    pub rating: Option<Option<f64>>,
+    pub steam_app_id: Option<String>,
+    pub price: Option<f64>,
+    pub hours: Option<f64>,
+    #[serde(deserialize_with = "nullable")]
+    pub first_launch_at: Option<Option<i64>>,
+    #[serde(deserialize_with = "nullable")]
+    pub finished_at: Option<Option<i64>>,
+    #[serde(deserialize_with = "nullable")]
+    pub last_played_at: Option<Option<i64>>,
+    /// The whole list as it should be; a new row has an id of its own.
+    pub activities: Option<Vec<ActivityView>>,
+}
+
+/// Absent is None, null is Some(None).
+fn nullable<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(d).map(Some)
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityView {
+    pub id: String,
+    pub year: i64,
+    pub month: i64,
+    pub status: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_played_at: Option<i64>,
+    #[serde(default)]
+    pub has_platinum: bool,
+}
+
+/// What the editor shows and `GameView` does not have.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameDetail {
+    pub id: String,
+    pub title: String,
+    pub cover_url: String,
+    pub steam_app_id: String,
+    pub price: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rating: Option<f64>,
+    pub hours: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_launch_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_played_at: Option<i64>,
+    /// Newest first.
+    pub activities: Vec<ActivityView>,
+}
+
+fn activity_view(a: &Value) -> ActivityView {
+    let (year, month) = lib::year_month(a);
+    ActivityView {
+        id: lib::str_of(a, "id").into(),
+        year,
+        month,
+        status: lib::str_of(a, "status").into(),
+        platforms: a.get("platforms").and_then(Value::as_array).into_iter().flatten().filter_map(|p| p.as_str().map(String::from)).collect(),
+        last_played_at: lib::ms_of(a, "lastPlayedAt"),
+        has_platinum: a.get("hasPlatinum").and_then(Value::as_bool) == Some(true),
+    }
+}
+
+/// `PLATFORMS` of the site.
+pub const PLATFORMS: [&str; 20] = [
+    "PC", "PS5", "PS4", "PS3", "PS2", "PS1", "PSP", "PS Vita", "Xbox Series X/S", "Xbox One", "Xbox 360",
+    "Nintendo Switch 2", "Nintendo Switch", "Nintendo Wii", "GameCube", "Nintendo 64", "Steam Deck", "Steam Machine", "Mobile", "VR",
+];
+
+/// The desired list against what the game has: the rows to write, removals first.
+fn activity_rows(game_id: &str, old: &[&Value], desired: &[ActivityView]) -> Result<Vec<Row>, &'static str> {
+    let ids: HashSet<&str> = desired.iter().map(|a| a.id.as_str()).collect();
+    if ids.len() != desired.len() || ids.contains("") {
+        return Err("failed");
+    }
+    let mut rows: Vec<Row> =
+        old.iter().filter(|a| !ids.contains(lib::str_of(a, "id"))).map(|a| Row { id: lib::str_of(a, "id").into(), from: Some((*a).clone()), to: None }).collect();
+    let mut added = Vec::new();
+    for want in desired {
+        let from = old.iter().find(|a| lib::str_of(a, "id") == want.id).copied();
+        let had = from.map(activity_view);
+        let moved = had.as_ref().is_none_or(|h| (h.year, h.month) != (want.year, want.month));
+        // Only what the user touched is checked: a file of the site may hold anything.
+        if moved {
+            if !(1990..=2100).contains(&want.year) {
+                return Err("year");
+            }
+            if !(1..=12).contains(&want.month) {
+                return Err("month");
+            }
+            if desired.iter().filter(|a| (a.year, a.month) == (want.year, want.month)).count() > 1 {
+                return Err("month_twice");
+            }
+        }
+        if had.as_ref().is_none_or(|h| h.status != want.status) && !["PLANS", "PLAYING", "DONE", "DROPPED"].contains(&want.status.as_str()) {
+            return Err("failed");
+        }
+        // A platform the game already has stays, known to the site or not.
+        let known = |p: &String| PLATFORMS.contains(&p.as_str()) || old.iter().any(|a| activity_view(a).platforms.contains(p));
+        if !want.platforms.iter().all(known) {
+            return Err("platform");
+        }
+        let mut to = from.cloned().unwrap_or_else(|| json!({ "id": want.id, "gameId": game_id }));
+        if had.as_ref().is_none_or(|h| h.year != want.year) {
+            to["year"] = json!(want.year);
+        }
+        if had.as_ref().is_none_or(|h| h.month != want.month) {
+            to["month"] = json!(want.month);
+        }
+        if had.as_ref().is_none_or(|h| h.status != want.status) {
+            to["status"] = json!(want.status);
+        }
+        if had.as_ref().is_none_or(|h| h.platforms != want.platforms) {
+            to["platforms"] = json!(want.platforms);
+        }
+        if had.as_ref().is_none_or(|h| h.has_platinum != want.has_platinum) {
+            to["hasPlatinum"] = json!(want.has_platinum);
+        }
+        if had.as_ref().and_then(|h| h.last_played_at) != want.last_played_at {
+            match (want.last_played_at, to.as_object_mut()) {
+                (Some(t), _) => to["lastPlayedAt"] = json!(t),
+                (None, Some(o)) => _ = o.shift_remove("lastPlayedAt"),
+                (None, None) => {}
+            }
+        }
+        match from {
+            None => added.push(Row { id: want.id.clone(), from: None, to: Some(to) }),
+            Some(from) if *from != to => rows.push(Row { id: want.id.clone(), from: Some(from.clone()), to: Some(to) }),
+            Some(_) => {}
+        }
+    }
+    rows.append(&mut added);
+    Ok(rows)
+}
+
+/// A session just written whose note the page may ask for.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskNote {
+    pub session_id: String,
+    pub game_id: String,
+    pub day: i64,
+    pub hours: f64,
+}
+
+/// Longest note, in UTF-16 units as the page counts.
+const MAX_NOTE: usize = 1000;
+
+/// A new file `stem.ext` in `folder`, or `stem (n).ext`: an existing one is never written over.
+pub fn write_new(folder: &Path, stem: &str, ext: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    std::fs::create_dir_all(folder)?;
+    for n in 0..1000 {
+        let suffix = if n == 0 { String::new() } else { format!(" ({n})") };
+        let path = folder.join(format!("{stem}{suffix}.{ext}"));
+        let mut file = match std::fs::File::create_new(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            file => file?,
+        };
+        if let Err(e) = io::Write::write_all(&mut file, bytes).and_then(|()| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(e);
+        }
+        return Ok(path);
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
 }
 
 /// Largest picture kept inside the backup file.
@@ -194,6 +370,8 @@ pub struct SessionView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<i64>,
     pub pending: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -264,6 +442,8 @@ pub struct Engine {
     /// Files returned by the system dialog during this run: the page can only name them by token.
     picked: HashMap<String, PathBuf>,
     launching: bool,
+    /// The last session written while `notePrompt` is on. In memory: the window may be closed to the tray.
+    pub ask_note: Option<AskNote>,
     /// Bumped when the library is replaced by hand (import, sign-out): a sync in flight gives up.
     pub generation: u64,
     /// Set when the user's own change was recorded: a sync should follow.
@@ -331,6 +511,7 @@ impl Engine {
             steam_shown: HashMap::new(),
             picked: HashMap::new(),
             launching: false,
+            ask_note: None,
             generation: 0,
             dirty: false,
             notices: Vec::new(),
@@ -432,6 +613,15 @@ impl Engine {
 
     fn sessions<'a>(&self, merged: &'a Value, keep: impl Fn(&'a Value) -> bool) -> Vec<SessionView> {
         let pending: HashSet<&str> = self.ops.iter().filter(|op| op.pending()).map(Op::id).collect();
+        let noted: HashSet<&str> = self
+            .ops
+            .iter()
+            .filter(|op| op.pending())
+            .filter_map(|op| match &op.change {
+                Change::SetNote { session_id, .. } => Some(session_id.as_str()),
+                _ => None,
+            })
+            .collect();
         let mut out: Vec<SessionView> = lib::list(merged, "sessions")
             .iter()
             .filter(|s| keep(s))
@@ -445,7 +635,8 @@ impl Engine {
                     day: lib::ms_of(s, "date").unwrap_or(0),
                     started_at: ended_at.map(|end| end - (hours * 3_600_000.0) as i64),
                     ended_at,
-                    pending: pending.contains(lib::str_of(s, "id")),
+                    pending: pending.contains(lib::str_of(s, "id")) || noted.contains(lib::str_of(s, "id")),
+                    note: Some(lib::str_of(s, "note").to_string()).filter(|n| !n.is_empty()),
                 }
             })
             .collect();
@@ -725,7 +916,9 @@ impl Engine {
         let mut change = |key: &str, to: Value| {
             let from = game.get(key).cloned().unwrap_or(Value::Null);
             let same = from == to || to.as_f64().is_some_and(|n| from.as_f64() == Some(n));
-            if !same {
+            // No value and an empty one are the same to the site.
+            let empty = |v: &Value| v.is_null() || v == &json!("") || v == &json!(false) || v.as_f64() == Some(0.0);
+            if !same && !(empty(&from) && empty(&to)) {
                 changes.insert(key.to_string(), Delta { from, to });
             }
         };
@@ -749,17 +942,60 @@ impl Engine {
                 change("coverUrl", json!(cover));
             }
         }
+        if let Some(app_id) = patch.steam_app_id.as_deref().map(str::trim) {
+            if app_id != lib::str_of(game, "steamAppId") {
+                if app_id.len() > 12 || !app_id.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err("app_id");
+                }
+                change("steamAppId", if app_id.is_empty() { Value::Null } else { json!(app_id) });
+            }
+        }
+        for (key, value, code, max) in [("price", patch.price, "price", f64::MAX), ("totalPlaytimeDecimal", patch.hours, "hours", 100_000.0)] {
+            if let Some(n) = value {
+                if lib::num_of(game, key) != Some(n) {
+                    if !(n.is_finite() && (0.0..=max).contains(&n)) {
+                        return Err(code);
+                    }
+                    change(key, json!(n));
+                }
+            }
+        }
+        let dates = [("firstLaunchAt", patch.first_launch_at), ("finishDateAt", patch.finished_at), ("lastPlayedAt", patch.last_played_at)];
+        let new_date = |key| dates.iter().find(|d| d.0 == key).and_then(|d| d.1).filter(|v| *v != lib::ms_of(game, key));
+        let date_after = |key| new_date(key).unwrap_or_else(|| lib::ms_of(game, key));
+        if dates.iter().any(|d| new_date(d.0).is_some()) {
+            // By calendar days: a finish date is a midnight, the first launch of that day is later.
+            let day = |key| date_after(key).filter(|t| *t > 0).map(|t| lib::local(t).date_naive());
+            let early = |key| day(key).zip(day("firstLaunchAt")).is_some_and(|(d, first)| d < first);
+            if early("finishDateAt") || early("lastPlayedAt") {
+                return Err("date_order");
+            }
+        }
+        for (key, _) in dates {
+            if let Some(value) = new_date(key) {
+                change(key, value.map_or(Value::Null, |t| json!(t)));
+            }
+        }
+        let mut activities = Vec::new();
+        if let Some(desired) = &patch.activities {
+            let old: Vec<&Value> = lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).collect();
+            activities = activity_rows(game_id, &old, desired)?;
+            if !activities.is_empty() {
+                change("hasPlatinum", json!(desired.iter().any(|a| a.has_platinum)));
+            }
+        }
         if let Some(rating) = patch.rating {
+            let rating = rating.unwrap_or(0.0);
             if !(0.0..=10.0).contains(&rating) {
                 return Err("failed");
             }
             let rating = (rating * 10.0).round() / 10.0; // one decimal, as on the site
             change("personalRating", if rating == 0.0 { Value::Null } else { json!(rating) });
         }
-        if changes.is_empty() {
+        if changes.is_empty() && activities.is_empty() {
             return Ok(());
         }
-        let edit = Change::EditGame { game_id: game_id.into(), at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), changes };
+        let edit = Change::EditGame { game_id: game_id.into(), at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), changes, activities };
         self.record(Op::new(edit)).map_err(|_| "failed")?;
         // The running timer shows the new name at once.
         if self.watcher.timer.as_ref().is_some_and(|t| t.game_id == game_id) {
@@ -768,6 +1004,52 @@ impl Engine {
                 timer.game = snapshot_of(game);
                 self.watcher.save();
             }
+        }
+        Ok(())
+    }
+
+    pub fn game_detail(&self, game_id: &str) -> Result<GameDetail, &'static str> {
+        let merged = self.merged();
+        let g = lib::list(&merged, "games").iter().find(|g| lib::str_of(g, "id") == game_id).ok_or("failed")?;
+        let mut activities: Vec<ActivityView> =
+            lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).map(activity_view).collect();
+        activities.sort_by_key(|a| std::cmp::Reverse((a.year, a.month)));
+        Ok(GameDetail {
+            id: game_id.into(),
+            title: lib::str_of(g, "title").into(),
+            cover_url: lib::str_of(g, "coverUrl").into(),
+            steam_app_id: lib::str_of(g, "steamAppId").into(),
+            price: lib::num_of(g, "price").unwrap_or(0.0),
+            rating: lib::num_of(g, "personalRating"),
+            hours: lib::num_of(g, "totalPlaytimeDecimal").unwrap_or(0.0),
+            first_launch_at: lib::ms_of(g, "firstLaunchAt"),
+            finished_at: lib::ms_of(g, "finishDateAt"),
+            last_played_at: lib::ms_of(g, "lastPlayedAt"),
+            activities,
+        })
+    }
+
+    pub fn set_note(&mut self, session_id: &str, text: &str) -> Result<(), &'static str> {
+        let to = text.trim();
+        if to.encode_utf16().count() > MAX_NOTE {
+            return Err("note");
+        }
+        let merged = self.merged();
+        let session = lib::list(&merged, "sessions").iter().find(|s| lib::str_of(s, "id") == session_id).ok_or("failed")?;
+        let from = Some(lib::str_of(session, "note").to_string()).filter(|n| !n.is_empty());
+        if from.as_deref().unwrap_or("") != to {
+            let change = Change::SetNote {
+                session_id: session_id.into(),
+                game_id: lib::str_of(session, "gameId").into(),
+                from,
+                to: to.into(),
+                at: self.watcher.now(),
+                id: uuid::Uuid::new_v4().to_string(),
+            };
+            self.record(Op::new(change)).map_err(|_| "failed")?;
+        }
+        if self.ask_note.as_ref().is_some_and(|a| a.session_id == session_id) {
+            self.ask_note = None;
         }
         Ok(())
     }
@@ -830,15 +1112,23 @@ impl Engine {
         let merged = self.merged();
         let session = lib::list(&merged, "sessions").iter().find(|s| lib::str_of(s, "id") == session_id).ok_or("failed")?;
         let game_id = lib::str_of(session, "gameId").to_string();
-        let addition = |op: &Op| matches!(op.change, Change::AddSession { .. }) && op.id() == session_id;
-        let unsent = self.ops.iter().any(|op| addition(op) && self.never_sent(op));
+        let addition = |op: &Op| match &op.change {
+            Change::AddSession { .. } => op.id() == session_id,
+            Change::SetNote { session_id: of, .. } => of == session_id, // its note goes with it
+            _ => false,
+        };
+        let unsent = self.ops.iter().any(|op| matches!(op.change, Change::AddSession { .. }) && op.id() == session_id && self.never_sent(op));
         let then = (!unsent).then(|| Change::DeleteSession {
             session_id: session_id.into(),
             game_id,
             at: self.watcher.now(),
             id: uuid::Uuid::new_v4().to_string(),
         });
-        self.replace_ops(addition, then)
+        self.replace_ops(addition, then)?;
+        if self.ask_note.as_ref().is_some_and(|a| a.session_id == session_id) {
+            self.ask_note = None;
+        }
+        Ok(())
     }
 
     /// The launch file stays bound until the deletion is sent: the site may have a reason to keep the game.
@@ -872,6 +1162,9 @@ impl Engine {
             Change::DeleteGame { game_id: game_id.into(), title, at: self.watcher.now(), id: uuid::Uuid::new_v4().to_string(), session_ids: ids, removed }
         });
         self.replace_ops(|op| op.game_id() == game_id, then)?;
+        if self.ask_note.as_ref().is_some_and(|a| a.game_id == game_id) {
+            self.ask_note = None;
+        }
         if unsent && self.launch.remove(game_id).is_some() {
             self.save_launch().map_err(|_| "failed")?;
         }
@@ -1140,24 +1433,22 @@ impl Engine {
         body["exportedAt"] = json!(now);
         body["version"] = json!(3);
         let bytes = serde_json::to_vec_pretty(&body)?;
-        std::fs::create_dir_all(folder)?;
         let day = lib::local(now).format("%Y-%m-%d");
-        for n in 0..1000 {
-            let suffix = if n == 0 { String::new() } else { format!(" ({n})") };
-            let path = folder.join(format!("chronex-backup-{day}{suffix}.json"));
-            // `create_new`: an existing file is never written over.
-            let mut file = match std::fs::File::create_new(&path) {
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-                file => file?,
-            };
-            if let Err(e) = io::Write::write_all(&mut file, &bytes).and_then(|()| file.sync_all()) {
-                drop(file);
-                let _ = std::fs::remove_file(&path);
-                return Err(e);
-            }
-            return Ok(path);
-        }
-        Err(io::ErrorKind::AlreadyExists.into())
+        write_new(folder, &format!("chronex-backup-{day}"), "json", &bytes)
+    }
+
+    // ───────── the numbers of the game page and of a year ─────────
+
+    pub fn game_stats(&self, game_id: &str) -> GameStats {
+        recap::game_stats(&self.merged(), game_id, self.watcher.now())
+    }
+
+    pub fn recap_years(&self) -> Vec<RecapYear> {
+        recap::years(&self.merged())
+    }
+
+    pub fn recap(&self, year: i32) -> Recap {
+        recap::recap(&self.merged(), year)
     }
 
     // ───────── timer and launch ─────────
@@ -1235,6 +1526,7 @@ impl Engine {
             .unwrap_or_else(|| timer.game.clone());
         let title = lib::str_of(&game, "title").to_string();
         let ended_at = ended_at.max(timer.started_at);
+        let (session_id, game_id) = (timer.session_id.clone(), timer.game_id.clone());
         self.record(Op::new(Change::AddSession {
             session_id: timer.session_id,
             game_id: timer.game_id,
@@ -1245,6 +1537,9 @@ impl Engine {
         self.watcher.timer = None;
         let hours = (ended_at - timer.started_at) as f64 / 3_600_000.0;
         let xp = level::gain(points, level::raw(hours));
+        if self.settings.note_prompt {
+            self.ask_note = Some(AskNote { session_id, game_id, day: lib::midnight(ended_at), hours });
+        }
         Ok(Some(Notice::new("session_saved", json!({ "title": title, "hours": hours, "xp": xp }))))
     }
 
@@ -1339,6 +1634,7 @@ impl Engine {
         }
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
         (self.shown, self.book) = (Shown::default(), Book::default());
+        self.ask_note = None;
         self.steam_forget();
         self.beat = beat::Book::default();
         self.ops.clear();
@@ -1438,8 +1734,10 @@ impl Engine {
         lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
         // An edit that changes nothing in this file (already there, or the site is newer) is not sent.
         let mut probe = self.library.clone().unwrap_or_default();
+        // A note waits with its session while the user decides about a missing one.
+        let undecided: HashSet<String> = self.ops.iter().filter(|op| op.missing).map(|op| op.id().to_string()).collect();
         self.ops.retain(|op| {
-            if !op.pending() {
+            if !op.pending() || matches!(&op.change, Change::SetNote { session_id, .. } if undecided.contains(session_id)) {
                 return true;
             }
             // Nor is an imported game that the site has added meanwhile.

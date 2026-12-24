@@ -39,7 +39,18 @@ pub enum Change {
     Blocklist { appid: u64, name: String, blocked: bool, at: i64, id: String },
     /// Fields of a game changed here, each with the value it had when the user changed it.
     #[serde(rename_all = "camelCase")]
-    EditGame { game_id: String, at: i64, id: String, changes: BTreeMap<String, Delta> },
+    EditGame {
+        game_id: String,
+        at: i64,
+        id: String,
+        changes: BTreeMap<String, Delta>,
+        /// Activities the editor changed, added or removed: removed first, added last.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        activities: Vec<Row>,
+    },
+    /// `setSessionNote` of the site; an empty `to` removes the note.
+    #[serde(rename_all = "camelCase")]
+    SetNote { session_id: String, game_id: String, from: Option<String>, to: String, at: i64, id: String },
     /// `from`: the status of the month of `at` when the user chose, if that month had one.
     #[serde(rename_all = "camelCase")]
     SetStatus { game_id: String, status: String, from: Option<String>, at: i64, id: String },
@@ -68,6 +79,14 @@ pub struct Removed {
     /// Where in the journal it was.
     pub at: usize,
     pub op: Op,
+}
+
+/// One activity as the editor found it (`from`, None: a new one) and as the user left it (`to`, None: removed).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Row {
+    pub id: String,
+    pub from: Option<Value>,
+    pub to: Option<Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -102,7 +121,7 @@ impl Op {
         match &self.change {
             Change::AddSession { session_id, .. } => session_id,
             Change::AddGame { game, .. } => str_of(game, "id"),
-            Change::SteamUpdate { id, .. } | Change::Blocklist { id, .. } | Change::EditGame { id, .. } | Change::SetStatus { id, .. } | Change::SetCurrency { id, .. } | Change::DeleteSession { id, .. } | Change::DeleteGame { id, .. } => id,
+            Change::SteamUpdate { id, .. } | Change::Blocklist { id, .. } | Change::EditGame { id, .. } | Change::SetStatus { id, .. } | Change::SetCurrency { id, .. } | Change::DeleteSession { id, .. } | Change::DeleteGame { id, .. } | Change::SetNote { id, .. } => id,
         }
     }
 
@@ -114,7 +133,8 @@ impl Op {
             | Change::SteamUpdate { game_id, .. }
             | Change::SetStatus { game_id, .. }
             | Change::DeleteSession { game_id, .. }
-            | Change::DeleteGame { game_id, .. } => game_id,
+            | Change::DeleteGame { game_id, .. }
+            | Change::SetNote { game_id, .. } => game_id,
             Change::AddGame { game, .. } => str_of(game, "id"),
             Change::SetCurrency { .. } | Change::Blocklist { .. } => "",
         }
@@ -309,26 +329,98 @@ fn same(a: &Value, b: &Value) -> bool {
 }
 
 /// A field is written where the file still has the old value, or where the file is older than the change.
-fn edit_game(lib: &mut Value, game_id: &str, at: i64, changes: &BTreeMap<String, Delta>) -> bool {
+fn edit_game(lib: &mut Value, game_id: &str, at: i64, changes: &BTreeMap<String, Delta>, activities: &[Row]) -> bool {
     let Some(g) = game_mut(lib, game_id) else { return false };
     let site_is_newer = g.get("updatedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64);
     let mut changed = false;
     for (key, delta) in changes {
-        let now = g.get(key).cloned().unwrap_or(Value::Null);
-        if same(&now, &delta.to) || (site_is_newer && !same(&now, &delta.from)) {
-            continue;
-        }
-        if delta.to.is_null() {
-            g.shift_remove(key); // `remove` would reorder the other fields
-        } else {
-            g.insert(key.clone(), delta.to.clone());
-        }
-        changed = true;
+        changed |= write(g, key, &delta.from, &delta.to, site_is_newer);
     }
+    changed |= edit_activities(lib, game_id, activities, site_is_newer);
     if changed {
-        set_max(g, "updatedAt", at);
+        if let Some(g) = game_mut(lib, game_id) {
+            set_max(g, "updatedAt", at);
+        }
     }
     changed
+}
+
+/// One field by the rule above; null is no field.
+fn write(obj: &mut Map<String, Value>, key: &str, from: &Value, to: &Value, site_is_newer: bool) -> bool {
+    let now = obj.get(key).unwrap_or(&Value::Null);
+    if same(now, to) || (site_is_newer && !same(now, from)) {
+        return false;
+    }
+    if to.is_null() {
+        obj.shift_remove(key); // `remove` would reorder the other fields
+    } else {
+        obj.insert(key.into(), to.clone());
+    }
+    true
+}
+
+const ACTIVITY_FIELDS: [&str; 6] = ["year", "month", "status", "platforms", "lastPlayedAt", "hasPlatinum"];
+
+/// Rows are found by id, else by the month they were in (the month may have got another record meanwhile).
+/// A removed row is never brought back by a change of it, and a month never gets a second record.
+fn edit_activities(lib: &mut Value, game_id: &str, rows: &[Row], site_is_newer: bool) -> bool {
+    if rows.is_empty() {
+        return false;
+    }
+    let touched: HashSet<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+    let null = Value::Null;
+    let mut changed = false;
+    for row in rows {
+        let acts = list_mut(lib, "activities");
+        let ours = |a: &Value| str_of(a, "gameId") == game_id;
+        let month = row.from.as_ref().or(row.to.as_ref()).map(year_month);
+        let found = acts
+            .iter()
+            .position(|a| ours(a) && str_of(a, "id") == row.id)
+            .or_else(|| acts.iter().position(|a| ours(a) && !touched.contains(str_of(a, "id")) && Some(year_month(a)) == month));
+        match (&row.from, &row.to, found) {
+            (Some(from), None, Some(i)) => {
+                let edited = ACTIVITY_FIELDS.iter().any(|k| !same(acts[i].get(k).unwrap_or(&null), from.get(k).unwrap_or(&null)));
+                if !(site_is_newer && edited) {
+                    acts.remove(i);
+                    changed = true;
+                }
+            }
+            (None, Some(to), None) => {
+                acts.push(to.clone());
+                changed = true;
+            }
+            (from, Some(to), Some(i)) => {
+                let value = |v: Option<&Value>, k: &str| v.and_then(|v| v.get(k)).cloned().unwrap_or(Value::Null);
+                // Moved onto a month that has a record of its own: it stays where it was.
+                let mut moved = acts[i].clone();
+                for k in ["year", "month"] {
+                    moved[k] = value(Some(to), k);
+                }
+                let taken = from.is_some() && year_month(&moved) != year_month(&acts[i])
+                    && acts.iter().any(|a| ours(a) && !touched.contains(str_of(a, "id")) && year_month(a) == year_month(&moved));
+                let Some(act) = acts[i].as_object_mut() else { continue };
+                for k in ACTIVITY_FIELDS {
+                    let (before, after) = (value(from.as_ref(), k), value(Some(to), k));
+                    if same(&before, &after) || (taken && matches!(k, "year" | "month")) {
+                        continue;
+                    }
+                    changed |= write(act, k, &before, &after, site_is_newer);
+                }
+            }
+            _ => {} // gone already
+        }
+    }
+    changed
+}
+
+fn set_note(lib: &mut Value, session_id: &str, from: Option<&str>, to: &str, at: i64) -> bool {
+    let game_id = list(lib, "sessions").iter().find(|s| str_of(s, "id") == session_id).map(|s| str_of(s, "gameId").to_string());
+    let Some(game_id) = game_id else { return false };
+    let site_is_newer = game_mut(lib, &game_id).and_then(|g| g.get("updatedAt").and_then(Value::as_f64)).is_some_and(|t| t > at as f64);
+    let note = |v: Option<&str>| v.filter(|v| !v.is_empty()).map_or(Value::Null, |v| json!(v));
+    let Some(session) = list_mut(lib, "sessions").iter_mut().find(|s| str_of(s, "id") == session_id).and_then(Value::as_object_mut) else { return false };
+    write(session, "note", &note(from), &note(Some(to)), site_is_newer)
 }
 
 /// Is there a Done month before this one?
@@ -342,7 +434,8 @@ pub fn newest_status<'a>(acts: &[&'a Value]) -> &'a str {
 }
 
 /// `finishGame` of the site for Done and Dropped, dated `at`; Plans and Playing change the month the same way.
-fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, at: i64) -> bool {
+/// `id`: of a new month, the same on every replay so that the editor can name it.
+fn set_status(lib: &mut Value, id: &str, game_id: &str, status: &str, from: Option<&str>, at: i64) -> bool {
     let month = month_at(at);
     let current = month_activity(lib, game_id, month).map(|a| str_of(a, "status").to_string());
     let current = current.as_deref();
@@ -384,7 +477,7 @@ fn set_status(lib: &mut Value, game_id: &str, status: &str, from: Option<&str>, 
         }
         None => {
             acts.push(json!({
-                "id": uuid::Uuid::new_v4().to_string(),
+                "id": id,
                 "gameId": game_id,
                 "year": month.0,
                 "month": month.1,
@@ -409,7 +502,7 @@ fn steam_update(lib: &mut Value, op_id: &str, game_id: &str, at: i64, changes: &
     let Some(game) = game_mut(lib, game_id) else { return false };
     let site_is_newer = game.get("updatedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64);
     let played = last_played_at.is_some_and(|t| set_max(game, "lastPlayedAt", t));
-    let mut changed = edit_game(lib, game_id, at, changes) || played;
+    let mut changed = edit_game(lib, game_id, at, changes, &[]) || played;
     let status_stays = current.as_deref() == Some(status) || (site_is_newer && current.as_deref() != from);
     if !status_stays {
         let acts = list_mut(lib, "activities");
@@ -526,8 +619,9 @@ pub fn apply(lib: &mut Value, op: &Op) -> bool {
             steam_update(lib, id, game_id, *at, changes, *last_played_at, (*year, *month), status, from.as_deref())
         }
         Change::Blocklist { appid, name, blocked, .. } => set_blocked(lib, *appid, name, *blocked),
-        Change::EditGame { game_id, at, changes, .. } => edit_game(lib, game_id, *at, changes),
-        Change::SetStatus { game_id, status, from, at, .. } => set_status(lib, game_id, status, from.as_deref(), *at),
+        Change::EditGame { game_id, at, changes, activities, .. } => edit_game(lib, game_id, *at, changes, activities),
+        Change::SetNote { session_id, from, to, at, .. } => set_note(lib, session_id, from.as_deref(), to, *at),
+        Change::SetStatus { game_id, status, from, at, id } => set_status(lib, id, game_id, status, from.as_deref(), *at),
         Change::SetCurrency { from, to, at, .. } => set_currency(lib, from, to, *at),
         Change::DeleteSession { session_id, game_id, at, .. } => delete_session(lib, session_id, game_id, *at),
         Change::DeleteGame { game_id, session_ids, .. } => {
@@ -584,7 +678,7 @@ pub fn apply(lib: &mut Value, op: &Op) -> bool {
                     }
                 }
                 None => acts.push(json!({
-                    "id": uuid::Uuid::new_v4().to_string(),
+                    "id": session_id,
                     "gameId": game_id,
                     "year": month.0,
                     "month": month.1,
