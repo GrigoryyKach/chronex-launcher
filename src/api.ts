@@ -31,7 +31,17 @@ export interface SessionView {
   day: number;
   startedAt?: number; endedAt?: number;
   pending: boolean;
+  note?: string;
 }
+export interface ActivityView { id: string; year: number; month: number; status: Status; platforms: string[]; lastPlayedAt?: number; hasPlatinum: boolean }
+export interface GameDetail { // what GameView does not have
+  id: string; title: string; coverUrl: string; steamAppId: string;
+  price: number; rating?: number; hours: number;
+  firstLaunchAt?: number; finishedAt?: number; lastPlayedAt?: number;
+  activities: ActivityView[]; // newest first
+}
+export interface GameStats { today: number; yesterday: number; week: number; lastWeek: number; average: number; sessions: number }
+export interface AskNote { sessionId: string; gameId: string; day: number; hours: number }
 export interface TimerView { gameId: string; startedAt: number; watching: boolean; phase: 'waiting' | 'running' }
 export interface SyncView {
   configured: boolean;
@@ -44,6 +54,7 @@ export interface Settings {
   language: 'en' | 'ru' | 'uk'; closeToTray: boolean;
   hideOnPlay: boolean; whenPlaying: 'tray' | 'minimize'; // where to, when hideOnPlay
   theme: string; // one of THEMES
+  notePrompt: boolean; // ask for a note after a session
 }
 export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
 export type Currency = 'USD' | 'UAH' | 'EUR';
@@ -61,6 +72,7 @@ export interface AppState {
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
   beat: BeatState;
+  askNote?: AskNote; // a session just written whose note is to be asked for
   level: LevelView;
   achievements: { earned: number; total: number; fresh: Achievement[] };
   streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
@@ -184,4 +196,8 @@ export const api = {
   beatChoose: (gameId: string, igdbId: number | null) => call('beat_choose', { gameId, igdbId }),
   openIgdbHelp: () => call('open_igdb_help'),
   openIgdb: (gameId: string) => call('open_igdb', { gameId }),
+  gameDetail: (gameId: string) => call<GameDetail>('game_detail', { gameId }),
+  gameStats: (gameId: string) => call<GameStats>('game_stats', { gameId }),
+  setNote: (sessionId: string, text: string) => call('set_note', { sessionId, text }),
+  noteAsked: () => call('note_asked'),
 };

@@ -5,7 +5,7 @@ import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
 import { achievementsView } from './ui/achievements.ts';
-import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui } from './store.ts';
+import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui, live } from './store.ts';
 import { button, MARK } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
@@ -16,6 +16,7 @@ import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
 import { currentService, forgetTypedKeys } from './ui/integrations.ts';
+import { noteDialog } from './ui/sessions.ts';
 import { settingsView } from './ui/settings.ts';
 import { defineMedals } from './ui/medal.ts';
 import { offer, unlocks } from './ui/unlock.ts';
@@ -125,6 +126,8 @@ function screen(): HTMLElement {
   return game ? gameView(game) : dashboardView();
 }
 
+const asked = new Set<string>(); // sessions whose note has been asked for
+
 function render(): void {
   const s = ui.state;
   if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
@@ -162,7 +165,15 @@ function render(): void {
   // The new level waits for another dialog, a starting game and a loading library.
   if (s && !busy && !ui.finishing) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
   // An achievement waits for all of that, and for the level window that is still to come.
-  offer(corner, busy || ui.finishing || ui.signingIn || !s || s.timer?.phase === 'waiting' || !!s.level.celebrate);
+  // Then the note of the session that just ended, when the window is there to be seen; achievements after it.
+  const ask = s?.askNote;
+  if (ask && !asked.has(ask.sessionId) && !busy && !ui.finishing && !document.hidden && !s.level.celebrate && !document.querySelector('dialog')) {
+    asked.add(ask.sessionId);
+    noteDialog({ id: ask.sessionId, gameId: ask.gameId, day: ask.day, hours: ask.hours }, true);
+    void run(api.noteAsked());
+  }
+  offer(corner, busy || ui.finishing || ui.signingIn || !s || s.timer?.phase === 'waiting' || !!s.level.celebrate || !!s.askNote || !!document.querySelector('dialog.note'));
+  for (const draw of live) draw();
 }
 
 /** An import is being read, or an empty library is being filled from Drive. */

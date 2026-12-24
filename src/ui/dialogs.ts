@@ -21,6 +21,20 @@ export function open(title: string, ...body: Node[]): HTMLDialogElement {
   return dialog;
 }
 
+/** Escape, and whatever calls the result, asks before throwing away what was typed. */
+export function guard(dialog: HTMLDialogElement, changed: () => boolean): () => void {
+  const leave = () => {
+    if (!changed()) return dialog.close();
+    const keep = button('leave-no', t('leave.no'), () => ask.close());
+    keep.autofocus = true;
+    const ask: HTMLDialogElement = open(t('leave.title'),
+      h('div', { class: 'actions end' }, keep, button('leave-yes', t('leave.yes'), () => { ask.close(); dialog.close(); }, { cls: 'danger' })));
+  };
+  // Handling the key keeps the browser from closing the dialog itself.
+  dialog.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); leave(); } });
+  return leave;
+}
+
 export function confirmDiscard(): void {
   const dialog: HTMLDialogElement = open(t('discard.title'),
     h('p', {}, t('discard.text')),

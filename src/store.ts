@@ -25,7 +25,6 @@ export const ui = {
   find: '', // the settings search
   first: 0, // index of the game the library's page is kept on
   columns: 7, // covers in a row, measured after each draw
-  allSessions: false,
   back: [] as Origin[],
   missingOpen: false,
   signingIn: false,
@@ -36,6 +35,9 @@ export const ui = {
   achFlash: '', // the one pressed in the corner
   finishing: false, // a first Done is on its way to its ceremony: the level window waits
 };
+
+/** Open windows that follow the state: redrawn with every render. */
+export const live = new Set<() => void>();
 
 export let render: () => void = () => {};
 export const setRender = (fn: () => void) => { render = fn; };
@@ -75,13 +77,13 @@ const scroller = () => document.querySelector<HTMLElement>('main [data-scroll]')
 export function openGame(id: string): void {
   if (ui.view === 'game' && ui.selected === id) return;
   ui.back.push({ view: ui.view, selected: ui.selected, query: ui.query, first: ui.first, scroll: scroller()?.scrollTop ?? 0, focus: (document.activeElement as HTMLElement | null)?.dataset.k });
-  go({ view: 'game', selected: id, query: '', allSessions: false });
+  go({ view: 'game', selected: id, query: '' });
   document.querySelector<HTMLElement>('[data-k="key"]')?.focus({ preventScroll: true });
 }
 
 export function goBack(): void {
   const from = ui.back.pop();
-  go(from ? { view: from.view, selected: from.selected, query: from.query, first: from.first, allSessions: false } : { view: 'dashboard' });
+  go(from ? { view: from.view, selected: from.selected, query: from.query, first: from.first } : { view: 'dashboard' });
   const box = scroller();
   if (box && from) box.scrollTop = from.scroll;
   if (from?.focus) document.querySelector<HTMLElement>(`[data-k="${CSS.escape(from.focus)}"]`)?.focus({ preventScroll: true });

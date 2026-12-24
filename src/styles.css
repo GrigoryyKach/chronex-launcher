@@ -621,3 +621,33 @@ dialog > .actions { margin-top: var(--space-4); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* a game's page: cards, the last note, years */
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.stat-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-family: var(--font-body); text-align: left; }
+button.stat-card { cursor: pointer; border-color: var(--line-hi); }
+button.stat-card:hover { background: var(--panel-hi); border-color: var(--action); }
+.stat-label, .stat-note { font-size: var(--text-xs); color: var(--ink-2); }
+.stat-value { font: 600 var(--text-l)/1.3 var(--font-display); }
+.stat-card.open .stat-note { display: flex; align-items: center; gap: var(--space-1); color: var(--action-hi); }
+.last-note, .history { display: flex; flex-direction: column; gap: var(--space-2); }
+.last-note .block-head > .muted { margin-right: auto; font-size: var(--text-s); }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-s); user-select: text; }
+.clamp-2, .clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.clamp-3 { -webkit-line-clamp: 3; }
+.year-head { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 36px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: 600 var(--text-m) var(--font-body); cursor: pointer; }
+.year ul, .sess-scroll ul { list-style: none; margin: 0; padding: 0; }
+.year li { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(90px, 1fr) minmax(0, 2fr) 20px; gap: var(--space-3); align-items: center; min-height: 32px; padding-left: var(--space-5); font-size: var(--text-s); border-bottom: 1px solid var(--line); }
+.year li > :first-child::first-letter, .sess-scroll h3 > :first-child::first-letter { text-transform: uppercase; }
+.year li .platinum { color: var(--plat, var(--time-ink)); }
+/* windows over the page */
+textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: var(--space-2) var(--space-3); border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--paper-deep); color: var(--ink); font: var(--text-s)/1.5 var(--font-body); }
+dialog.sessions-window { width: min(720px, calc(100% - 32px)); height: min(680px, calc(100% - 32px)); overflow: hidden; }
+dialog.sessions-window[open] { display: flex; flex-direction: column; }
+.sess-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.sess-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: var(--space-2); }
+.sess-scroll h3 { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; margin: 0; padding: var(--space-3) 0 var(--space-1); background: var(--panel); font-size: var(--text-s); }
+.sess-scroll li { border-bottom: 1px solid var(--line); padding: 2px 0; }
+.sess-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 32px minmax(76px, auto) 32px; gap: var(--space-2); align-items: center; min-height: 36px; font-size: var(--text-s); }
+.sess-line > .num { text-align: right; }
+.sess-scroll button.note-text { width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }

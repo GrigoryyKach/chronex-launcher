@@ -172,8 +172,6 @@ const en = {
   'key.busy': 'Another game is being timed.',
   'file.title': 'Launch file',
   'file.none': 'No file yet. Choose one to start the game from here.',
-  'sessions.all': 'Show all {n}',
-  'sessions.less': 'Show fewer',
   'edit.title': 'Edit game',
   'edit.save': 'Save',
   'edit.rating': 'Rating, 0 to 10',
@@ -246,6 +244,11 @@ const en = {
   'igdb.open': 'Open the Twitch developer site', 'igdb.privacy': 'The secret is kept encrypted on this computer and is sent to Twitch only.', 'igdb.save': 'Check and save', 'igdb.saving': 'Checking…', 'igdb.forget': 'Forget the keys',
   'igdb.have': 'Times known for {n} of {total} games', 'igdb.findAll': 'Search for the rest', 'igdb.progress': 'Searching: {done} of {total}', 'igdb.stop': 'Stop',
   'err.igdb_keys': 'Twitch did not accept the keys. Check the Client ID and the secret.', 'err.igdb_limit': 'IGDB is asked too often. Try again in a minute.', 'err.igdb_failed': 'IGDB did not answer properly. Try again later.',
+  'stats.today': 'Today', 'stats.week': 'This week', 'stats.yesterday': '{diff} to yesterday', 'stats.yesterday.same': 'Same as yesterday', 'stats.lastWeek': '{diff} to last week', 'stats.lastWeek.same': 'Same as last week', 'stats.all': 'All sessions', 'stats.none': 'No sessions yet',
+  'note.title': 'Note', 'note.last': 'Last note', 'note.add': 'Add note', 'note.edit': 'Edit note', 'note.skip': 'Skip', 'note.left': 'Characters left: {n}', 'err.note': 'The note is longer than 1000 characters.',
+  'set.notes': 'Session notes', 'set.notePrompt': 'Ask for a note after a session', 'find.notes': 'note notes session comment diary', 'sessions.noted': 'With notes only',
+  'leave.title': 'Discard the changes?', 'leave.no': 'Keep editing', 'leave.yes': 'Discard',
+  'history.title': 'History by year', 'history.empty': 'Nothing is recorded by month yet.', 'history.add': 'Add it',
   'set.tab.general': 'General', 'set.tab.games': 'Games and timer', 'set.tab.appearance': 'Appearance', 'set.tab.sound': 'Sound', 'set.tab.data': 'Sync and data', 'set.tab.about': 'About',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Onyx', 'theme.ember': 'Ember', 'theme.aurora': 'Aurora', 'theme.sakura': 'Sakura', 'theme.synthwave': 'Synthwave',
   'find.language': 'locale translation english russian ukrainian', 'find.currency': 'money price dollar hryvnia euro', 'find.tray': 'close minimize tray background quit',
@@ -465,8 +468,6 @@ const ru: Dict = {
   'key.busy': 'Таймер уже идёт для другой игры.',
   'file.title': 'Файл запуска',
   'file.none': 'Файл не выбран. Выберите его, чтобы запускать игру отсюда.',
-  'sessions.all': 'Показать все: {n}',
-  'sessions.less': 'Свернуть',
   'edit.title': 'Изменить игру',
   'edit.save': 'Сохранить',
   'edit.rating': 'Оценка от 0 до 10',
@@ -541,6 +542,11 @@ const ru: Dict = {
   'igdb.open': 'Открыть сайт разработчиков Twitch', 'igdb.privacy': 'Секрет хранится зашифрованным на этом компьютере и уходит только в Twitch.', 'igdb.save': 'Проверить и сохранить', 'igdb.saving': 'Проверяем…', 'igdb.forget': 'Забыть ключи',
   'igdb.have': 'Есть данные для {n} из {total} игр', 'igdb.findAll': 'Найти для остальных', 'igdb.progress': 'Ищем: {done} из {total}', 'igdb.stop': 'Остановить',
   'err.igdb_keys': 'Twitch не принял ключи. Проверьте Client ID и секрет.', 'err.igdb_limit': 'Слишком частые запросы к IGDB. Попробуйте через минуту.', 'err.igdb_failed': 'IGDB ответил неправильно. Попробуйте позже.',
+  'stats.today': 'Сегодня', 'stats.week': 'На этой неделе', 'stats.yesterday': '{diff} ко вчера', 'stats.yesterday.same': 'Как вчера', 'stats.lastWeek': '{diff} к прошлой неделе', 'stats.lastWeek.same': 'Как на прошлой неделе', 'stats.all': 'Все сессии', 'stats.none': 'Сессий пока нет',
+  'note.title': 'Заметка', 'note.last': 'Последняя заметка', 'note.add': 'Добавить заметку', 'note.edit': 'Изменить заметку', 'note.skip': 'Пропустить', 'note.left': 'Осталось знаков: {n}', 'err.note': 'Заметка длиннее 1000 знаков.',
+  'set.notes': 'Заметки к сессиям', 'set.notePrompt': 'Спрашивать заметку после сессии', 'find.notes': 'заметка заметки сессия комментарий дневник', 'sessions.noted': 'Только с заметками',
+  'leave.title': 'Отменить изменения?', 'leave.no': 'Продолжить', 'leave.yes': 'Отменить изменения',
+  'history.title': 'История по годам', 'history.empty': 'По месяцам пока ничего не записано.', 'history.add': 'Заполнить',
   'set.tab.general': 'Общие', 'set.tab.games': 'Игра и таймер', 'set.tab.appearance': 'Оформление', 'set.tab.sound': 'Звук', 'set.tab.data': 'Синхронизация и данные', 'set.tab.about': 'О программе',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Оникс', 'theme.ember': 'Уголь', 'theme.aurora': 'Сияние', 'theme.sakura': 'Сакура', 'theme.synthwave': 'Синтвейв',
   'find.language': 'язык перевод английский русский украинский', 'find.currency': 'деньги валюта цена доллар гривна евро', 'find.tray': 'закрыть свернуть трей фон выход',
@@ -757,8 +763,6 @@ const uk: Dict = {
   'key.busy': 'Таймер уже йде для іншої гри.',
   'file.title': 'Файл запуску',
   'file.none': 'Файл не вибрано. Виберіть його, щоб запускати гру звідси.',
-  'sessions.all': 'Показати всі: {n}',
-  'sessions.less': 'Згорнути',
   'edit.title': 'Змінити гру',
   'edit.save': 'Зберегти',
   'edit.rating': 'Оцінка від 0 до 10',
@@ -833,6 +837,11 @@ const uk: Dict = {
   'igdb.open': 'Відкрити сайт розробників Twitch', 'igdb.privacy': 'Секрет зберігається зашифрованим на цьому комп’ютері й надсилається лише в Twitch.', 'igdb.save': 'Перевірити та зберегти', 'igdb.saving': 'Перевіряємо…', 'igdb.forget': 'Забути ключі',
   'igdb.have': 'Є дані для {n} з {total} ігор', 'igdb.findAll': 'Знайти для решти', 'igdb.progress': 'Шукаємо: {done} з {total}', 'igdb.stop': 'Зупинити',
   'err.igdb_keys': 'Twitch не прийняв ключі. Перевірте Client ID і секрет.', 'err.igdb_limit': 'Занадто часті запити до IGDB. Спробуйте за хвилину.', 'err.igdb_failed': 'IGDB відповів неправильно. Спробуйте пізніше.',
+  'stats.today': 'Сьогодні', 'stats.week': 'Цього тижня', 'stats.yesterday': '{diff} до вчора', 'stats.yesterday.same': 'Як учора', 'stats.lastWeek': '{diff} до минулого тижня', 'stats.lastWeek.same': 'Як минулого тижня', 'stats.all': 'Усі сесії', 'stats.none': 'Сесій поки немає',
+  'note.title': 'Нотатка', 'note.last': 'Остання нотатка', 'note.add': 'Додати нотатку', 'note.edit': 'Змінити нотатку', 'note.skip': 'Пропустити', 'note.left': 'Залишилось знаків: {n}', 'err.note': 'Нотатка довша за 1000 знаків.',
+  'set.notes': 'Нотатки до сесій', 'set.notePrompt': 'Запитувати нотатку після сесії', 'find.notes': 'нотатка нотатки сесія коментар щоденник', 'sessions.noted': 'Лише з нотатками',
+  'leave.title': 'Скасувати зміни?', 'leave.no': 'Продовжити', 'leave.yes': 'Скасувати зміни',
+  'history.title': 'Історія за роками', 'history.empty': 'За місяцями поки нічого не записано.', 'history.add': 'Заповнити',
   'set.tab.general': 'Загальні', 'set.tab.games': 'Гра і таймер', 'set.tab.appearance': 'Оформлення', 'set.tab.sound': 'Звук', 'set.tab.data': 'Синхронізація та дані', 'set.tab.about': 'Про програму',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Онікс', 'theme.ember': 'Жар', 'theme.aurora': 'Сяйво', 'theme.sakura': 'Сакура', 'theme.synthwave': 'Синтвейв',
   'find.language': 'мова переклад англійська російська українська', 'find.currency': 'гроші валюта ціна долар гривня євро', 'find.tray': 'закрити згорнути трей фон вихід',
@@ -897,6 +906,9 @@ export const date = (ts: number) => new Intl.DateTimeFormat(lang, { day: 'numeri
 /** With the year always, without the "г." the short Slavic forms add. */
 export const dayOf = (ts: number) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(ts).replace(/\s?[гр]\.$/, '');
 export const fullDate = (ts: number) => new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(ts);
+/** A month by its number, 1 to 12, and a month with its year. */
+export const monthName = (m: number) => new Intl.DateTimeFormat(lang, { month: 'long' }).format(new Date(2024, m - 1, 1));
+export const monthYear = (ts: number) => new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(ts).replace(/\s?[гр]\.$/, '');
 export const month = (ts: number) => new Intl.DateTimeFormat(lang, { month: 'short' }).format(ts);
 /** 0 = Monday; 1 January 2024 was one. */
 export const weekdayName = (i: number) => new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(new Date(2024, 0, 1 + i));
