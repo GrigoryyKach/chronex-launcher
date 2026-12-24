@@ -190,6 +190,12 @@ fn activity_view(a: &Value) -> ActivityView {
     }
 }
 
+fn newest_first<'a>(acts: impl Iterator<Item = &'a Value>) -> Vec<ActivityView> {
+    let mut views: Vec<ActivityView> = acts.map(activity_view).collect();
+    views.sort_by_key(|a| std::cmp::Reverse((a.year, a.month)));
+    views
+}
+
 /// `PLATFORMS` of the site.
 pub const PLATFORMS: [&str; 20] = [
     "PC", "PS5", "PS4", "PS3", "PS2", "PS1", "PSP", "PS Vita", "Xbox Series X/S", "Xbox One", "Xbox 360",
@@ -385,6 +391,9 @@ pub struct GameView {
     pub current: String,
     /// Finished before and played again.
     pub replaying: bool,
+    /// What the library's filters need: the price (0: free) and the months, newest first.
+    pub price: f64,
+    pub activities: Vec<ActivityView>,
     pub launch: Option<LaunchView>,
     /// Time to beat. Absent: not searched yet; null: searched, nothing found.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -637,6 +646,8 @@ impl Engine {
                     done_count: done_months.len(),
                     current: current.into(),
                     replaying: done_before && current == "PLAYING",
+                    price: lib::num_of(g, "price").unwrap_or(0.0),
+                    activities: newest_first(acts.iter().copied()),
                     launch: self.launch.get(id).map(|b| launch_view(&b.path, b.via_steam, env)),
                     beat: beat::field(g).map(Some).or_else(|| self.beat.games.contains_key(id).then_some(None)),
                 }
@@ -1050,9 +1061,7 @@ impl Engine {
     pub fn game_detail(&self, game_id: &str) -> Result<GameDetail, &'static str> {
         let merged = self.merged();
         let g = lib::list(&merged, "games").iter().find(|g| lib::str_of(g, "id") == game_id).ok_or("failed")?;
-        let mut activities: Vec<ActivityView> =
-            lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id).map(activity_view).collect();
-        activities.sort_by_key(|a| std::cmp::Reverse((a.year, a.month)));
+        let activities = newest_first(lib::list(&merged, "activities").iter().filter(|a| lib::str_of(a, "gameId") == game_id));
         Ok(GameDetail {
             id: game_id.into(),
             title: lib::str_of(g, "title").into(),

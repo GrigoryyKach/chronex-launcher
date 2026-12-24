@@ -73,7 +73,7 @@ export function confirmClear(): void {
       return;
     }
     dialog.close();
-    go({ view: 'dashboard', back: [], first: 0, day: 0, query: '', filter: 'all' });
+    go({ view: 'dashboard', back: [], first: 0, day: 0, query: '', filter: 'all', platforms: [], price: '', platinum: false });
     toast(t('clear.done'));
     document.querySelector<HTMLElement>('[data-k="first-add"]')?.focus();
   }, { cls: 'danger', icon: icons.trash });

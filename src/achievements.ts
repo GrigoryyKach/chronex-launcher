@@ -171,7 +171,7 @@ export function conditionOf(id: string, need: number, lang: Lang, currency: stri
     collector: () => [`Add ${en('game')} to your library`, `Добавьте в библиотеку ${of('игру', 'игры', 'игр')}`, `Додайте в бібліотеку ${of('гру', 'гри', 'ігор')}`],
     platformAgnostic: () => [`Have games on ${en('platform')}`, `Соберите игры с ${n} платформ`, `Зберіть ігри з ${n} платформ`],
     bigSpender: () => {
-      const sum = money(need, lang, currency);
+      const sum = money(need, lang, currency, 0);
       return [`Own games worth ${sum}`, `Соберите библиотеку стоимостью ${sum}`, `Зберіть бібліотеку вартістю ${sum}`];
     },
     marathoner: () => [`Play ${en('hour')} in one session`, `Играйте ${of('час', 'часа', 'часов')} подряд`, `Грайте ${of('годину', 'години', 'годин')} поспіль`],
@@ -191,11 +191,14 @@ export function conditionOf(id: string, need: number, lang: Lang, currency: stri
   return texts[themeOf(id)]()[column[lang]];
 }
 
-export const money = (sum: number, lang: Lang, currency: string) =>
-  new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(sum);
+/** `digits` after the point; left out: cents only when there are some. */
+export function money(sum: number, lang: Lang, currency: string, digits?: number): string {
+  const cents = Math.round(sum * 100) % 100 ? 2 : 0;
+  return new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits === undefined ? cents : 0, maximumFractionDigits: digits ?? cents }).format(sum);
+}
 
 /** The value as it is shown beside the threshold: rounded down, so it never reads as reached before it is. */
 export function amount(id: string, value: number, lang: Lang, currency: string): string {
   const whole = Math.floor(value);
-  return themeOf(id) === 'bigSpender' ? money(whole, lang, currency) : new Intl.NumberFormat(lang).format(whole);
+  return themeOf(id) === 'bigSpender' ? money(whole, lang, currency, 0) : new Intl.NumberFormat(lang).format(whole);
 }

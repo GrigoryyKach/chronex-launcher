@@ -1,4 +1,5 @@
 // The start screen: recent games, a line of numbers, the playtime map, then what there is to say about them.
+import { money } from '../achievements.ts';
 import { api, now, type Dashboard, type GameView, type Yearly } from '../api.ts';
 import { change, withTimer } from '../days.ts';
 import { h } from '../dom.ts';
@@ -51,7 +52,7 @@ function numbers(data: Dashboard): HTMLElement {
   const { hours } = withTimer(data, ui.state!.timer, now());
   const year = new Date(now()).getFullYear();
   const plain = (n: number) => new Intl.NumberFormat(lang).format(n);
-  const cash = (n: number, digits: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: ui.state!.currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: digits }).format(n);
+  const cash = (n: number, digits: number) => money(n, lang, ui.state!.currency, digits);
   // Two pieces that stay whole, so a narrow card breaks before the dash, into two lines at most.
   const part = (text: string) => h('span', {}, text);
   const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', title = '') =>

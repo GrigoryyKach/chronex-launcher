@@ -1,6 +1,7 @@
 // The big window that changes a game: what it is, how far it got, and the months it was played in.
 import { api, type ActivityView, type GameDetail, type GamePatch, type GameView, type Status } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
+import { PLATFORMS } from '../filters.ts';
 import { icons } from '../icons.ts';
 import { monthName, t } from '../i18n.ts';
 import { errorText, run, ui } from '../store.ts';
@@ -8,8 +9,6 @@ import { button, toggle } from './bits.ts';
 import { dateField, dayStart, pick } from './dates.ts';
 import { coverField, focusEnd, guard, open } from './dialogs.ts';
 
-// As on the site; a name of the user's own already in a game is kept and offered too.
-const PLATFORMS = ['PC', 'PS5', 'PS4', 'PS3', 'PS2', 'PS1', 'PSP', 'PS Vita', 'Xbox Series X/S', 'Xbox One', 'Xbox 360', 'Nintendo Switch 2', 'Nintendo Switch', 'Nintendo Wii', 'GameCube', 'Nintendo 64', 'Steam Deck', 'Steam Machine', 'Mobile', 'VR'];
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
 type Tab = 'general' | 'progress' | 'activities';
 const TABS: Tab[] = ['general', 'progress', 'activities'];

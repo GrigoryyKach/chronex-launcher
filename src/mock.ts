@@ -7,13 +7,14 @@
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
 //      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
+//      Filters: ?dual (Kestrel Nine dropped on PC, done on PS5), ?lib=300 (that many games).
 //      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
 //      Pictures: ?covers=mix (some games have none, some have one that does not open).
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, ActivityView, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -38,7 +39,7 @@ const launch = (file: string, extra: Partial<NonNullable<GameView['launch']>> = 
 function game(i: number, title: string, status: Status, extra: Partial<GameView> = {}): GameView {
   return {
     id: `g${i}`, title, coverUrl: art(title, (i * 47 + 12) % 360), status, hours: 0, hasPlatinum: false, platforms: ['PC'],
-    createdAt: at(800 - i, 12), launch: null, doneBefore: false, doneCount: status === 'DONE' ? 1 : 0, current: status, replaying: false, ...extra,
+    createdAt: at(800 - i, 12), price: i % 4 === 0 ? 0 : i === 5 ? 12.99 : (i * 17) % 40 + 8, activities: [], launch: null, doneBefore: false, doneCount: status === 'DONE' ? 1 : 0, current: status, replaying: false, ...extra,
   };
 }
 
@@ -87,6 +88,8 @@ sessions.push({ id: 'untimed', gameId: 'g2', hours: 1.5, day: at(0, 0), pending:
 
 for (let i = 0; i < Number(params.get('many') ?? 0); i++) add('g1', 800 + Math.floor(i / 2), 10 + (i % 2) * 8, 0, 30 + (i % 90), { id: `old${i}` });
 
+const lib = Number(params.get('lib') ?? 0);
+if (lib) games = Array.from({ length: lib }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title} ${i + 1}`, games[i % 12].status, { platforms: [['PC'], ['PS5'], ['PC', 'Steam Deck'], ['Nintendo Switch']][i % 4] }));
 if (scene === 'one') games = games.slice(0, 1);
 if (scene === 'many') games = Array.from({ length: 564 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title}: ${['Definitive Edition', 'The Long Way Back to the Lighthouse', 'Remastered'][i % 3]} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
@@ -111,18 +114,23 @@ if (params.get('notes') !== 'none') history.filter(s => s.gameId === 'g1' || s.g
 });
 
 // Months of play by hand, as the site keeps them.
-const activities = new Map<string, ActivityView[]>();
-const prices = new Map<string, number>();
-function activitiesOf(gameId: string): ActivityView[] {
-  if (!activities.has(gameId)) {
-    const g = find(gameId), year = new Date(now()).getFullYear();
-    activities.set(gameId, gameId === 'g4' ? [] : [
-      { id: `${gameId}-a`, year, month: new Date(now()).getMonth() + 1, status: g.current, platforms: ['PC'], hasPlatinum: false },
-      { id: `${gameId}-b`, year: year - 1, month: 11, status: 'PLAYING', platforms: ['PC', 'Steam Deck'], hasPlatinum: g.hasPlatinum },
-      { id: `${gameId}-c`, year: year - 1, month: 3, status: 'PLANS', platforms: ['My Handheld'], hasPlatinum: false },
-    ]);
-  }
-  return activities.get(gameId)!;
+
+// The months: this one, and two of last year; one game has none.
+for (const g of games) {
+  const year = new Date(now()).getFullYear();
+  g.activities = g.id === 'g4' ? [] : [
+    { id: `${g.id}-a`, year, month: new Date(now()).getMonth() + 1, status: g.current, platforms: g.platforms, hasPlatinum: false },
+    { id: `${g.id}-b`, year: year - 1, month: 11, status: 'PLAYING', platforms: ['PC', 'Steam Deck'], hasPlatinum: g.hasPlatinum },
+    { id: `${g.id}-c`, year: year - 1, month: 3, status: 'PLANS', platforms: ['My Handheld'], hasPlatinum: false },
+  ];
+}
+if (params.has('lib')) for (const g of games) if (Number(g.id.slice(1)) % 8 < 3 && g.activities.length) g.activities.push({ ...g.activities[2], id: `${g.id}-d`, month: 2, platforms: ['PS4'] });
+if (params.has('dual')) {
+  const g = games.find(x => x.id === 'g6')!, year = new Date(now()).getFullYear();
+  Object.assign(g, { status: 'DONE', current: 'DROPPED', doneBefore: true, doneCount: 1, platforms: ['PC'], activities: [
+    { id: 'g6-pc', year, month: new Date(now()).getMonth() + 1, status: 'DROPPED', platforms: ['PC'], hasPlatinum: false },
+    { id: 'g6-ps5', year: year - 1, month: 6, status: 'DONE', platforms: ['PS5'], hasPlatinum: false },
+  ] });
 }
 
 function sumBy(list: SessionView[]): GameHours[] {
@@ -238,7 +246,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.3', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.4', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -391,8 +399,8 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   game_detail: ({ gameId }) => {
     const g = find(gameId);
-    return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: prices.get(gameId) ?? 20, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
-      activities: [...activitiesOf(gameId)].sort((a, b) => b.year - a.year || b.month - a.month) });
+    return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: g.price, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
+      activities: [...g.activities].sort((a, b) => b.year - a.year || b.month - a.month) });
   },
   game_stats: ({ gameId }) => {
     const own = history.filter(s => s.gameId === gameId), today = midnight(now()), monday = at((new Date(now()).getDay() + 6) % 7, 0);
@@ -423,12 +431,12 @@ const commands: Record<string, (a: any) => unknown> = {
     if (patch.activities) {
       if (!patch.activitiesFrom) throw 'failed';
       if (new Set(patch.activities.map(a => `${a.year}-${a.month}`)).size !== patch.activities.length) throw 'month_twice';
-      activities.set(gameId, structuredClone(patch.activities));
+      g.activities = structuredClone(patch.activities).sort((a, b) => b.year - a.year || b.month - a.month);
       g.hasPlatinum = patch.activities.some(a => a.hasPlatinum);
     }
     if (patch.coverUrl !== undefined) g.coverUrl = patch.coverUrl;
     if (patch.steamAppId !== undefined) g.steamAppId = patch.steamAppId || undefined;
-    if (patch.price !== undefined) prices.set(gameId, patch.price);
+    if (patch.price !== undefined) g.price = patch.price;
     if (patch.hours !== undefined) g.hours = patch.hours;
     if (patch.rating !== undefined) g.rating = patch.rating || undefined;
     if (patch.firstLaunchAt !== undefined) g.firstLaunchAt = patch.firstLaunchAt ?? undefined;

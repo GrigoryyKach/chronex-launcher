@@ -25,6 +25,8 @@ export interface GameView {
   doneCount: number;   // months with Done
   current: Status;     // the newest month's status
   replaying: boolean;  // doneBefore and current is PLAYING
+  price: number;       // 0: free
+  activities: ActivityView[]; // newest first
 }
 export interface SessionView {
   id: string; gameId: string; hours: number;

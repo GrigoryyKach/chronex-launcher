@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.3. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.4. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
 
@@ -98,6 +98,12 @@ Edit opens the game editor: General (title, cover, Steam App ID, price), Progres
 (years and months with status, platforms, last played and platinum). Only what was changed is written.
 
 A game without a picture, or with one that does not open, shows the tilted Chronex mark.
+
+## Library filters
+
+On top of the status tabs: platforms (any of the chosen), price (free or paid) and platinum, all at once. With
+platforms chosen, a game's status, replay and platinum come from the months on those platforms alone, as on the
+website. A game's page shows its price and the cost of an hour.
 
 ## Time to beat
 

@@ -1,6 +1,7 @@
 import { api, type GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
+import { match, narrow, platformsOf, type Price } from '../filters.ts';
 import { duration, lang, t } from '../i18n.ts';
 import { pageSlots, ROWS } from '../pages.ts';
 import { go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
@@ -10,10 +11,6 @@ import { emptyView } from './empty.ts';
 import { gameMenu } from './menus.ts';
 
 const FILTERS: Filter[] = ['all', 'ready', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
-const match: Record<Filter, (g: GameView) => boolean> = {
-  all: () => true, ready: g => !!g.launch?.exists,
-  PLAYING: g => g.status === 'PLAYING' || g.replaying, PLANS: g => g.status === 'PLANS', DONE: g => g.status === 'DONE', DROPPED: g => g.status === 'DROPPED',
-};
 // Each in its usual direction: newest, most hours, A to Z. "Reversed" turns it round.
 const compare: Record<Sort, (a: GameView, b: GameView) => number> = {
   last: (a, b) => b.lastPlayedAt! - a.lastPlayedAt!,
@@ -27,15 +24,20 @@ function order(a: GameView, b: GameView): number {
   return (ui.reversed ? -1 : 1) * compare[ui.sort](a, b);
 }
 
-export function found(): GameView[] {
+const NO_NARROWING = { platforms: [], price: '' as Price, platinum: false };
+/** The library as the platform, price and platinum filters have it; a card shows the status it is listed under. */
+const narrowed = () => narrow(ui.state!.games, ui);
+
+export function found(games = narrowed()): GameView[] {
   const q = ui.query.trim().toLocaleLowerCase();
-  return ui.state!.games.filter(g => match[ui.filter](g) && g.title.toLocaleLowerCase().includes(q)).sort(order);
+  return games.filter(g => match[ui.filter](g) && g.title.toLocaleLowerCase().includes(q)).sort(order);
 }
 
 export function libraryView(): HTMLElement {
   const games = ui.state!.games;
   if (!games.length) return emptyView();
-  const list = found();
+  const scoped = narrowed();
+  const list = found(scoped);
   // `ui.first` is the game that keeps its place when the width, and with it the page size, changes.
   const size = ROWS * ui.columns;
   const pages = Math.ceil(list.length / size);
@@ -46,7 +48,8 @@ export function libraryView(): HTMLElement {
       h('h1', { class: 'sr' }, t('nav.library')),
       h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter') }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
-      }, h('span', {}, label(f), h('span', { class: 'count' }, games.filter(match[f]).length))))),
+      }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))),
+      narrowing(games),
       h('div', { class: 'sorting' },
         h('label', { class: 'sort' },
           h('span', {}, t('lib.sort')),
@@ -58,9 +61,46 @@ export function libraryView(): HTMLElement {
       list.length
         ? h('ul', { class: 'grid' }, ...list.slice(page * size, (page + 1) * size).map(card))
         : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
-          button('reset', t('lib.reset'), () => go({ query: '', filter: 'all' })))),
+          button('reset', t('lib.reset'), () => go({ query: '', filter: 'all', ...NO_NARROWING })))),
     pages > 1 && pager(page, pages, size, list.length));
 }
+
+/** Platforms (several, any of them), price, platinum. */
+function narrowing(games: GameView[]): HTMLElement {
+  const all = platformsOf(games);
+  // A platform chosen before it left the library can still be unchosen.
+  const names = [...all, ...ui.platforms.filter(p => !all.includes(p))];
+  const chosen = names.filter(p => ui.platforms.includes(p));
+  const summary = !chosen.length ? t('lib.platforms') : chosen.length < 3 ? chosen.join(', ') : `${chosen[0]} +${chosen.length - 1}`;
+  const flip = (p: string) => go({ platforms: ui.platforms.includes(p) ? ui.platforms.filter(x => x !== p) : [...ui.platforms, p] });
+  return h('div', { class: 'narrowing', role: 'group', 'aria-label': t('lib.filter') },
+    h('div', { class: 'platforms-filter' },
+      h('button', {
+        type: 'button', class: `filter drop ${chosen.length ? 'on' : ''}`, 'data-k': 'platforms', title: chosen.join(', ') || undefined,
+        'aria-expanded': String(ui.platformsOpen), 'aria-haspopup': 'true', onclick: () => go({ platformsOpen: !ui.platformsOpen }),
+      }, h('span', {}, summary), icon(icons.chevron)),
+      ui.platformsOpen && h('div', { class: 'platforms-panel', role: 'group', 'aria-label': t('lib.platforms') },
+        h('div', { class: 'platform-grid' }, ...names.map(p => h('button', {
+          type: 'button', class: 'tile', 'data-k': `on-${p}`, 'aria-pressed': String(ui.platforms.includes(p)), onclick: () => flip(p),
+        }, p, h('span', { class: 'count' }, narrow(games, { ...ui, platforms: [p] }).length)))),
+        button('platforms-clear', t('lib.clear'), () => go({ platforms: [] }), { cls: 'ghost', disabled: !chosen.length }))),
+    select({ 'data-k': 'price', 'aria-label': t('lib.price'), class: ui.price ? 'on' : '', onchange: (e: Event) => go({ price: (e.target as HTMLSelectElement).value as Price }) },
+      ...(['', 'free', 'paid'] as const).map(p => h('option', { value: p, selected: ui.price === p }, t(`price.${p || 'all'}`)))),
+    h('button', { type: 'button', class: 'filter platinum-filter', 'data-k': 'platinum', 'aria-pressed': String(ui.platinum), onclick: () => go({ platinum: !ui.platinum }) },
+      icon(icons.trophy), h('span', {}, t('platinum'))),
+    (ui.platforms.length > 0 || !!ui.price || ui.platinum) && button('clear-filters', t('lib.clearAll'), () => go({ ...NO_NARROWING }), { cls: 'link' }));
+}
+
+// The panel closes on a press outside it and on Escape; choosing in it keeps it open.
+addEventListener('pointerdown', e => {
+  if (ui.platformsOpen && !(e.target as Element).closest?.('.platforms-filter')) go({ platformsOpen: false });
+}, true);
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !ui.platformsOpen || document.querySelector('dialog')) return;
+  e.preventDefault();
+  go({ platformsOpen: false });
+  document.querySelector<HTMLElement>('[data-k="platforms"]')?.focus();
+});
 
 function pager(page: number, pages: number, size: number, total: number): HTMLElement {
   const to = (n: number) => {

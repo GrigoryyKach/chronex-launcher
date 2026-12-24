@@ -157,7 +157,7 @@ function render(): void {
   if (focused && !document.querySelector('dialog')) {
     // The control may be gone or disabled now: fall back to its neighbour or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
-    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next', 'streak-next': 'streak-prev', 'streak-prev': 'streak-next' };
+    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'clear-filters': 'platforms', 'platforms-clear': 'platforms', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next', 'streak-next': 'streak-prev', 'streak-prev': 'streak-next' };
     const target = again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${neighbour[focused] ?? 'key'}"]`);
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   }

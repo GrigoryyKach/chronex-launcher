@@ -100,6 +100,10 @@ fn an_edit_with_activities_is_one_operation_and_keeps_the_rest() {
     assert_eq!((a[1]["id"].as_str(), a[1]["gameId"].as_str()), (Some("n1"), Some("g1")));
     let g = &m["games"][0];
     assert_eq!((g["totalPlaytimeDecimal"].as_f64(), g["price"].as_f64(), g["steamAppId"].as_str(), g["hasPlatinum"].as_bool()), (Some(7.5), Some(12.0), Some("1145360"), Some(true)));
+    // The library filters by what is not sent yet: the price and the months, as the editor gets them.
+    let view = &e.games(&m, &common::env())[0];
+    assert_eq!(view.price, 12.0);
+    assert_eq!(json!(view.activities), json!(e.game_detail("g1").unwrap().activities));
     // Applied to its own result, nothing changes.
     let (body, ids) = e.build_upload(rig.fake.now()).unwrap();
     assert_eq!((ids.len(), body["activities"] == m["activities"]), (1, true));

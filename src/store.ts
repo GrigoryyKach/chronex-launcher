@@ -1,10 +1,11 @@
 // What the screens share: the last AppState, where the user is, and how a command reports an error.
 import { api, now, type AppState, type Rarity } from './api.ts';
 import { midnight, type Period } from './days.ts';
+import type { Price, Tab } from './filters.ts';
 import { t, type Key } from './i18n.ts';
 
 export type View = 'dashboard' | 'library' | 'achievements' | 'game' | 'settings';
-export type Filter = 'all' | 'ready' | 'PLAYING' | 'PLANS' | 'DONE' | 'DROPPED';
+export type Filter = Tab;
 export type Sort = 'last' | 'hours' | 'title';
 interface Origin { view: View; selected: string; query: string; first: number; scroll: number; focus?: string }
 
@@ -13,6 +14,10 @@ export const ui = {
   view: 'dashboard' as View,
   selected: '',
   filter: 'all' as Filter,
+  platforms: [] as string[], // the library's other filters, on top of the status
+  price: '' as Price,
+  platinum: false,
+  platformsOpen: false,
   sort: 'last' as Sort,
   reversed: false,
   query: '',
@@ -52,21 +57,29 @@ export function readHash(): void {
   ui.sort = (p.get('sort') as Sort) || ui.sort;
   ui.reversed = p.has('rev') || ui.reversed;
   ui.first = Number(p.get('from')) || ui.first;
+  if (p.has('on')) ui.platforms = p.getAll('on');
+  ui.price = (p.get('price') as Price) || ui.price;
+  ui.platinum = p.has('plat') || ui.platinum;
   ui.tab = p.get('tab') ?? ui.tab;
   ui.service = p.get('service') ?? ui.service;
 }
 
 export function go(patch: Partial<typeof ui>): void {
   // Another filter, order or search starts from the first page.
-  const narrowed = (['filter', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
+  const narrowed = (['filter', 'platforms', 'price', 'platinum', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
   if (ui.view !== 'settings') ui.find = '';
+  if (ui.view !== 'library') ui.platformsOpen = false;
   const p = new URLSearchParams();
   if (ui.view === 'settings') p.set('tab', ui.tab);
   if (ui.view === 'settings' && ui.tab === 'integrations' && ui.service) p.set('service', ui.service);
   if (ui.view === 'game') p.set('game', ui.selected);
-  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first)); }
+  if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first));
+    for (const name of ui.platforms) p.append('on', name);
+    if (ui.price) p.set('price', ui.price);
+    if (ui.platinum) p.set('plat', '1');
+  }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);
   render();
 }

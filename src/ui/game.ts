@@ -1,8 +1,9 @@
 // A game's page: its picture with the one big key that is also the clock, status, facts, file, sessions.
+import { money } from '../achievements.ts';
 import { api, now, type GameDetail, type GameView, type Status } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { clock, date, duration, monthName, t } from '../i18n.ts';
+import { clock, date, duration, lang, monthName, t } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { beatBlock } from './beat.ts';
 import { art, button, cover, toggle } from './bits.ts';
@@ -74,9 +75,13 @@ function status(g: GameView): HTMLElement {
 }
 
 function facts(g: GameView): HTMLElement {
+  const cash = (n: number) => money(n, lang, ui.state!.currency);
   const pair = (label: string, value: string | Node, cls = '') => h('div', {}, h('dt', {}, label), h('dd', { class: cls }, value));
   return h('dl', { class: 'facts' },
     pair(t('game.hours'), duration(g.hours), 'time'),
+    pair(t('game.price'), g.price > 0 ? cash(g.price) : t('price.free')),
+    // Under a minute played, a price per hour says nothing (the site's threshold).
+    g.price > 0 && pair(t('game.perHour'), g.hours >= 1 / 60 ? cash(g.price / g.hours) : '—'),
     pair(t('game.first'), g.firstLaunchAt ? date(g.firstLaunchAt) : t('game.never')),
     pair(t('game.last'), g.lastPlayedAt ? date(g.lastPlayedAt) : t('game.never')),
     g.finishedAt !== undefined && pair(t('game.finished'), date(g.finishedAt), 's-DONE'),
