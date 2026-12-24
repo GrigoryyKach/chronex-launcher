@@ -42,7 +42,6 @@ export const CSS = `
 .cxg-pad [data-k='game-left'] { left: 0; top: 56px; }
 .cxg-pad [data-k='game-right'] { right: 0; top: 56px; }
 .cxg-pad [data-k='game-down'] { left: 56px; bottom: 0; }
-@media (pointer: coarse) { .cxg-playing .cxg-pad { display: block; } }
 .cxg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 560px) {
   .cxg-hud { bottom: 36px; }
@@ -56,6 +55,28 @@ export const CSS = `
   .cxg-btn.cxg-icon { padding: 0; }
 }
 @media (max-height: 520px) { .cxg-legend { display: none; } .cxg-hud { bottom: 12px; } }
+/* touch screens: the cross has its own place from the start, under the right thumb, and no days run there */
+.cxg-touch .cxg-pad { left: auto; right: 8px; bottom: 36px; translate: none; width: 144px; height: 144px; }
+.cxg-touch.cxg-playing .cxg-pad { display: block; }
+.cxg-touch .cxg-pad button { width: 48px; height: 48px; }
+.cxg-touch .cxg-pad [data-k='game-up'], .cxg-touch .cxg-pad [data-k='game-down'] { left: 48px; }
+.cxg-touch .cxg-pad [data-k='game-left'], .cxg-touch .cxg-pad [data-k='game-right'] { top: 48px; }
+.cxg-touch .cxg-hud { left: 8px; bottom: 36px; translate: none; width: calc(100% - 168px); max-width: 320px; }
+.cxg-touch .cxg-legend { position: absolute; left: 0; bottom: calc(100% + 6px); justify-content: flex-start; width: max-content; max-width: calc(100vw - 16px); border-radius: 12px; }
+.cxg-touch .cxg-bar { box-sizing: border-box; width: 100%; padding: 6px; }
+.cxg-touch .cxg-stats { flex-wrap: wrap; justify-content: center; }
+.cxg-touch .cxg-buttons { width: 100%; }
+.cxg-touch .cxg-main { flex: 1; min-width: 0; }
+.cxg-touch.cxg-side .cxg-pad { bottom: 12px; }
+.cxg-touch.cxg-side .cxg-hud { left: auto; right: 8px; bottom: 164px; width: 160px; }
+.cxg-touch.cxg-side .cxg-legend { width: 160px; }
+/* a short screen whose heading reaches over the column: the figures in one line, without their names */
+.cxg-touch.cxg-tight .cxg-pad { bottom: 4px; }
+.cxg-touch.cxg-tight .cxg-hud { bottom: 149px; }
+.cxg-touch.cxg-tight .cxg-bar { gap: 4px; }
+.cxg-touch.cxg-tight .cxg-stats { flex-wrap: nowrap; gap: 8px; }
+.cxg-touch.cxg-tight .cxg-stats dt, .cxg-touch.cxg-tight .cxg-stats div:last-child { display: none; }
+.cxg-touch .cxg-toast { box-sizing: border-box; translate: none; }
 @keyframes cxg-in { from { opacity: 0; scale: 0.9; } }
 @keyframes cxg-toast { 0% { opacity: 0; transform: translateY(24px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .cxg-card { animation: none; } .cxg-toast { animation-name: cxg-fade; } }

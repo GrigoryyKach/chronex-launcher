@@ -111,6 +111,10 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   let game: Game;
   let record = store.get();
   let board: Board = { cols: 0, rows: 0, blocked: new Uint8Array() };
+  const touch = matchMedia('(pointer: coarse)').matches;
+  host.classList.toggle('cxg-touch', touch);
+  // where the part kept for the cross begins: a column on the right, or rows at the bottom
+  let aside = { x: Infinity, y: Infinity };
   let pitch = 32, side = 28, ox = 0, oy = 0, width = 0, height = 0, dpr = 1;
   let prev: number[] = []; // where each part of the streak was before the last step
   let since = 0, graced = false, shake = 0, flash = 0, clockShown = '', died = 0;
@@ -136,7 +140,15 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
 
   function paintCell(c: number): void {
     mapCtx.clearRect(X(c) - 1, Y(c) - 1, side + 2, side + 2);
-    if (board.blocked[c]) return;
+    if (board.blocked[c]) {
+      // the calendar goes on faintly behind the cross
+      if (X(c) + side > aside.x || Y(c) + side > aside.y) {
+        mapCtx.globalAlpha = 0.35;
+        box(mapCtx, X(c), Y(c), side, C.empty);
+        mapCtx.globalAlpha = 1;
+      }
+      return;
+    }
     mapCtx.globalAlpha = 1;
     box(mapCtx, X(c), Y(c), side, C.empty);
     if (base[c]) {
@@ -183,7 +195,10 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
       }
     };
     if (clear) hide(clear.getBoundingClientRect(), pitch * 0.25);
-    hide(hud.getBoundingClientRect(), 4);
+    if (!touch) hide(hud.getBoundingClientRect(), 4);
+    else for (let c = 0; c < cols * rows; c++) {
+      if (ox + (c % cols) * pitch + side > aside.x || oy + Math.floor(c / cols) * pitch + side > aside.y) blocked[c] = 1;
+    }
     // a heading over nearly everything would leave no game at all: then it lies over the field
     return blocked.reduce((n, v) => n + (v ? 0 : 1), 0) > 60 ? blocked : new Uint8Array(cols * rows);
   }
@@ -200,6 +215,14 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
     oy = Math.round((h - (rows * pitch - gap)) / 2);
     const resized = w !== width || h !== height;
     width = w; height = h;
+    if (touch) {
+      const column = w > h;
+      host.classList.toggle('cxg-side', column);
+      host.classList.toggle('cxg-tight', column && !!clear && clear.getBoundingClientRect().right > host.getBoundingClientRect().right - 176);
+      const bar = hud.getBoundingClientRect().top - host.getBoundingClientRect().top;
+      // 144 is the cross, 36 the strip under it
+      aside = column ? { x: w - 176, y: Infinity } : { x: Infinity, y: Math.min(h - 36 - 144, bar) - 4 };
+    }
     const blocked = holes(cols, rows);
     const same = cols === board.cols && rows === board.rows && blocked.every((v, i) => v === board.blocked[i]);
     if (resized) {
@@ -233,10 +256,14 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   /** The end card and the pad stand in the free part, under the heading and above the bar. */
   function place(): void {
     const origin = host.getBoundingClientRect(), bar = hud.getBoundingClientRect();
-    pad.style.bottom = `${Math.max(0, origin.bottom - bar.top) + 8}px`;
+    if (!touch) pad.style.bottom = `${Math.max(0, origin.bottom - bar.top) + 8}px`;
     if (!card) return;
+    // on a touch screen the legend floats above the bar, and beside the column the whole height is free
+    const column = host.classList.contains('cxg-side');
+    const floor = column ? height : ((touch && legend.offsetHeight ? legend.getBoundingClientRect().top : bar.top) - origin.top);
+    card.style.left = column ? `${(width - 176) / 2}px` : '';
     const top = clear ? clear.getBoundingClientRect().bottom - origin.top : 0;
-    card.style.top = `${Math.round(Math.max(top + card.offsetHeight / 2 + 8, Math.min((top + bar.top - origin.top) / 2, height - card.offsetHeight / 2 - 8)))}px`;
+    card.style.top = `${Math.round(Math.max(top + card.offsetHeight / 2 + 8, Math.min((top + floor) / 2, height - card.offsetHeight / 2 - 8)))}px`;
   }
 
   function respawn(length: number, time: number): void {
@@ -355,8 +382,10 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
     t.setAttribute('role', 'status');
     on(t, 'animationend', () => t.remove());
     host.append(t);
-    // just above the bar, where the legend stands: no streak runs there
-    t.style.bottom = `${host.getBoundingClientRect().bottom - hud.querySelector('.cxg-bar')!.getBoundingClientRect().top + 6}px`;
+    // just above the bar, where the legend stands; on a touch screen over the figures, so it hides no days
+    const origin = host.getBoundingClientRect(), bar = hud.querySelector('.cxg-bar')!.getBoundingClientRect();
+    if (touch) Object.assign(t.style, { left: `${bar.left - origin.left}px`, width: `${bar.width}px`, bottom: `${origin.bottom - bar.bottom}px` });
+    else t.style.bottom = `${origin.bottom - bar.top + 6}px`;
     sound.milestone();
   }
 
