@@ -68,6 +68,14 @@ export interface LevelView {
   level: number; xp: number; need: number; sessions: number;
   celebrate: { from: number; to: number; counted: boolean } | null; // until `level_seen`
 }
+export interface SteamAccount { steamId: string; hasKey: boolean } // the key itself never comes back
+export interface SteamItem {
+  appid: number; name: string; hours: number; lastPlayedAt?: number;
+  local?: { gameId: string; title: string; hours: number; status: Status; byTitle: boolean }; // hours differ; absent: a new game
+}
+export interface SteamReview { items: SteamItem[]; blocked: number; same: number }
+export interface SteamChoice { appid: number; status: Status; resolution: 'replace' | 'add' }
+export interface Blocked { appid: number; name: string }
 export interface Dashboard {
   days: { day: number; hours: number }[];
   played: number; active: number;
@@ -149,4 +157,15 @@ export const api = {
   openDataFolder: () => call('open_data_folder'),
   openSite: () => call('open_site'),
   openSupport: () => call('open_support'),
+  steamAccount: () => call<SteamAccount>('steam_account'),
+  steamFetch: (steamId: string, key?: string) => call<SteamReview>('steam_fetch', { steamId, key }),
+  steamImport: (choices: SteamChoice[]) => call<{ added: number; updated: number }>('steam_import', { choices }),
+  steamForget: () => call('steam_forget'),
+  openSteamHelp: (which: 'id' | 'key') => call('open_steam_help', { which }),
+  blocklist: () => call<Blocked[]>('blocklist'),
+  steamBlock: (appid: number, name: string) => call('steam_block', { appid, name }),
+  steamUnblock: (appid: number) => call('steam_unblock', { appid }),
+  clearBlocklist: () => call('clear_blocklist'),
+  exportBackup: () => call<string>('export_backup'),
+  revealBackup: () => call('reveal_backup'),
 };

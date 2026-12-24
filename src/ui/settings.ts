@@ -8,17 +8,18 @@ import { go, importFile, run, signIn, ui } from '../store.ts';
 import { button, select } from './bits.ts';
 import { confirmClear } from './dialogs.ts';
 import { syncError } from './empty.ts';
+import { exportBackup, integrationItems } from './integrations.ts';
 
 const preview = voices();
 
 const TABS = [
   ['general', icons.settings], ['games', icons.play], ['appearance', icons.palette], ['sound', icons.volume],
-  ['data', icons.drive], ['about', icons.info],
+  ['integrations', icons.plug], ['data', icons.drive], ['about', icons.info],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** `find` names the words this setting is also found by. */
-interface Item { tab: Tab; find: Key; title: string; body: (Node | false | null | undefined)[] }
+interface Item { tab: Tab; find: Key; title: string; body: (Node | false | null | undefined)[]; after?: Node[] } // `after`: under the row, full width
 
 /** On or off, how loud; letting the slider go plays a card. */
 function soundControls(): HTMLElement[] {
@@ -46,7 +47,8 @@ const sample = (id: string) => h('span', { class: 'theme-window', 'data-theme': 
     h('span', { class: 'tw-map' }, ...[0, 2, 1, 4, 3, 5, 0, 1, 3, 2, 5, 4].map(n => h('i', { class: `h${n}` }))),
     h('span', { class: 'tw-meter' }, h('i', {}))));
 
-function items(s: AppState): Item[] {
+/** `full`: the integrations tab is on screen, so its long lists are built too. */
+function items(s: AppState, full: boolean): Item[] {
   const set = (patch: Partial<Settings>) => void run(api.setSettings({ ...s.settings, ...patch }));
   const toggle = (k: string, key: 'closeToTray' | 'hideOnPlay', text: string) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', 'data-k': k, checked: s.settings[key], onchange: (e: Event) => set({ [key]: (e.target as HTMLInputElement).checked }) }),
@@ -74,6 +76,7 @@ function items(s: AppState): Item[] {
         sample(id),
         h('span', { class: 'theme-name' }, h('span', {}, t(`theme.${id}`)), icon(icons.check)))))] },
     { tab: 'sound', find: 'find.sound', title: t('set.sound'), body: soundControls() },
+    ...integrationItems(s, full),
     { tab: 'data', find: 'find.drive', title: t('set.drive'), body: [
       !s.sync.configured && h('p', {}, t('set.nokeys')),
       s.sync.configured && !account && h('p', {}, t('set.driveOff')),
@@ -85,10 +88,11 @@ function items(s: AppState): Item[] {
         s.sync.configured && (!account || s.sync.phase === 'expired') && button('sign-in', ui.signingIn ? t('set.signing') : t('set.signin'), () => void signIn(), { cls: 'primary', icon: icons.login, disabled: ui.signingIn }),
         account && s.sync.phase !== 'expired' && button('sync-now', t('set.syncNow'), () => void run(api.syncNow()), { icon: icons.refresh, disabled: s.sync.phase === 'syncing' }),
         account && button('sign-out', t('set.signout'), () => void run(api.signOut()), { cls: 'ghost', icon: icons.logout }))] },
-    { tab: 'data', find: 'find.backup', title: t('set.backup'), body: account
-      ? [h('p', {}, t('set.backupDrive'))]
-      : [h('p', {}, t('set.backupText')),
-        h('div', { class: 'actions' }, button('import', t('set.import'), () => void importFile(), { icon: icons.upload }))] },
+    { tab: 'data', find: 'find.backup', title: t('set.backup'), body: [
+      h('p', {}, t('set.exportText')),
+      h('div', { class: 'actions' }, button('export', t('set.export'), () => void exportBackup(), { icon: icons.download, disabled: !s.games.length })),
+      h('p', {}, t(account ? 'set.backupDrive' : 'set.backupText')),
+      !account && h('div', { class: 'actions' }, button('import', t('set.import'), () => void importFile(), { icon: icons.upload }))] },
     { tab: 'data', find: 'find.data', title: t('set.data'), body: [h('p', {}, t('set.dataText')),
       h('div', { class: 'actions' },
         button('open-data', t('set.openData'), () => void run(api.openDataFolder()), { icon: icons.folder }),
@@ -136,12 +140,13 @@ export function settingsView(): HTMLElement {
   const s = ui.state!;
   const tab: Tab = TABS.find(x => x[0] === ui.tab)?.[0] ?? 'general';
   const name = (id: Tab) => t(`set.tab.${id}`);
-  const all = items(s);
   const words = ui.find.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const full = !words.length && tab === 'integrations';
+  const all = items(s, full);
   const row = (item: Item, level: 'h2' | 'h3') => h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
 
   let content: Node[];
-  if (!words.length) content = [h('h1', {}, name(tab)), ...all.filter(x => x.tab === tab).map(x => row(x, 'h2'))];
+  if (!words.length) content = [h('h1', {}, name(tab)), ...all.filter(x => x.tab === tab).flatMap(x => [row(x, 'h2'), ...(x.after ?? [])])];
   else {
     const found = all.flatMap(item => {
       const el = row(item, 'h3');
@@ -170,5 +175,5 @@ export function settingsView(): HTMLElement {
         type: 'button', class: 'side-tab', 'data-k': `pane-${id}`, 'aria-current': !words.length && tab === id ? 'page' : undefined,
         onclick: () => go({ tab: id, find: '' }),
       }, icon(glyph), h('span', {}, name(id)))))),
-    h('div', { class: 'page', 'data-scroll': words.length ? 'found' : `settings-${tab}` }, h('div', { class: 'settings-col' }, ...content)));
+    h('div', { class: 'page', 'data-scroll': words.length ? 'found' : `settings-${tab}` }, h('div', { class: `settings-col ${full ? 'wide' : ''}` }, ...content)));
 }

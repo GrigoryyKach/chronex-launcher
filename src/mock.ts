@@ -4,11 +4,13 @@
 //      Level: ?seen=none (counted window) or ?seen=N (levels gained since N); `first` fills up on import.
 //      Achievements: ?ach=none|few|many|all (how far the collection is, default many), ?got=N (N of them new),
 //      &cur=UAH. __mock.unlock(...ids) earns more.
+//      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
+//      limit, offline, fail, busy.
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, AppState, Backend, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, AppState, Backend, Blocked, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 
 const params = new URLSearchParams(location.search);
@@ -209,7 +211,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.1', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -236,7 +238,65 @@ function fill(): void {
 let picks = 0;
 let fake = 'Pasted title';
 
+// Steam: an invented library of games, a few of them already in this one.
+const steamMode = params.get('steam');
+let steamAccount: SteamAccount = steamMode === 'saved' ? { steamId: '76561198000000000', hasKey: true } : { steamId: '', hasKey: false };
+const word = ['Harbor', 'Ember', 'Signal', 'Orchid', 'Granite', 'Comet', 'Lumen', 'Briar', 'Atlas', 'Quartz'];
+const noun = ['Station', 'Tactics', 'Odyssey', 'Depths', 'Rally', 'Chronicle', 'Garden', 'Protocol', 'Frontier', 'Saga', 'Keep', 'Drift'];
+let blocked: Blocked[] = Array.from({ length: 40 }, (_, i) => ({ appid: 9000 + i, name: `${word[i % 10]} Soundtrack ${i + 1}` }));
+let review: SteamReview | null = null;
+function steamGames(): SteamItem[] {
+  const conflicts: SteamItem[] = [1, 2, 3, 5, 6, 7].map(n => {
+    const g = state.games.find(x => x.id === `g${n}`);
+    return g ? { appid: 100 + n, name: g.title, hours: g.hours + 3 + n, lastPlayedAt: at(n, 20), local: { gameId: g.id, title: g.title, hours: g.hours, status: g.status, byTitle: n === 7 } } : null;
+  }).filter(x => x !== null);
+  const total = steamMode === '1000' ? 1000 : 120;
+  const fresh: SteamItem[] = Array.from({ length: total - conflicts.length }, (_, i) => ({
+    appid: 1000 + i,
+    name: i === 4 ? 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition' : `${word[i % 10]} ${noun[i % 12]}${i >= 60 ? ` ${Math.floor(i / 60) + 1}` : ''}`,
+    hours: i % 5 === 3 ? 0 : (i * 7) % 90 + 0.5, lastPlayedAt: i % 5 === 3 ? undefined : at(3 + i % 400, 19),
+  }));
+  return [...conflicts, ...fresh];
+}
+
 const commands: Record<string, (a: any) => unknown> = {
+  steam_account: () => ({ ...steamAccount }),
+  steam_fetch: async ({ steamId, key }: { steamId: string; key?: string }) => {
+    await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    if (!/^(https:\/\/steamcommunity\.com\/profiles\/)?\d{17}\/?$/.test(steamId)) throw 'steam_id';
+    if (!key && !steamAccount.hasKey) throw 'steam_key';
+    const code = ({ bad: 'steam_key', private: 'steam_private', limit: 'steam_limit', offline: 'offline', fail: 'steam_failed', busy: 'busy' } as Record<string, string>)[key ?? ''];
+    if (code) throw code;
+    steamAccount = { steamId: steamId.replace(/\D/g, ''), hasKey: true };
+    const all = steamMode === 'same' ? [] : steamGames();
+    const items = all.filter(i => !blocked.some(b => b.appid === i.appid));
+    review = { items, blocked: steamMode === 'same' ? 5 : 5 + all.length - items.length, same: 3 };
+    return structuredClone(review);
+  },
+  steam_import: async ({ choices }: { choices: SteamChoice[] }) => {
+    await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    let added = 0, updated = 0;
+    for (const c of choices) {
+      const item = review!.items.find(i => i.appid === c.appid)!;
+      if (item.local) {
+        const g = find(item.local.gameId);
+        Object.assign(g, { hours: c.resolution === 'add' ? item.local.hours + item.hours : item.hours, status: c.status, current: c.status });
+        updated++;
+      } else {
+        state.games.push(game(state.games.length + 1, item.name, c.status, { hours: item.hours, steamAppId: String(item.appid), coverUrl: '' }));
+        added++;
+      }
+    }
+    return { added, updated };
+  },
+  steam_forget: () => { steamAccount = { steamId: '', hasKey: false }; },
+  open_steam_help: () => {},
+  blocklist: () => blocked,
+  steam_block: ({ appid, name }: Blocked) => { if (!blocked.some(b => b.appid === appid)) blocked = [...blocked, { appid, name }]; },
+  steam_unblock: ({ appid }) => { blocked = blocked.filter(b => b.appid !== appid); },
+  clear_blocklist: () => { blocked = []; },
+  export_backup: () => `chronex-backup-${new Date(now()).toISOString().slice(0, 10)}.json`,
+  reveal_backup: () => {},
   get_state: () => {
     if (scene === 'loading') return new Promise(() => {});
     if (scene === 'loadfail' && calls.length === 1) throw 'failed';
@@ -324,7 +384,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

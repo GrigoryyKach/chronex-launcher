@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.1. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
 
@@ -79,6 +79,13 @@ timer starts is off by default; switched on, it goes to the tray or to the taskb
 Six dark themes: Chronex (the default), Onyx, Ember, Aurora, Sakura, Synthwave. A theme is a set of the colour tokens
 in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the streak's flame and ice stay the same.
 `tests/themes.test.ts` checks the contrast of each.
+
+## Steam import and the backup file
+
+Settings, Integrations. Enter your Steam ID and a Web API key (the links there lead to both); the key is kept
+encrypted on this computer and is sent to Steam only. The list shows the games whose hours differ and the new ones,
+32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist. Profile
+privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
 
 ## Streak
 

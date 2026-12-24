@@ -61,7 +61,7 @@ export function confirmClear(): void {
 }
 
 /** A deletion: what goes, said plainly, with "Cancel" focused. */
-function confirmDelete(title: string, name: string, lines: string[], yes: string, remove: () => Promise<unknown>): void {
+export function confirmDelete(title: string, name: string, lines: string[], yes: string, remove: () => Promise<unknown>): void {
   const cancel = button('delete-no', t('add.cancel'), () => dialog.close());
   cancel.autofocus = true;
   const ok = button('delete-yes', yes, async () => {

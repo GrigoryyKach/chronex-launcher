@@ -177,12 +177,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 addEventListener('resize', () => { if (ui.state && ui.view === 'library') render(); });
 
 setRender(render);
-setToast((text, error) => {
+setToast((text, error, action) => {
   const box = h('div', { class: `toast ${error ? 'error' : ''}` }, h('p', {}, text));
+  if (action) box.append(button(`toast-act-${Math.random().toString(36).slice(2)}`, action.label, () => { box.remove(); action.run(); }, { cls: 'link' }));
   box.append(button(`toast-${Math.random().toString(36).slice(2)}`, t('notice.close'), () => box.remove(), { cls: 'ghost square', icon: icons.close, iconOnly: true }));
   toasts.append(box);
   while (toasts.children.length > 3) toasts.firstChild!.remove();
-  if (!error) setTimeout(() => box.remove(), 5000); // errors stay until dismissed
+  if (!error) setTimeout(() => box.remove(), action ? 10_000 : 5000); // errors stay until dismissed
 });
 
 function notice({ code, params = {} }: Notice): void {

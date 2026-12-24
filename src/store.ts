@@ -108,9 +108,10 @@ export function cached<T>(key: string, ask: () => Promise<T>): T | 'error' | und
   return entry.value as T | 'error' | undefined;
 }
 
-let toastHost: (text: string, error: boolean) => void = () => {};
+export interface ToastAction { label: string; run: () => void }
+let toastHost: (text: string, error: boolean, action?: ToastAction) => void = () => {};
 export const setToast = (fn: typeof toastHost) => { toastHost = fn; };
-export const toast = (text: string, error = false) => toastHost(text, error);
+export const toast = (text: string, error = false, action?: ToastAction) => toastHost(text, error, action);
 
 /** A command's error code as a sentence. */
 export function errorText(e: unknown): string {
