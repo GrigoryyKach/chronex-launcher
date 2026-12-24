@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { level, midnight, periodDays, step, timerParts, weekdayOf, withTimer } from '../src/days.ts';
+import { change, level, midnight, monthDays, periodDays, step, timerParts, weekdayOf, withTimer } from '../src/days.ts';
 
 const at = (d: number, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const timer = (startedAt: number) => ({ gameId: 'g', startedAt, watching: true, phase: 'running' as const });
@@ -36,7 +36,20 @@ test('a timer over midnight is split between both days', () => {
 });
 
 test('the timer is added to the day and the sums', () => {
-  const d = { days: [{ day: at(23), hours: 2 }], week: 2, prevWeek: 5, year: 40, total: 100 } as Parameters<typeof withTimer>[0];
+  const d = { days: [{ day: at(23), hours: 2 }], hours: { total: 100, year: 40, lastYear: 7 } } as Parameters<typeof withTimer>[0];
   const out = withTimer(d, timer(at(23, 10)), at(23, 11));
-  assert.deepEqual([out.days.get(at(23)), out.week, out.prevWeek, out.year, out.total], [3, 3, 5, 41, 101]);
+  assert.deepEqual([out.days.get(at(23)), out.hours.total, out.hours.year, out.hours.lastYear], [3, 101, 41, 7]);
+});
+
+test('the year is compared with the whole last one, or not at all', () => {
+  assert.deepEqual([change(56, 50), change(40, 50), change(50, 50), change(3, 0)], [12, -20, 0, null]);
+});
+
+test('a month of the streak calendar is six weeks from a Monday', () => {
+  for (let m = 0; m < 12; m++) {
+    const days = monthDays(2026, m);
+    assert.equal(days.length, 42);
+    assert.equal(new Date(days[0]).getDay(), 1);
+    assert.ok(days.includes(new Date(2026, m, 1).getTime()) && days.includes(new Date(2026, m + 1, 0).getTime()));
+  }
 });

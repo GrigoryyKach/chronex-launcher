@@ -61,7 +61,7 @@ export function achievementsView(): HTMLElement {
   const page = (...body: (Node | false)[]) => h('div', { class: 'page', 'data-scroll': 'achievements' }, h('div', { class: 'page-col ach-page' }, ...body));
   if (list === undefined) return page(h('div', { class: 'skeleton mid' }), h('div', { class: 'skeleton tall' }));
   if (list === 'error') return page(h('p', { class: 'hint' }, t('load.error')), button('ach-retry', t('load.retry'), () => go({}), { icon: icons.refresh }));
-  const currency = ui.state!.achievements.currency;
+  const currency = ui.state!.currency;
   const shown = list.filter(a => (!ui.achRarity || a.rarity === ui.achRarity) && (ui.achShow === 'all' || a.earned === (ui.achShow === 'earned')));
   const section = (category: Category) => {
     const themes: readonly string[] = CATEGORIES[category];

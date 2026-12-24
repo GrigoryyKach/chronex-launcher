@@ -6,15 +6,15 @@ import { lang, t } from '../i18n.ts';
 const figure = (n: number) => new Intl.NumberFormat(lang).format(Math.floor(n));
 
 /** The panel hangs under the chip wherever the other controls have pushed it. */
-function place(e: Event): void {
+export function place(e: Event, name = '--level-x'): void {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  document.documentElement.style.setProperty('--level-x', `${Math.max(8, innerWidth - r.right - 100)}px`);
+  document.documentElement.style.setProperty(name, `${Math.max(8, innerWidth - r.right - 100)}px`);
 }
 
 export function levelChip({ level, xp, need }: LevelView): HTMLElement {
   const label = t('level.chip', { level, xp: figure(xp), need: figure(need) });
   // A new level is a new ring: it starts empty and fills, instead of running backwards.
-  return h('button', { type: 'button', class: 'level-chip', 'data-k': 'level', popovertarget: 'level-panel', title: label, 'aria-label': label, onclick: place },
+  return h('button', { type: 'button', class: 'level-chip', 'data-k': 'level', popovertarget: 'level-panel', title: label, 'aria-label': label, onclick: (e: Event) => place(e) },
     h('span', { class: `lvl-${level} level-ring`, style: `--p: ${(xp / need).toFixed(3)}` }),
     h('span', { class: `level-num num ${level > 99 ? 'wide' : ''}` }, level));
 }

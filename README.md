@@ -2,14 +2,13 @@
 
 A small desktop companion to the [Chronex](https://mychronex.vercel.app) website. Bind a launch file to a game:
 **Play** starts the game and its timer together, and closing the game stops the timer and records the session.
-It opens on a dashboard (hours, streak, a map of the days), and every game has its own page where the status,
+It opens on a dashboard (games, hours, money, a map of the days), the streak sits in the top bar, and every game has its own page where the status,
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.3. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
-Not in 0.2: searching for installed games, achievements, deleting games, themes, session notes, self-update,
-an installer.
+Not in it yet: searching for installed games, session notes, self-update, an installer.
 
 ## Build
 
@@ -69,6 +68,22 @@ sent yet and the sync state. A copy of the library with those changes goes to `s
 Drive, the settings and the launch files stay: after signing in or importing again the games are ready to start.
 
 A broken file is renamed to `*.broken-<time>`, never silently overwritten.
+
+## Settings
+
+Tabs in a sidebar: General (language, currency, closing the window), Games and timer, Appearance, Sound, Sync and
+data, About. The search field above them looks through every tab, by the words shown and by synonyms. The currency is
+the library's own, so it changes on the website too; the sums are not converted. Hiding the launcher when a game or a
+timer starts is off by default; switched on, it goes to the tray or to the taskbar.
+
+Six dark themes: Chronex (the default), Onyx, Ember, Aurora, Sakura, Synthwave. A theme is a set of the colour tokens
+in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the streak's flame and ice stay the same.
+`tests/themes.test.ts` checks the contrast of each.
+
+## Streak
+
+The flame in the top bar shows the days in a row, as on the website: a day counts from 30 minutes of play, and every
+7 days of a streak give a freeze day, which covers a missed one by itself. Pressing it opens a calendar by month.
 
 ## Level
 

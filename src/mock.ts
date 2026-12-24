@@ -4,11 +4,12 @@
 //      Level: ?seen=none (counted window) or ?seen=N (levels gained since N); `first` fills up on import.
 //      Achievements: ?ach=none|few|many|all (how far the collection is, default many), ?got=N (N of them new),
 //      &cur=UAH. __mock.unlock(...ids) earns more.
+//      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, AppState, Backend, Dashboard, GameHours, GameView, Notice, SessionView, Status } from './api.ts';
-import { midnight, weekStart } from './days.ts';
+import type { Achievement, AppState, Backend, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import { midnight } from './days.ts';
 
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'default';
@@ -114,24 +115,59 @@ function dashboard(): Dashboard {
     }
   }
   const sorted = [...days].map(([day, hours]) => ({ day, hours })).sort((a, b) => a.day - b.day);
-  const sum = (from: number, to = Infinity) => sorted.filter(d => d.day >= from && d.day < to).reduce((n, d) => n + d.hours, 0);
-  const year = new Date(now()).getFullYear(), january = new Date(year, 0, 1).getTime(), monday = weekStart(now());
-  let streak = 0, best = 0, run = 0;
-  for (let i = 0; i < sorted.length; i++) {
-    run = i && midnight(sorted[i].day, 1) === sorted[i - 1].day ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  if (sorted.length && sorted[sorted.length - 1].day >= midnight(now(), 1)) streak = run;
+  const year = new Date(now()).getFullYear(), january = new Date(year, 0, 1).getTime(), before = new Date(year - 1, 0, 1).getTime();
+  const big = params.has('big');
+  const yearly = (list: { at: number; n: number }[], extra: [number, number, number]): Yearly => {
+    const sum = (from: number, to = Infinity) => list.filter(x => x.at >= from && x.at < to).reduce((a, x) => a + x.n, 0);
+    const of: Yearly = { total: sum(-Infinity), year: sum(january), lastYear: sum(before, january) };
+    if (big) { of.total += extra[0]; of.year += extra[1]; of.lastYear += extra[2]; }
+    if (params.get('prev') === 'none') of.lastYear = 0;
+    return of;
+  };
+  const count = (keep: (g: GameView) => boolean) => yearly(games.filter(keep).map(g => ({ at: g.finishedAt ?? g.lastPlayedAt ?? g.createdAt, n: 1 })), [1204, 112, 96]);
+  const hours = yearly(sorted.map(d => ({ at: d.day, n: d.hours })), [11000, 940, 1210]);
+  const spent = !games.length || params.get('spent') === '0' ? 0 : games.reduce((n, _, i) => n + (i * 17) % 40 + 8, 0) + (big ? 1_234_000 : 0);
   return {
-    days: sorted, week: sum(monday), prevWeek: sum(midnight(monday, 7), monday), year: sum(january), total: sum(0),
-    streak, bestStreak: best,
-    doneThisYear: games.filter(g => g.finishedAt && g.finishedAt >= january).length,
-    platinum: games.filter(g => g.hasPlatinum).length,
+    days: sorted,
+    played: games.filter(g => g.lastPlayedAt || g.current !== 'PLANS').length + (big ? 1310 : 0),
+    active: games.filter(g => g.status === 'PLAYING').length,
+    hours, spent, perHour: hours.total >= 1 && spent > 0 ? spent / hours.total : null,
+    done: count(g => g.doneCount > 0), dropped: count(g => g.status === 'DROPPED'), platinum: count(g => g.hasPlatinum),
     mostPlayed: { all: sumBy(history).slice(0, 5), year: sumBy(history.filter(s => s.day >= january)).slice(0, 5) },
     recent: [...history].sort(newest).slice(0, 5),
     hoursOfDay,
     onThisDay: history.length && games.length > 8 ? [{ gameId: 'g8', event: 'firstLaunch', year: year - 2 }, { gameId: 'g5', event: 'firstFinish', year: year - 1 }] : [],
   };
+}
+
+// The site's streak rules. Half a year of invented days on top of the history, so the calendar has its freezes.
+function streak(): { days: StreakDay[]; summary: AppState['streak'] } {
+  const mode = params.get('streak');
+  const hours = new Map<number, number>();
+  for (const x of history) hours.set(x.day, (hours.get(x.day) ?? 0) + x.hours);
+  if (hours.size) {
+    for (let back = 180; back > 0; back--) {
+      const gap = back === 4 || back === 17 || back === 33 || back === 34 || (back > 88 && back < 112);
+      if (gap) hours.delete(midnight(now(), back)); else hours.set(midnight(now(), back), 1);
+    }
+  }
+  if (mode === 'cold') hours.delete(midnight(now()));
+  if (mode === 'zero') for (let back = 0; back < 60; back++) hours.delete(midnight(now(), back));
+  const days: StreakDay[] = [];
+  const summary = { current: 0, longest: 0, freezes: 0, today: false };
+  const today = midnight(now());
+  for (let day = hours.size ? Math.min(...hours.keys()) : Infinity; day <= today; day = midnight(day, -1)) {
+    const active = (hours.get(day) ?? 0) >= 0.5;
+    if (day === today && !active) { days.push({ day, state: 'pending' }); break; }
+    let state: StreakDay['state'] = 'missed';
+    if (active) { state = 'active'; if (++summary.current % 7 === 0) summary.freezes++; }
+    else if (summary.freezes) { state = 'frozen'; summary.freezes--; }
+    else summary.current = 0;
+    summary.today = day === today;
+    summary.longest = Math.max(summary.longest, summary.current);
+    days.push({ day, state });
+  }
+  return { days, summary };
 }
 
 // The core's formula: a session is worth more per hour when long, a level costs more the higher it is.
@@ -160,7 +196,7 @@ const achievements: Achievement[] = (Object.keys(TABLE) as Theme[]).flatMap((the
   return { id: `${theme}:${i + 1}`, theme, need, value, rarity: KINDS[step.slice(-1) as keyof typeof KINDS], earned: value >= need, at: value >= need ? at(t + i * 19, 20) : undefined };
 }));
 const summary = (fresh: Achievement[]): AppState['achievements'] =>
-  ({ earned: achievements.filter(a => a.earned).length, total: achievements.length, fresh, currency: params.get('cur') ?? 'USD' });
+  ({ earned: achievements.filter(a => a.earned).length, total: achievements.length, fresh });
 /** Earns these (or keeps them earned) and reports them as not told yet. */
 function unlock(...ids: string[]): void {
   const list = achievements.filter(a => ids.includes(a.id));
@@ -171,7 +207,9 @@ function unlock(...ids: string[]): void {
 const state: AppState = {
   achievements: summary(achievements.filter(a => a.earned).slice(0, Number(params.get('got') ?? 0))),
   level: level(),
-  version: '0.8.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  streak: streak().summary,
+  currency: (params.get('cur') as Currency) || 'USD',
+  version: '0.9.0', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -182,11 +220,11 @@ const state: AppState = {
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { language: (params.get('lang') as 'en') || 'en', whenPlaying: 'tray', closeToTray: true },
+  settings: { language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };
-const emit = () => { state.level = level(); listeners.state.forEach(cb => cb(structuredClone(state))); };
+const emit = () => { state.level = level(); state.streak = streak().summary; listeners.state.forEach(cb => cb(structuredClone(state))); };
 const notify = (n: Notice) => listeners.notice.forEach(cb => cb(n));
 const find = (id: unknown) => state.games.find(g => g.id === id)!;
 const calls: [string, unknown?][] = [];
@@ -235,6 +273,8 @@ const commands: Record<string, (a: any) => unknown> = {
     if (!g.doneBefore && status !== 'DONE') { g.finishedAt = undefined; g.doneCount = 0; }
   },
   achievements: () => achievements,
+  streak_days: () => streak().days,
+  set_currency: ({ currency }) => { state.currency = currency; },
   achievements_seen: ({ ids }) => { state.achievements = summary(state.achievements.fresh.filter(a => !ids.includes(a.id))); },
   level_seen: () => { seen = Math.max(seen ?? 1, level().level); },
   pick_file: () => ({ token: `t${++picks}`, launch: launch('HollowPeak.exe', { steam: true, viaSteam: true }), suggestedTitle: 'Hollow Peak', steamAppId: '0' }),
@@ -284,7 +324,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'achievements', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

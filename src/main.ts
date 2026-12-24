@@ -10,7 +10,9 @@ import { button } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
 import { levelChip, levelPanel } from './ui/level.ts';
+import { streakChip, streakPanel } from './ui/streak.ts';
 import { celebrate } from './ui/levelup.ts';
+import { calm } from './ui/fx.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
@@ -52,7 +54,7 @@ function syncChip(s: AppState): HTMLElement {
   const text = phase === 'idle' ? (sync.lastSyncAt ? t('sync.idle', { time: time(sync.lastSyncAt) }) : t('sync.never')) : t(`sync.${phase}` as Key);
   const glyph = { local: icons.drive, off: icons.cloud, idle: icons.cloudCheck, syncing: icons.refresh, offline: icons.cloudOff, error: icons.cloudAlert, expired: icons.cloudAlert }[phase];
   const label = sync.pending ? `${text}. ${t('sync.pending', { n: sync.pending })}` : text;
-  return h('button', { type: 'button', class: `sync ${phase}`, 'data-k': 'sync', title: label, 'aria-label': label, onclick: () => go({ view: 'settings' }) },
+  return h('button', { type: 'button', class: `sync ${phase}`, 'data-k': 'sync', title: label, 'aria-label': label, onclick: () => go({ view: 'settings', tab: 'data', find: '' }) },
     icon(glyph), h('span', { class: 'sync-text' }, label));
 }
 
@@ -81,6 +83,7 @@ function topbar(s: AppState | null): HTMLElement {
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
     s && running(s),
     s && syncChip(s),
+    s && streakChip(s.streak),
     s && levelChip(s.level),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
@@ -121,9 +124,17 @@ function screen(): HTMLElement {
   return game ? gameView(game) : dashboardView();
 }
 
+/** The theme is the whole page's; a change of it fades over. */
+function paint(theme: string): void {
+  const html = document.documentElement, set = () => { html.dataset.theme = theme; };
+  if (html.dataset.theme === theme) return;
+  if (html.dataset.theme && document.startViewTransition && !calm()) document.startViewTransition(set);
+  else set();
+}
+
 function render(): void {
   const s = ui.state;
-  if (s) setLang(s.settings.language);
+  if (s) { setLang(s.settings.language); paint(s.settings.theme); }
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
 
   const busy = loading();
@@ -134,7 +145,7 @@ function render(): void {
     main.inert = true;
     header.querySelectorAll<HTMLElement>('.top-side > :not(.wins), .search').forEach(el => (el.inert = true));
   }
-  const next = h('div', {}, header, s && missingBanner(s), main, s && levelPanel(s.level),
+  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), s && levelPanel(s.level),
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library'))));
   morph(root, next);
   // A label must not outlive the square or bar it points at.
@@ -143,7 +154,7 @@ function render(): void {
   if (focused && !document.querySelector('dialog')) {
     // The control may be gone or disabled now: fall back to its neighbour or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
-    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next' };
+    const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next', 'streak-next': 'streak-prev', 'streak-prev': 'streak-next' };
     const target = again && !again.disabled ? again : app.querySelector<HTMLElement>(`[data-k="${neighbour[focused] ?? 'key'}"]`);
     if (target && target !== document.activeElement) target.focus({ preventScroll: true });
   }

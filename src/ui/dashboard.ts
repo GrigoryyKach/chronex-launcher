@@ -1,9 +1,9 @@
 // The start screen: recent games, a line of numbers, the playtime map, then what there is to say about them.
-import { api, now, type Dashboard, type GameView } from '../api.ts';
-import { withTimer } from '../days.ts';
+import { api, now, type Dashboard, type GameView, type Yearly } from '../api.ts';
+import { change, withTimer } from '../days.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, duration, hoursShort, t, time, tn } from '../i18n.ts';
+import { date, duration, hoursShort, lang, t, time } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, openGame, render, ui } from '../store.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
 import { emptyView } from './empty.ts';
@@ -46,16 +46,28 @@ function recentGames(): HTMLElement {
 }
 
 function numbers(data: Dashboard): HTMLElement {
-  const d = withTimer(data, ui.state!.timer, now());
-  const item = (label: string, value: string, note = '', cls = '') =>
-    h('div', {}, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value), note && h('dd', { class: 'note' }, note));
+  const { hours } = withTimer(data, ui.state!.timer, now());
+  const year = new Date(now()).getFullYear();
+  const plain = (n: number) => new Intl.NumberFormat(lang).format(n);
+  const cash = (n: number, digits: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: ui.state!.currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: digits }).format(n);
+  // Two pieces that stay whole, so a narrow card breaks between them.
+  const part = (text: string) => h('span', {}, text);
+  const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', title = '') =>
+    h('div', { class: `n-${k}`, title: title || undefined }, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value),
+      h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i, all) => [i ? ' ' : '', part(i < all.length - 1 ? `${x} —` : x)])));
+  const yearly = (k: 'hours' | 'done' | 'dropped' | 'platinum', v: Yearly, show: (n: number) => string, cls: string) => {
+    const by = change(v.year, v.lastYear);
+    return item(k, t(`num.${k}`), show(v.total), [t('num.thisYear', { value: show(v.year) }),
+      by !== null && (by === 0 ? t('num.same') : t(by > 0 ? 'num.more' : 'num.less', { n: plain(Math.abs(by)) }))],
+    cls, v.lastYear > 0 ? t('num.was', { year: year - 1, value: show(v.lastYear) }) : '');
+  };
   return h('dl', { class: 'numbers' },
-    item(t('num.week'), hoursShort(d.week), t('num.prevWeek', { hours: hoursShort(d.prevWeek) }), 'time'),
-    item(t('num.year'), hoursShort(d.year), '', 'time'),
-    item(t('num.total'), hoursShort(d.total), '', 'time'),
-    item(t('num.streak'), tn('days', data.streak), t('num.best', { days: tn('days', data.bestStreak) })),
-    item(t('num.done'), String(data.doneThisYear), '', 'done'),
-    item(t('num.platinum'), String(data.platinum), '', 'platinum'));
+    item('played', t('num.played'), plain(data.played), [t('num.active', { n: plain(data.active) })]),
+    yearly('hours', hours, hoursShort, 'time'),
+    yearly('done', data.done, plain, 'done'),
+    yearly('dropped', data.dropped, plain, 'dropped'),
+    item('spent', t('num.spent'), cash(data.spent, 0), [data.perHour !== null && t('num.perHour', { value: cash(data.perHour, data.perHour < 100 ? 1 : 0) })]),
+    yearly('platinum', data.platinum, plain, 'platinum'));
 }
 
 const block = (cls: string, title: string, head: Node | false, ...body: (Node | false)[]) =>

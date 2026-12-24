@@ -56,7 +56,7 @@ function open(host: HTMLElement, group: Achievement[], sound: 'trophy' | 'trophy
       ? [h('span', { class: 'unlock-name' }, tn('unlock.many', group.length)), h('span', { class: 'unlock-how' }, t('unlock.see'))]
       : [h('span', { class: 'unlock-kicker' }, t('unlock.title')),
         h('span', { class: 'unlock-name' }, nameOf(one.id, lang)),
-        h('span', { class: 'unlock-how' }, conditionOf(one.id, one.need, lang, ui.state!.achievements.currency)),
+        h('span', { class: 'unlock-how' }, conditionOf(one.id, one.need, lang, ui.state!.currency)),
         h('span', { class: 'ach-rarity' }, t(`rarity.${one.rarity}`))]));
   const time = h('span', { class: 'unlock-time', 'aria-hidden': 'true' });
   const shine = h('span', { class: 'shine' });

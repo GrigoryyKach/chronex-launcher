@@ -56,9 +56,11 @@ import repeat from 'lucide-static/icons/repeat.svg?raw';
 import target from 'lucide-static/icons/target.svg?raw';
 import flame from 'lucide-static/icons/flame.svg?raw';
 import snowflake from 'lucide-static/icons/snowflake.svg?raw';
+import palette from 'lucide-static/icons/palette.svg?raw';
+import info from 'lucide-static/icons/info.svg?raw';
 
 export const icons = {
-  bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake,
+  bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, palette, info,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
 };

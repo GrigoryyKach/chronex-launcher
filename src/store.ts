@@ -20,6 +20,8 @@ export const ui = {
   cursor: 0, // the day of the map that holds the tab stop
   day: 0, // the chosen day, 0 = none
   topAll: false,
+  tab: 'general', // the settings tab
+  find: '', // the settings search
   first: 0, // index of the game the library's page is kept on
   columns: 7, // covers in a row, measured after each draw
   allSessions: false,
@@ -47,6 +49,7 @@ export function readHash(): void {
   ui.sort = (p.get('sort') as Sort) || ui.sort;
   ui.reversed = p.has('rev') || ui.reversed;
   ui.first = Number(p.get('from')) || ui.first;
+  ui.tab = p.get('tab') ?? ui.tab;
 }
 
 export function go(patch: Partial<typeof ui>): void {
@@ -54,7 +57,9 @@ export function go(patch: Partial<typeof ui>): void {
   const narrowed = (['filter', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
+  if (ui.view !== 'settings') ui.find = '';
   const p = new URLSearchParams();
+  if (ui.view === 'settings') p.set('tab', ui.tab);
   if (ui.view === 'game') p.set('game', ui.selected);
   if (ui.view === 'library') { p.set('filter', ui.filter); p.set('sort', ui.sort); if (ui.reversed) p.set('rev', '1'); if (ui.first) p.set('from', String(ui.first)); }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);

@@ -39,7 +39,13 @@ export interface SyncView {
   lastSyncAt?: number; pending: number; error?: string;
   missing: { kind: 'session' | 'game'; sessionId: string; title: string; hours: number; endedAt: number }[];
 }
-export interface Settings { language: 'en' | 'ru' | 'uk'; whenPlaying: 'tray' | 'minimize' | 'stay'; closeToTray: boolean }
+export interface Settings {
+  language: 'en' | 'ru' | 'uk'; closeToTray: boolean;
+  hideOnPlay: boolean; whenPlaying: 'tray' | 'minimize'; // where to, when hideOnPlay
+  theme: string; // one of THEMES
+}
+export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
+export type Currency = 'USD' | 'UAH' | 'EUR';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export interface Achievement {
   id: string; // 'collector:1' — theme and step, as on the site
@@ -54,7 +60,9 @@ export interface AppState {
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
   level: LevelView;
-  achievements: { earned: number; total: number; fresh: Achievement[]; currency: string };
+  achievements: { earned: number; total: number; fresh: Achievement[] };
+  streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
+  currency: Currency;
 }
 export interface LevelView {
   level: number; xp: number; need: number; sessions: number;
@@ -62,14 +70,16 @@ export interface LevelView {
 }
 export interface Dashboard {
   days: { day: number; hours: number }[];
-  week: number; prevWeek: number; year: number; total: number;
-  streak: number; bestStreak: number;
-  doneThisYear: number; platinum: number;
+  played: number; active: number;
+  hours: Yearly; done: Yearly; dropped: Yearly; platinum: Yearly;
+  spent: number; perHour: number | null;
   mostPlayed: { all: GameHours[]; year: GameHours[] };
   recent: SessionView[];
   hoursOfDay: number[];
   onThisDay: { gameId: string; event: 'firstLaunch' | 'firstFinish' | 'lastPlayed'; year: number }[];
 }
+export interface Yearly { total: number; year: number; lastYear: number }
+export interface StreakDay { day: number; state: 'active' | 'frozen' | 'missed' | 'pending' }
 export interface GameHours { gameId: string; hours: number }
 export interface GamePatch { title?: string; coverUrl?: string; rating?: number }
 export interface Picked { token: string; launch: LaunchView; suggestedTitle: string; steamAppId?: string }
@@ -116,6 +126,8 @@ export const api = {
     call<string>('add_game', { title, token, viaSteam, steamAppId, coverUrl }),
   clearLibrary: () => call('clear_library'),
   levelSeen: () => call('level_seen'),
+  streakDays: () => call<StreakDay[]>('streak_days'),
+  setCurrency: (currency: Currency) => call('set_currency', { currency }),
   achievements: () => call<Achievement[]>('achievements'),
   achievementsSeen: (ids: string[]) => call('achievements_seen', { ids }),
   deleteSession: (sessionId: string) => call('delete_session', { sessionId }),

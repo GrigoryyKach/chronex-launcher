@@ -50,14 +50,22 @@ export function timerParts(timer: TimerView | null, now: number): { day: number;
 /** `Dashboard` leaves the running timer out; this adds it. */
 export function withTimer(d: Dashboard, timer: TimerView | null, now: number) {
   const days = new Map(d.days.map(x => [x.day, x.hours]));
-  let { week, prevWeek, year, total } = d;
-  const monday = weekStart(now), before = midnight(monday, 7), january = new Date(new Date(now).getFullYear(), 0, 1).getTime();
+  const hours = { ...d.hours };
+  const y = new Date(now).getFullYear(), january = new Date(y, 0, 1).getTime(), before = new Date(y - 1, 0, 1).getTime();
   for (const p of timerParts(timer, now)) {
     days.set(p.day, (days.get(p.day) ?? 0) + p.hours);
-    total += p.hours;
-    if (p.day >= january) year += p.hours;
-    if (p.day >= monday) week += p.hours;
-    else if (p.day >= before) prevWeek += p.hours;
+    hours.total += p.hours;
+    if (p.day >= january) hours.year += p.hours;
+    else if (p.day >= before) hours.lastYear += p.hours;
   }
-  return { days, week, prevWeek, year, total };
+  return { days, hours };
+}
+
+/** This year against the whole last one, in percent; null when there is nothing to compare with. */
+export const change = (year: number, lastYear: number) => (lastYear > 0 ? Math.round((year - lastYear) / lastYear * 100) : null);
+
+/** Six weeks from the Monday on or before the 1st: the calendar keeps one height. */
+export function monthDays(year: number, month: number): number[] {
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  return Array.from({ length: 42 }, (_, i) => new Date(year, month, 1 - lead + i).getTime());
 }
