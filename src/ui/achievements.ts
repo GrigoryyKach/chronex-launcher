@@ -15,17 +15,17 @@ function card(a: Achievement, currency: string): HTMLElement {
   const progress = t('ach.of', { value: amount(a.id, a.value, lang, currency), need: amount(a.id, a.need, lang, currency) });
   const fresh = ui.achNew.includes(a.id);
   return h('li', { class: `ach r-${a.rarity} ${a.earned ? 'earned' : 'locked'} ${ui.achFlash === a.id ? 'flash' : ''}`, 'data-k': `ach-${a.id}` },
+    // Title, condition and the foot are rows of the grid itself, so they line up across a row of cards.
     medal(a.rarity, icons[ICONS[themeOf(a.id)]], !a.earned),
-    h('div', { class: 'ach-text' },
-      h('h3', {}, nameOf(a.id, lang)),
-      h('p', { class: 'ach-how' }, conditionOf(a.id, a.need, lang, currency)),
-      h('p', { class: 'ach-meta' },
-        h('span', { class: 'ach-rarity' }, t(`rarity.${a.rarity}`)),
-        fresh && h('span', { class: 'ach-new' }, t('ach.new')),
-        a.earned
-          ? h('span', { class: 'ach-when' }, a.at === undefined ? t('ach.earned') : t('ach.earnedOn', { date: dayOf(a.at) }))
-          : h('span', { class: 'ach-when num' }, progress)),
-      !a.earned && h('div', { class: 'ach-bar', 'aria-hidden': 'true' }, h('span', { style: `transform: scaleX(${part.toFixed(4)})` }))));
+    h('h3', {}, nameOf(a.id, lang)),
+    h('p', { class: 'ach-how' }, conditionOf(a.id, a.need, lang, currency)),
+    // The same three lines on every card: rarity, date or progress, the bar (its room is kept when earned).
+    h('div', { class: 'ach-foot' },
+      h('p', {}, h('span', { class: 'ach-rarity' }, t(`rarity.${a.rarity}`)), fresh && h('span', { class: 'ach-new' }, t('ach.new'))),
+      a.earned
+        ? h('p', { class: 'ach-when' }, a.at === undefined ? t('ach.earned') : t('ach.earnedOn', { date: dayOf(a.at) }))
+        : h('p', { class: 'ach-when num' }, progress),
+      h('div', { class: 'ach-bar', 'aria-hidden': 'true' }, !a.earned && h('span', { style: `transform: scaleX(${part.toFixed(4)})` }))));
 }
 
 function head(list: Achievement[]): HTMLElement {

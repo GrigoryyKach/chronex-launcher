@@ -47,8 +47,9 @@ function open(host: HTMLElement, group: Achievement[], sound: 'trophy' | 'trophy
   const best = [...group].sort((a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity)).slice(0, 3);
   const one = best[0];
   const medals = (many ? [best[1], best[0], best[2]] : [one]).map(a => medal(a.rarity, icons[ICONS[themeOf(a.id)]]));
+  if (many) medals.forEach((m, i) => m.classList.add(`fan-${i}`));
   const sparks = h('div', { class: 'sparks' });
-  const art = h('span', { class: `unlock-art ${many ? 'fan' : ''}`, 'aria-hidden': 'true' },
+  const art = h('span', { class: `unlock-art ${many ? 'trio' : ''}`, 'aria-hidden': 'true' },
     one.rarity === 'legendary' && h('span', { class: 'unlock-rays' }), ...medals, sparks);
   const text = h('span', { class: 'unlock-text' },
     ...(many
