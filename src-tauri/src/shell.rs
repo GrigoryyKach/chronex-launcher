@@ -10,6 +10,7 @@ use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionVie
 use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
+use crate::igdb::{Igdb, IgdbAccount, Times};
 use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamReview};
 use crate::{launch, watch};
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,8 @@ const SUPPORT_URL: &str = "https://donatello.to/MicsGame";
 /// Where the site sends for the Steam ID and the Web API key.
 const STEAM_ID_URL: &str = "https://steamid.xyz/";
 const STEAM_KEY_URL: &str = "https://steamcommunity.com/dev/apikey";
+const IGDB_KEYS_URL: &str = "https://dev.twitch.tv/console/apps";
+const IGDB_SEARCH_URL: &str = "https://www.igdb.com/search";
 const SYNC_AFTER_CHANGE_MS: i64 = 5_000;
 const SYNC_ON_FOCUS_MS: i64 = 5 * 60_000;
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
@@ -46,6 +49,8 @@ struct App {
     auth: Auth,
     drive: Drive,
     steam: Steam,
+    igdb: Igdb,
+    beat: Mutex<Search>,
     /// Held while Steam is asked: one question at a time.
     steam_lock: tokio::sync::Mutex<()>,
     /// The last backup file saved, for "show in folder".
@@ -76,6 +81,31 @@ struct SyncView {
     missing: Vec<Missing>,
 }
 
+/// The search of times to beat in the background.
+#[derive(Default)]
+struct Search {
+    busy: bool,
+    done: usize,
+    total: usize,
+    found: usize,
+    error: Option<&'static str>,
+    /// The user stopped it: it does not start by itself until asked to.
+    stopped: bool,
+    /// After an error: not before this.
+    retry_at: i64,
+}
+
+#[derive(Serialize)]
+struct BeatView {
+    ready: bool,
+    busy: bool,
+    done: usize,
+    total: usize,
+    found: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<&'static str>,
+}
+
 #[derive(Serialize)]
 struct StreakView {
     current: u32,
@@ -96,6 +126,7 @@ struct StateView {
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
+    beat: BeatView,
 }
 
 fn state_view(app: &App) -> StateView {
@@ -129,11 +160,20 @@ fn state_view(app: &App) -> StateView {
             missing: engine.missing(),
         },
         settings: engine.settings.clone(),
+        beat: {
+            let search = app.beat.lock().unwrap();
+            BeatView { ready: app.igdb.ready(), busy: search.busy, done: search.done, total: search.total, found: search.found, error: search.error }
+        },
     }
 }
 
-/// Tells the page and the tray that something changed.
+/// Tells the page and the tray that something changed, and looks for new games without times to beat.
 fn changed(handle: &AppHandle) {
+    refresh(handle);
+    search_times(handle, false);
+}
+
+fn refresh(handle: &AppHandle) {
     let app = handle.state::<App>();
     if handle.get_webview_window("main").is_some() {
         let _ = handle.emit("state", &state_view(&app));
@@ -552,6 +592,175 @@ fn spawn_sync(handle: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let _ = run_sync(&handle, false, false).await;
     });
+}
+
+// ───────────────────────── time to beat ─────────────────────────
+
+/// How many games are asked about before the progress is shown and kept.
+const BEAT_BATCH: usize = 50;
+const BEAT_RETRY_MS: i64 = 10 * 60_000;
+
+/// Searches in the background, unless one does already. `asked`: the user wants every game without data.
+fn search_times(handle: &AppHandle, asked: bool) {
+    let app = handle.state::<App>();
+    if !app.igdb.ready() {
+        return;
+    }
+    {
+        let mut search = app.beat.lock().unwrap();
+        search.stopped &= !asked;
+        if search.busy || (!asked && (search.stopped || now_ms() < search.retry_at)) {
+            return;
+        }
+        (search.busy, search.stopped, search.error) = (true, false, None);
+        (search.done, search.total, search.found) = (0, 0, 0);
+    }
+    let handle = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        let app = handle.state::<App>();
+        let mut all = asked;
+        let mut shown = false;
+        let error = loop {
+            let (due, generation) = {
+                let engine = app.engine.lock().unwrap();
+                // Not while a game is played.
+                let due = if engine.busy() { Vec::new() } else { engine.beat_due(all) };
+                (due, engine.generation)
+            };
+            all = false;
+            if due.is_empty() {
+                break None;
+            }
+            app.beat.lock().unwrap().total += due.len();
+            shown = true;
+            let mut failed = None;
+            for batch in due.chunks(BEAT_BATCH) {
+                refresh(&handle);
+                // One lock at a time: `state_view` takes the engine first.
+                let stopped = app.beat.lock().unwrap().stopped;
+                if stopped || app.engine.lock().unwrap().busy() {
+                    break;
+                }
+                match app.igdb.lookup(batch).await {
+                    Err(code) => failed = Some(code),
+                    Ok(found) => {
+                        let hits = found.iter().filter(|(_, t)| t.is_some()).count();
+                        let mut engine = app.engine.lock().unwrap();
+                        if engine.generation != generation {
+                            break; // another library meanwhile
+                        }
+                        failed = engine.beat_store(found, false).err();
+                        let mut search = app.beat.lock().unwrap();
+                        search.done += batch.len();
+                        search.found += hits;
+                    }
+                }
+                if failed.is_some() {
+                    break;
+                }
+            }
+            let search = app.beat.lock().unwrap();
+            if failed.is_some() || search.stopped || search.done < search.total {
+                break failed;
+            }
+        };
+        let found = {
+            let mut search = app.beat.lock().unwrap();
+            (search.busy, search.error) = (false, error);
+            if error.is_some() {
+                search.retry_at = now_ms() + BEAT_RETRY_MS;
+            }
+            search.found
+        };
+        if found > 0 {
+            app.engine.lock().unwrap().beat_finish();
+        }
+        if shown {
+            refresh(&handle);
+        }
+    });
+}
+
+#[tauri::command]
+async fn igdb_account(app: State<'_, App>) -> CmdResult<IgdbAccount> {
+    Ok(app.igdb.account().await)
+}
+
+#[tauri::command]
+async fn igdb_save(handle: AppHandle, app: State<'_, App>, client_id: String, secret: Option<String>) -> CmdResult {
+    app.igdb.save(&client_id, secret.as_deref()).await?;
+    {
+        let mut search = app.beat.lock().unwrap();
+        (search.stopped, search.retry_at, search.error) = (false, 0, None);
+    }
+    changed(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+async fn igdb_forget(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    app.igdb.forget().await;
+    app.beat.lock().unwrap().stopped = true;
+    refresh(&handle);
+    Ok(())
+}
+
+/// One game, asked again by the user.
+#[tauri::command]
+async fn beat_find(handle: AppHandle, app: State<'_, App>, game_id: String) -> CmdResult {
+    let wanted = app.engine.lock().unwrap().beat_wanted(&game_id).ok_or("failed")?;
+    let found = app.igdb.lookup(&[wanted]).await?;
+    with(&handle, |e| {
+        e.beat_store(found, false)?;
+        e.beat_finish();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn beat_find_all(handle: AppHandle) -> CmdResult {
+    search_times(&handle, true);
+    refresh(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+async fn beat_stop(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    app.beat.lock().unwrap().stopped = true;
+    refresh(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+async fn beat_search(app: State<'_, App>, query: String) -> CmdResult<Vec<Times>> {
+    app.igdb.search(&query).await
+}
+
+#[tauri::command]
+async fn beat_choose(handle: AppHandle, app: State<'_, App>, game_id: String, igdb_id: Option<u64>) -> CmdResult {
+    let times = match igdb_id {
+        Some(id) => app.igdb.by_id(id).await?,
+        None => None,
+    };
+    with(&handle, |e| {
+        e.beat_wanted(&game_id).ok_or("failed")?;
+        e.beat_store(vec![(game_id.clone(), times)], true)?;
+        e.beat_finish();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn open_igdb_help() -> CmdResult {
+    launch::open(IGDB_KEYS_URL)
+}
+
+/// The source of a game's times: IGDB's own search for the name it gave.
+#[tauri::command]
+async fn open_igdb(app: State<'_, App>, game_id: String) -> CmdResult {
+    let beat = app.engine.lock().unwrap().beat_of(&game_id).ok_or("failed")?;
+    let url = reqwest::Url::parse_with_params(IGDB_SEARCH_URL, [("type", "1"), ("q", &beat.times.name)]).map_err(|_| "failed")?;
+    launch::open(url.as_str())
 }
 
 // ───────────────────────── once a second ─────────────────────────
@@ -984,7 +1193,8 @@ pub fn run() {
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
             delete_session, delete_game, level_seen,
             achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
-            export_backup, reveal_backup, open_steam_help
+            export_backup, reveal_backup, open_steam_help,
+            igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
@@ -1002,6 +1212,8 @@ pub fn run() {
                 drive: Drive::google(),
                 steam: Steam::system(data::data_dir()),
                 steam_lock: Default::default(),
+                igdb: Igdb::system(data::data_dir()),
+                beat: Default::default(),
                 saved_backup: Default::default(),
                 sync_lock: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
@@ -1017,6 +1229,7 @@ pub fn run() {
                 let handle = handle.clone();
                 async move {
                     handle.state::<App>().auth.load().await;
+                    handle.state::<App>().igdb.account().await;
                     changed(&handle);
                     let _ = run_sync(&handle, false, false).await;
                 }

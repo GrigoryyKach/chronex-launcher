@@ -1,6 +1,8 @@
 //! The launcher's state and everything that changes it. No window and no network in here.
 //! "What the user sees" is always `library.json` plus the operations that are not sent yet.
 
+use crate::beat::{self, Beat};
+use crate::igdb::{Times, Wanted};
 use crate::steam::{self, Blocked, Imported, Resolution, SteamChoice, SteamGame, SteamItem, SteamReview};
 use crate::data::{self, now_ms};
 use crate::folder::{self, Env, Target};
@@ -175,6 +177,9 @@ pub struct GameView {
     /// Finished before and played again.
     pub replaying: bool,
     pub launch: Option<LaunchView>,
+    /// Time to beat. Absent: not searched yet; null: searched, nothing found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beat: Option<Option<Beat>>,
 }
 
 #[derive(Serialize)]
@@ -251,6 +256,8 @@ pub struct Engine {
     shown: Shown,
     /// `achievements.json`.
     book: Book,
+    /// `beat.json`.
+    beat: beat::Book,
     /// The last answer of Steam, and what of it the user was shown (by app id).
     steam: Vec<SteamGame>,
     steam_shown: HashMap<u64, SteamItem>,
@@ -291,6 +298,12 @@ fn launch_view(file: &str, via_steam: bool, env: &Env) -> LaunchView {
     LaunchView { path: file.into(), name: name_of(path), exists: path.exists(), watchable: target.is_some(), steam, via_steam }
 }
 
+/// A game as IGDB is asked about it.
+fn wanted(game: &Value) -> Wanted {
+    let steam_app_id = Some(lib::str_of(game, "steamAppId").to_string()).filter(|s| !s.is_empty());
+    Wanted { id: lib::str_of(game, "id").into(), title: lib::str_of(game, "title").into(), steam_app_id }
+}
+
 /// The Steam app id behind a launch file, however it points at the game.
 fn app_id_of(target: &Target) -> Option<String> {
     match (&target.exe, &target.dir) {
@@ -311,6 +324,7 @@ impl Engine {
             launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
             shown: data::read_json(&dir.join("level.json"))?.unwrap_or_default(),
             book: data::read_json(&dir.join("achievements.json"))?.unwrap_or_default(),
+            beat: data::read_json(&dir.join("beat.json"))?.unwrap_or_default(),
             watcher: Watcher::load(dir.join("watch.json"), sys)?,
             dir,
             steam: Vec::new(),
@@ -324,6 +338,7 @@ impl Engine {
         if engine.library.is_none() {
             engine.cursor.modified_time = None; // whatever sync.json says, there is no copy of that file
         }
+        engine.absorb_beat();
         Ok(engine)
     }
 
@@ -367,6 +382,7 @@ impl Engine {
         for op in self.ops.iter().filter(|op| op.pending()) {
             lib::apply(&mut merged, op);
         }
+        self.beat.overlay(&mut merged);
         merged
     }
 
@@ -408,6 +424,7 @@ impl Engine {
                     current: current.into(),
                     replaying: done_before && current == "PLAYING",
                     launch: self.launch.get(id).map(|b| launch_view(&b.path, b.via_steam, env)),
+                    beat: beat::field(g).map(Some).or_else(|| self.beat.games.contains_key(id).then_some(None)),
                 }
             })
             .collect()
@@ -1059,6 +1076,61 @@ impl Engine {
         self.set_blocked(&all, false)
     }
 
+    // ───────── time to beat ─────────
+
+    /// The games to ask IGDB about. `all`: every game without data, not only those never or long ago asked.
+    pub fn beat_due(&self, all: bool) -> Vec<Wanted> {
+        let now = self.watcher.now();
+        lib::list(&self.merged(), "games")
+            .iter()
+            .filter(|g| beat::field(g).is_none() && self.beat.due(lib::str_of(g, "id"), now, all))
+            .map(wanted)
+            .collect()
+    }
+
+    pub fn beat_wanted(&self, game_id: &str) -> Option<Wanted> {
+        lib::list(&self.merged(), "games").iter().find(|g| lib::str_of(g, "id") == game_id).map(wanted)
+    }
+
+    pub fn beat_of(&self, game_id: &str) -> Option<Beat> {
+        lib::list(&self.merged(), "games").iter().find(|g| lib::str_of(g, "id") == game_id).and_then(beat::field)
+    }
+
+    /// Keeps what was found (`manual`: chosen by hand). Nothing is sent before `beat_finish`.
+    pub fn beat_store(&mut self, found: Vec<(String, Option<Times>)>, manual: bool) -> Result<(), &'static str> {
+        let now = self.watcher.now();
+        for (id, times) in found {
+            // Never older than what it replaces, whatever the clock of the other computer said.
+            let after = self.beat_of(&id).map_or(0, |b| b.updated_at + 1);
+            self.beat.games.insert(id, beat::Entry { data: times, manual, updated_at: now.max(after) });
+        }
+        self.save_beat().map_err(|_| "failed")
+    }
+
+    /// The end of a search that changed something: one upload for all of it.
+    pub fn beat_finish(&mut self) {
+        if self.library.as_ref().is_some_and(|l| self.beat.differs(l)) {
+            (self.beat.send, self.dirty) = (true, true);
+            let _ = self.save_beat(); // not written: the next upload takes it along anyway
+        }
+    }
+
+    /// Is an upload wanted for the times alone?
+    pub fn beat_waiting(&self) -> bool {
+        self.beat.send
+    }
+
+    fn save_beat(&self) -> io::Result<()> {
+        data::write_json(&self.dir.join("beat.json"), &self.beat)
+    }
+
+    /// Times that came with the library are kept beside it too.
+    fn absorb_beat(&mut self) {
+        if self.library.as_ref().is_some_and(|l| self.beat.absorb(l)) {
+            let _ = self.save_beat();
+        }
+    }
+
     // ───────── backup file ─────────
 
     /// Writes what would go to Drive, changes not sent included, as a new file in `folder`.
@@ -1259,7 +1331,7 @@ impl Engine {
             data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
         }
         // The library goes last: without it nothing is left that could be sent or reported as missing.
-        for name in ["achievements.json", "level.json", "sync.json", "ops.json", "library.json"] {
+        for name in ["achievements.json", "level.json", "beat.json", "sync.json", "ops.json", "library.json"] {
             match std::fs::remove_file(self.dir.join(name)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err("failed"),
                 _ => {}
@@ -1268,6 +1340,7 @@ impl Engine {
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
         (self.shown, self.book) = (Shown::default(), Book::default());
         self.steam_forget();
+        self.beat = beat::Book::default();
         self.ops.clear();
         self.generation += 1;
         self.watcher.sync(None);
@@ -1294,6 +1367,7 @@ impl Engine {
         self.save_library().map_err(|_| "failed")?;
         lib::reconcile(self.library.as_ref(), &mut self.ops, false, now_ms());
         self.save_ops().map_err(|_| "failed")?;
+        self.absorb_beat();
         self.generation += 1;
         Ok(count)
     }
@@ -1360,6 +1434,7 @@ impl Engine {
         // Order matters: the library, then the journal, and only then the version they stand for.
         self.library = Some(library);
         self.save_library()?;
+        self.absorb_beat();
         lib::reconcile(self.library.as_ref(), &mut self.ops, true, now_ms());
         // An edit that changes nothing in this file (already there, or the site is newer) is not sent.
         let mut probe = self.library.clone().unwrap_or_default();
@@ -1394,7 +1469,7 @@ impl Engine {
     /// The downloaded library with the pending operations in it, and their ids. None: nothing to send.
     pub fn build_upload(&self, now: i64) -> Option<(Value, Vec<String>)> {
         let ids: Vec<String> = self.ops.iter().filter(|op| op.pending()).map(|op| op.id().to_string()).collect();
-        if ids.is_empty() {
+        if ids.is_empty() && !(self.beat.send && self.library.as_ref().is_some_and(|l| self.beat.differs(l))) {
             return None;
         }
         let mut body = self.merged();
@@ -1407,6 +1482,10 @@ impl Engine {
         if keep {
             self.library = Some(body);
             self.save_library()?;
+            if self.beat.send && self.library.as_ref().is_some_and(|l| !self.beat.differs(l)) {
+                self.beat.send = false;
+                self.save_beat()?;
+            }
         }
         let deleting = self.deleting();
         mark_sent(&mut self.ops, ids);

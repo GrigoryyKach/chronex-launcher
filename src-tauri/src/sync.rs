@@ -167,6 +167,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         let need = {
             let e = engine.lock().unwrap();
             e.pending_count() > 0
+                || e.beat_waiting()
                 || e.cursor.file_id.as_deref() != Some(&meta.id)
                 || e.cursor.modified_time.as_deref() != Some(&meta.modified_time)
         };

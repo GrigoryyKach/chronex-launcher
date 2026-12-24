@@ -3,6 +3,7 @@
 //! - `engine`  - the state and everything that changes it (no window, no network);
 //! - `library` - the site's backup file and the launcher's operations on it;
 //! - `steam`   - the owned games of a Steam account compared with the library;
+//! - `igdb`, `beat` - time to beat: asked from IGDB, kept in the file and beside it;
 //! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
 //! - `shell`   - commands, window and tray.
@@ -11,9 +12,11 @@
 
 pub mod achievements;
 pub mod auth;
+pub mod beat;
 pub mod data;
 pub mod engine;
 pub mod folder;
+pub mod igdb;
 pub mod launch;
 pub mod level;
 pub mod library;

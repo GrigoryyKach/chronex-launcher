@@ -1,4 +1,4 @@
-//! Where the Google refresh token and the Steam key are kept. Windows: DPAPI-encrypted files. Linux: the
+//! Where the Google refresh token, the Steam key and the Twitch secret are kept. Windows: DPAPI-encrypted files. Linux: the
 //! Secret Service; without one nothing is written to disk and the secret lasts until the launcher quits.
 
 use std::path::Path;
@@ -14,6 +14,7 @@ pub struct Kind {
 
 pub const GOOGLE: Kind = Kind { file: "google-auth.bin", application: "chronex-launcher", label: "Chronex Launcher" };
 pub const STEAM: Kind = Kind { file: "steam-key.bin", application: "chronex-launcher-steam", label: "Chronex Launcher Steam key" };
+pub const IGDB: Kind = Kind { file: "igdb-secret.bin", application: "chronex-launcher-igdb", label: "Chronex Launcher Twitch secret" };
 
 #[cfg(windows)]
 mod os {
