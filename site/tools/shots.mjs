@@ -35,8 +35,21 @@ function dress(games) {
     token: `f${i}`, group, folder: group.replace(/[^\w ]/g, ''), extra, suggestedTitle: group,
     launch: { path: `D:\\Games\\${group.replace(/[^\w ]/g, '')}\\${name}`, name, exists: true, watchable: true, steam: false, viaSteam: false },
   }));
+  // the session notes, in the language of the shot and about the game on it
+  const note = {
+    en: 'Stopped at camp after a long hunt. Next: sell the pelts in Valentine and upgrade the satchel.',
+    ru: 'Остановился в лагере после долгой охоты. Дальше: продать шкуры в Валентайне и улучшить сумку.',
+    uk: 'Зупинився в таборі після довгого полювання. Далі: продати шкури у Валентайні та покращити сумку.',
+  }[new URLSearchParams(location.search).get('lang') ?? 'en'];
+  const annotate = value => {
+    if (value && typeof value === 'object') for (const [key, v] of Object.entries(value)) {
+      if (key === 'note' && typeof v === 'string' && v) value[key] = note;
+      else annotate(v);
+    }
+    return value;
+  };
   const clone = window.structuredClone.bind(window);
-  window.structuredClone = value => clone(value?.found && value.missing ? { ...value, found } : value);
+  window.structuredClone = value => annotate(clone(value?.found && value.missing ? { ...value, found } : value));
 }
 // every picture in the page, then those of backgrounds; the list of those that did not come
 const pictures = `(async () => {
