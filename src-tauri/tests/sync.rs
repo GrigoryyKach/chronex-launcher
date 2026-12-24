@@ -483,7 +483,7 @@ fn title(t: &str) -> Patch {
 }
 
 fn rating(r: f64) -> Patch {
-    Patch { rating: Some(r), ..Patch::default() }
+    Patch { rating: Some(Some(r)), ..Patch::default() }
 }
 
 fn cover(c: &str) -> Patch {
@@ -823,7 +823,7 @@ fn edits_refuse_a_bad_title_cover_and_rating() {
     assert_eq!(e.edit_game("g1", rating(11.0)), Err("failed"));
     assert_eq!(e.edit_game("nope", rating(1.0)), Err("failed"));
     // Nothing changes: nothing is recorded, also with a cover only the site would accept.
-    let same = Patch { title: Some("Celeste".into()), cover_url: Some("http://old".into()), rating: Some(0.0) };
+    let same = Patch { title: Some("Celeste".into()), cover_url: Some("http://old".into()), rating: Some(Some(0.0)), ..Patch::default() };
     assert_eq!(e.edit_game("g2", same), Ok(()));
     assert!(e.ops.is_empty());
     // 150 KB fits.

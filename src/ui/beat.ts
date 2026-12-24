@@ -160,10 +160,11 @@ export function beatSettings(s: AppState): Node[] {
     return h('label', { class: 'field' }, h('span', {}, label), input);
   };
   const { busy, done, total, error } = s.beat;
-  return [
-    h('p', {}, t('igdb.about')),
+  const steps = [
     h('ol', { class: 'steps' }, h('li', {}, t('igdb.step1')), h('li', {}, t('igdb.step2')), h('li', {}, t('igdb.step3'))),
-    h('div', { class: 'actions' }, button('igdb-help', t('igdb.open'), () => void run(api.openIgdbHelp()), { cls: 'link', icon: icons.external })),
+    button('igdb-help', t('igdb.open'), () => void run(api.openIgdbHelp()), { cls: 'link', icon: icons.external }),
+  ];
+  const form = h('div', { class: 'igdb-keys' },
     field('igdb-id', 'Client ID', 'text', id, v => { keys.id = v; }),
     keep
       ? h('div', { class: 'field' }, h('span', {}, 'Client Secret'), h('div', { class: 'saved-key' }, icon(icons.key), h('span', { class: 'dots', 'aria-hidden': 'true' }, '••••••••'), h('span', {}, t('steam.keySaved')),
@@ -174,15 +175,19 @@ export function beatSettings(s: AppState): Node[] {
     h('div', { class: 'actions' },
       button('igdb-save', t(keys.saving ? 'igdb.saving' : 'igdb.save'), () => void save(id), { cls: s.beat.ready ? '' : 'primary', icon: icons.check, disabled: keys.saving || !id.trim() || (!keep && !keys.secret.trim()) }),
       (saved.hasSecret || !!saved.clientId) && button('igdb-forget', t('igdb.forget'), () => void forget(), { cls: 'ghost', icon: icons.trash, disabled: keys.saving })),
-    ...(s.beat.ready ? [
+    // With the keys saved the steps are out of the way.
+    saved.hasSecret && h('details', { class: 'how', 'data-keep': `how-${s.settings.language}` }, h('summary', { 'data-k': 'igdb-how' }, t('igdb.how')), ...steps));
+  return [
+    h('p', {}, t('igdb.about')),
+    h('div', { class: 'igdb' }, form, !saved.hasSecret && h('div', { class: 'igdb-how' }, h('h3', {}, t('igdb.how')), ...steps)),
+    ...(s.beat.ready ? [h('div', { class: 'igdb-state' },
       h('p', {}, t('igdb.have', { n: s.games.filter(g => g.beat).length, total: s.games.length })),
+      h('progress', { max: String((busy ? total : s.games.length) || 1), value: String(busy ? done : s.games.filter(g => g.beat).length), 'aria-label': busy ? t('igdb.progress', { done, total }) : t('igdb.have', { n: s.games.filter(g => g.beat).length, total: s.games.length }) }),
       busy
         ? h('div', { class: 'beat-progress' },
           h('p', { role: 'status' }, t('igdb.progress', { done, total })),
-          h('progress', { max: String(total || 1), value: String(done), 'aria-label': t('igdb.progress', { done, total }) }),
           button('beat-stop', t('igdb.stop'), () => void run(api.beatStop()), { icon: icons.square }))
         : h('div', { class: 'actions' }, button('beat-all', t('igdb.findAll'), () => void run(api.beatFindAll()), { icon: icons.search, disabled: s.games.every(g => g.beat) })),
-      ...(error && !busy ? [h('p', { class: 'error' }, errorText(error))] : []),
-    ] : []),
+      !!error && !busy && h('p', { class: 'error' }, errorText(error)))] : []),
   ];
 }

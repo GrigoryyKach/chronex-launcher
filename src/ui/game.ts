@@ -1,18 +1,19 @@
 // A game's page: its picture with the one big key that is also the clock, status, facts, file, sessions.
-import { api, now, type GameView, type SessionView, type Status } from '../api.ts';
+import { api, now, type GameDetail, type GameView, type Status } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { clock, date, duration, t, time } from '../i18n.ts';
+import { clock, date, duration, monthName, t } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { beatBlock } from './beat.ts';
 import { art, button, cover } from './bits.ts';
-import { confirmDiscard, editGameDialog, pickStatus } from './dialogs.ts';
-import { gameMore, sessionMenu, sessionMore } from './menus.ts';
+import { confirmDiscard, pickStatus } from './dialogs.ts';
+import { editGame } from './editor.ts';
+import { gameMore } from './menus.ts';
+import { lastNote, statCards } from './sessions.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
 
 export function gameView(g: GameView): HTMLElement {
-  const answer = cached<SessionView[]>(`sessions-${g.id}`, () => api.gameSessions(g.id));
   const gone = g.launch && !g.launch.exists;
   return h('div', { class: 'page game', 'data-scroll': `game-${g.id}` },
     h('div', { class: 'banner' },
@@ -26,8 +27,8 @@ export function gameView(g: GameView): HTMLElement {
             : h('p', { class: 'muted' }, `${duration(g.hours)} · ${g.lastPlayedAt ? t('dash.last', { date: date(g.lastPlayedAt) }) : t('game.never')}`)),
         key(g)))),
     h('div', { class: 'page-col game-cols' },
-      h('div', { class: 'game-main' }, status(g), sessions(answer)),
-      h('aside', {}, facts(g, Array.isArray(answer) ? answer : undefined), beatBlock(g), fileRow(g))));
+      h('div', { class: 'game-main' }, status(g), statCards(g), lastNote(g), history(g)),
+      h('aside', {}, facts(g), beatBlock(g), fileRow(g))));
 }
 
 /** The one big control. While this game is timed, the same place is the clock. */
@@ -59,7 +60,7 @@ function status(g: GameView): HTMLElement {
     h('div', { class: 'block-head' },
       h('h2', {}, t('game.status')),
       h('div', { class: 'actions' },
-        button('edit', t('game.edit'), () => editGameDialog(g), { icon: icons.pencil }),
+        button('edit', t('game.edit'), () => editGame(g), { icon: icons.pencil }),
         h('button', { type: 'button', class: 'btn icon-btn', 'data-k': 'more', 'aria-label': t('menu.more'), title: t('menu.more'), 'aria-haspopup': 'menu', onclick: gameMore(g) }, icon(icons.more)))),
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', {
       type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.current === s),
@@ -72,7 +73,7 @@ function status(g: GameView): HTMLElement {
       g.replaying && h('p', { class: 'hint' }, t('game.pressDone', { year: new Date(now()).getFullYear() }))));
 }
 
-function facts(g: GameView, list: SessionView[] | undefined): HTMLElement {
+function facts(g: GameView): HTMLElement {
   const pair = (label: string, value: string | Node, cls = '') => h('div', {}, h('dt', {}, label), h('dd', { class: cls }, value));
   return h('dl', { class: 'facts' },
     pair(t('game.hours'), duration(g.hours), 'time'),
@@ -81,9 +82,7 @@ function facts(g: GameView, list: SessionView[] | undefined): HTMLElement {
     g.finishedAt !== undefined && pair(t('game.finished'), date(g.finishedAt), 's-DONE'),
     pair(t('game.rating'), g.rating === undefined ? '—' : `${g.rating} / 10`),
     pair(t('game.platforms'), g.platforms.join(', ') || '—'),
-    g.hasPlatinum && pair(t('platinum'), icon(icons.trophy), 'platinum'),
-    pair(t('game.sessions'), list ? String(list.length) : '…'),
-    pair(t('game.average'), list?.length ? duration(list.reduce((n, s) => n + s.hours, 0) / list.length) : '—'));
+    g.hasPlatinum && pair(t('platinum'), icon(icons.trophy), 'platinum'));
 }
 
 function fileRow(g: GameView): HTMLElement {
@@ -103,18 +102,28 @@ function fileRow(g: GameView): HTMLElement {
       button('file-remove', t('file.remove'), () => void run(api.unbindFile(g.id)), { cls: 'link' })));
 }
 
-function sessions(list: SessionView[] | 'error' | undefined): HTMLElement {
-  const all = Array.isArray(list) ? list : [];
-  return h('section', { class: 'sessions' }, h('h2', {}, t('game.sessions')),
-    h('div', { 'aria-live': 'polite' },
-      !list ? h('div', { class: 'skeleton short', 'aria-label': t('sessions.loading') })
-        : list === 'error' ? h('p', { class: 'hint' }, t('sessions.error'))
-          : !all.length ? h('p', { class: 'hint' }, t('sessions.empty'))
-            : h('ul', {}, ...(ui.allSessions ? all : all.slice(0, 10)).map(s => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, false) },
-              h('span', {}, date(s.day)),
-              h('span', { class: 'muted' }, s.startedAt !== undefined && s.endedAt !== undefined ? `${time(s.startedAt)}–${time(s.endedAt)}` : ''),
-              s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
-              h('span', { class: 'num' }, duration(s.hours)),
-              h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s) }, icon(icons.more)))))),
-    all.length > 10 && button('show-all', t(ui.allSessions ? 'sessions.less' : 'sessions.all', { n: all.length }), () => go({ allSessions: !ui.allSessions }), { cls: 'link' }));
+// What was opened or closed by hand; the newest year starts open.
+const toggled = new Set<string>();
+
+function history(g: GameView): HTMLElement {
+  const detail = cached<GameDetail>(`detail-${g.id}`, () => api.gameDetail(g.id));
+  const all = typeof detail === 'object' ? detail.activities : [];
+  const years = [...new Set(all.map(a => a.year))];
+  const edit = () => editGame(g, 'activities');
+  return h('section', { class: 'history' },
+    h('div', { class: 'block-head' }, h('h2', {}, t('history.title')),
+      all.length > 0 && button('history-edit', t('game.edit'), edit, { icon: icons.pencil, cls: 'ghost' })),
+    typeof detail !== 'object' ? h('p', { class: 'hint' }, t(detail === 'error' ? 'err.failed' : 'load.label'))
+      : !all.length && h('p', { class: 'hint' }, t('history.empty'), ' ', button('history-add', t('history.add'), edit, { cls: 'link' })),
+    ...years.map((year, i) => {
+      const key = `${g.id}-${year}`, shown = (i === 0) !== toggled.has(key);
+      return h('div', { class: 'year', 'data-k': `year-${year}` },
+        h('button', { type: 'button', class: 'year-head', 'data-k': `year-open-${year}`, 'aria-expanded': String(shown), onclick: () => { if (!toggled.delete(key)) toggled.add(key); go({}); } },
+          icon(shown ? icons.chevron : icons.chevronRight), h('span', {}, year)),
+        shown && h('ul', {}, ...all.filter(a => a.year === year).sort((a, b) => b.month - a.month).map(a => h('li', { 'data-k': `act-${a.id}` },
+          h('span', {}, monthName(a.month)),
+          h('span', { class: `s-${a.status}` }, t(`status.${a.status}`)),
+          h('span', { class: 'muted' }, a.platforms.join(', ')),
+          a.hasPlatinum ? h('span', { class: 'platinum', role: 'img', title: t('platinum'), 'aria-label': t('platinum') }, icon(icons.trophy)) : h('span', {})))));
+    }));
 }

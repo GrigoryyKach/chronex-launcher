@@ -7,11 +7,13 @@
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
 //      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
+//      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
+//      Pictures: ?covers=mix (some games have none, some have one that does not open).
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, ActivityView, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -83,6 +85,8 @@ add('g3', 0, 13, 5, 70);
 add('g1', 0, 18, 20, 95, { pending: true });
 sessions.push({ id: 'untimed', gameId: 'g2', hours: 1.5, day: at(0, 0), pending: false });
 
+for (let i = 0; i < Number(params.get('many') ?? 0); i++) add('g1', 800 + Math.floor(i / 2), 10 + (i % 2) * 8, 0, 30 + (i % 90), { id: `old${i}` });
+
 if (scene === 'one') games = games.slice(0, 1);
 if (scene === 'many') games = Array.from({ length: 564 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title}: ${['Definitive Edition', 'The Long Way Back to the Lighthouse', 'Remastered'][i % 3]} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
@@ -100,6 +104,26 @@ function recount(): void {
   }
 }
 recount();
+
+// Notes: on every fifth session of the first games, one of them long.
+if (params.get('notes') !== 'none') history.filter(s => s.gameId === 'g1' || s.gameId === 'g2').sort((a, b) => b.day - a.day).forEach((s, i) => {
+  if (i % 5 === 1) s.note = i === 1 ? 'Reached the lighthouse. The boss on the stairs wants patience: wait for the third swing, then go. The key is under the second floor, behind the crates.' : 'A short evening, two side quests.';
+});
+
+// Months of play by hand, as the site keeps them.
+const activities = new Map<string, ActivityView[]>();
+const prices = new Map<string, number>();
+function activitiesOf(gameId: string): ActivityView[] {
+  if (!activities.has(gameId)) {
+    const g = find(gameId), year = new Date(now()).getFullYear();
+    activities.set(gameId, gameId === 'g4' ? [] : [
+      { id: `${gameId}-a`, year, month: new Date(now()).getMonth() + 1, status: g.current, platforms: ['PC'], hasPlatinum: false },
+      { id: `${gameId}-b`, year: year - 1, month: 11, status: 'PLAYING', platforms: ['PC', 'Steam Deck'], hasPlatinum: g.hasPlatinum },
+      { id: `${gameId}-c`, year: year - 1, month: 3, status: 'PLANS', platforms: ['My Handheld'], hasPlatinum: false },
+    ]);
+  }
+  return activities.get(gameId)!;
+}
 
 function sumBy(list: SessionView[]): GameHours[] {
   const by = new Map<string, number>();
@@ -214,7 +238,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.1', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.2', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -225,7 +249,7 @@ const state: AppState = {
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
+  settings: { notePrompt: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };
@@ -263,6 +287,7 @@ function steamGames(): SteamItem[] {
 }
 
 // Time to beat: all three, one, searched in vain, not searched, played past the last mark; the rest as they come.
+if (params.get('covers') === 'mix') for (const [i, g] of games.entries()) if (i % 3 !== 1) g.coverUrl = i % 3 ? 'data:image/png;base64,AAAA' : '';
 const beatMode = params.get('beat');
 const times = (igdbId: number, name: string, year: number, main?: number, extra?: number, full?: number): Beat =>
   ({ igdbId, name, year, main, extra, full, manual: false, updatedAt: 0 });
@@ -273,6 +298,8 @@ for (const [i, g] of games.entries()) {
 let igdb: IgdbAccount = beatMode === 'nokeys' ? { clientId: '', hasSecret: false } : { clientId: 'demo0client0id', hasSecret: true };
 state.beat = { ready: igdb.hasSecret, busy: beatMode === 'busy', done: beatMode === 'busy' ? 37 : 0, total: beatMode === 'busy' ? 120 : 0, found: 0 };
 let beatRun = 0;
+
+if (params.has('ask')) state.askNote = { sessionId: history[0].id, gameId: history[0].gameId, day: history[0].day, hours: history[0].hours };
 
 const commands: Record<string, (a: any) => unknown> = {
   ...recapCommands(() => history, () => state.games, now),
@@ -362,17 +389,51 @@ const commands: Record<string, (a: any) => unknown> = {
     if (scene === 'loadfail' && calls.length === 1) throw 'failed';
     return structuredClone(state);
   },
+  game_detail: ({ gameId }) => {
+    const g = find(gameId);
+    return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: prices.get(gameId) ?? 20, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
+      activities: [...activitiesOf(gameId)].sort((a, b) => b.year - a.year || b.month - a.month) });
+  },
+  game_stats: ({ gameId }) => {
+    const own = history.filter(s => s.gameId === gameId), today = midnight(now()), monday = at((new Date(now()).getDay() + 6) % 7, 0);
+    const sum = (from: number, to = Infinity) => own.filter(s => s.day >= from && s.day < to).reduce((n, s) => n + s.hours, 0);
+    return { today: sum(today), yesterday: sum(at(1, 0), today), week: sum(monday), lastWeek: sum(monday - 7 * 24 * HOUR, monday), average: own.length ? own.reduce((n, s) => n + s.hours, 0) / own.length : 0, sessions: own.length };
+  },
+  set_note: ({ sessionId, text }) => {
+    if (text.length > 1000) throw 'note';
+    const s = history.find(x => x.id === sessionId)!;
+    s.note = text.trim() || undefined;
+    delete state.askNote;
+  },
+  note_asked: () => { delete state.askNote; },
   game_sessions: ({ gameId }) => history.filter(s => s.gameId === gameId).sort(newest),
   dashboard,
   day_games: ({ day }) => sumBy(history.filter(s => s.day === day)),
-  edit_game: ({ gameId, patch }) => {
+  edit_game: ({ gameId, patch }: { gameId: string; patch: GamePatch }) => {
     const g = find(gameId);
+    if (params.get('edit')) throw params.get('edit'); // ?edit=<code>: the core refuses with it
     if (patch.title !== undefined) {
-      if (state.games.some(o => o !== g && o.title.toLowerCase() === patch.title.toLowerCase())) throw 'duplicate';
+      if (!patch.title) throw 'title';
+      if (state.games.some(o => o !== g && o.title.toLowerCase() === patch.title!.toLowerCase())) throw 'duplicate';
       g.title = patch.title;
     }
+    if (patch.steamAppId !== undefined && !/^\d{0,12}$/.test(patch.steamAppId)) throw 'app_id';
+    if (patch.price !== undefined && patch.price < 0) throw 'price';
+    if (patch.hours !== undefined && !(patch.hours >= 0 && patch.hours <= 100_000)) throw 'hours';
+    if (patch.activities) {
+      if (!patch.activitiesFrom) throw 'failed';
+      if (new Set(patch.activities.map(a => `${a.year}-${a.month}`)).size !== patch.activities.length) throw 'month_twice';
+      activities.set(gameId, structuredClone(patch.activities));
+      g.hasPlatinum = patch.activities.some(a => a.hasPlatinum);
+    }
     if (patch.coverUrl !== undefined) g.coverUrl = patch.coverUrl;
+    if (patch.steamAppId !== undefined) g.steamAppId = patch.steamAppId || undefined;
+    if (patch.price !== undefined) prices.set(gameId, patch.price);
+    if (patch.hours !== undefined) g.hours = patch.hours;
     if (patch.rating !== undefined) g.rating = patch.rating || undefined;
+    if (patch.firstLaunchAt !== undefined) g.firstLaunchAt = patch.firstLaunchAt ?? undefined;
+    if (patch.finishedAt !== undefined) g.finishedAt = patch.finishedAt ?? undefined;
+    if (patch.lastPlayedAt !== undefined) g.lastPlayedAt = patch.lastPlayedAt ?? undefined;
   },
   delete_session: ({ sessionId }) => {
     history = history.filter(s => s.id !== sessionId);
@@ -414,6 +475,7 @@ const commands: Record<string, (a: any) => unknown> = {
     const hours = (now() - t.startedAt) / HOUR;
     history = [...history, { id: `n${now()}`, gameId: t.gameId, hours, day: midnight(now()), startedAt: t.startedAt, endedAt: now(), pending: true }];
     state.timer = null;
+    if (state.settings.notePrompt) state.askNote = { sessionId: history.at(-1)!.id, gameId: t.gameId, day: midnight(now()), hours };
     recount();
     notify({ code: 'session_saved', params: { title: find(t.gameId).title, hours, xp: Math.round(raw(hours) / (1 + 0.55 * (level().level - 1))) } });
   },
@@ -444,7 +506,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

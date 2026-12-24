@@ -50,7 +50,7 @@ const sample = (id: string) => h('span', { class: 'theme-window', 'data-theme': 
 /** `full`: the integrations tab is on screen, so its long lists are built too. */
 function items(s: AppState, full: boolean): Item[] {
   const set = (patch: Partial<Settings>) => void run(api.setSettings({ ...s.settings, ...patch }));
-  const toggle = (k: string, key: 'closeToTray' | 'hideOnPlay', text: string) => h('label', { class: 'check' },
+  const toggle = (k: string, key: 'closeToTray' | 'hideOnPlay' | 'notePrompt', text: string) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', 'data-k': k, checked: s.settings[key], onchange: (e: Event) => set({ [key]: (e.target as HTMLInputElement).checked }) }),
     h('span', {}, text));
   const radio = (value: Settings['whenPlaying']) => h('label', { class: 'check' },
@@ -67,6 +67,7 @@ function items(s: AppState, full: boolean): Item[] {
         ...([['USD', 'USD $'], ['UAH', 'UAH ₴'], ['EUR', 'EUR €']] as const).map(([v, name]) => h('option', { value: v, selected: s.currency === v }, name))),
       h('p', { class: 'muted' }, t('set.currencyText'))] },
     { tab: 'general', find: 'find.tray', title: t('set.window'), body: [toggle('close-to-tray', 'closeToTray', t('set.closeToTray'))] },
+    { tab: 'games', find: 'find.notes', title: t('set.notes'), body: [toggle('note-prompt', 'notePrompt', t('set.notePrompt'))] },
     { tab: 'games', find: 'find.games', title: t('set.hide'), body: [
       toggle('hide-on-play', 'hideOnPlay', t('set.hideOnPlay')),
       s.settings.hideOnPlay && h('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('set.hideWhere') }, radio('tray'), radio('minimize'))] },
@@ -143,7 +144,10 @@ export function settingsView(): HTMLElement {
   const words = ui.find.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const full = !words.length && tab === 'integrations';
   const all = items(s, full);
-  const row = (item: Item, level: 'h2' | 'h3') => h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
+  // A service's page needs no label beside it: the tab above already names it. The search keeps the labels.
+  const row = (item: Item, level: 'h2' | 'h3') => item.service && level === 'h2'
+    ? h('section', { class: 'row bare', 'aria-label': item.title }, h('div', { class: 'row-body' }, ...item.body))
+    : h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
 
   let content: Node[];
   if (!words.length) content = [h('h1', {}, name(tab)), ...(tab === 'integrations' ? [serviceTabs(s)] : []),

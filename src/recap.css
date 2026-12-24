@@ -79,9 +79,7 @@ dialog.recap::backdrop { background: var(--void); }
 
 /* a cover, or the program's mark in its place */
 .rc-cover { position: relative; display: grid; place-items: center; flex: none; width: clamp(56px, calc(var(--u) * 8), 140px); aspect-ratio: 2 / 3; overflow: clip; border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 10px 30px var(--scrim); }
-.rc-cover svg { width: 56%; height: auto; rotate: -12deg; fill: var(--ink-2); opacity: 0.55; }
 .rc-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.rc-cover-name { position: absolute; inset: auto 3px 4px; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--ink); font-size: clamp(9px, calc(var(--u) * 0.95), 15px); line-height: 1.2; }
 .rc-cover.small { width: clamp(44px, calc(var(--u) * 5.5), 100px); }
 
 .rc-yearbox { position: relative; }

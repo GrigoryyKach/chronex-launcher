@@ -3,7 +3,9 @@ import { api, clipboard, type GameView, type SessionView, type Status } from '..
 import { icons } from '../icons.ts';
 import { t } from '../i18n.ts';
 import { chooseFile, openGame, run, ui } from '../store.ts';
-import { confirmDeleteGame, confirmDeleteSession, editGameDialog, pickStatus } from './dialogs.ts';
+import { confirmDeleteGame, confirmDeleteSession, pickStatus } from './dialogs.ts';
+import { editGame } from './editor.ts';
+import { noteDialog } from './sessions.ts';
 import { asContextMenu, closeMenu, openMenu, type Item } from './menu.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
@@ -26,7 +28,7 @@ function gameItems(g: GameView): Item[] {
       run: () => pickStatus(g, s),
     })),
     'sep',
-    { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGameDialog(g) },
+    { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGame(g) },
     { k: 'menu-delete', label: t('menu.deleteGame'), icon: icons.trash, danger: true, disabled: mine, run: () => void confirmDeleteGame(g) },
   ];
 }
@@ -51,6 +53,7 @@ export const gameMore = (g: GameView) => (e: Event) => openMenu(gameItems(g), g.
 function sessionItems(s: SessionView, withOpen: boolean): Item[] {
   return [
     ...(withOpen ? [{ k: 'menu-open', label: t('menu.open'), icon: icons.open, run: () => openGame(s.gameId) }, 'sep' as const] : []),
+    { k: 'menu-note', label: t(s.note ? 'note.edit' : 'note.add'), icon: icons.note, run: () => noteDialog(s) },
     { k: 'menu-delete-session', label: t('menu.deleteSession'), icon: icons.trash, danger: true, run: () => confirmDeleteSession(s) },
   ];
 }

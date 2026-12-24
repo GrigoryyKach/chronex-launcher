@@ -21,6 +21,7 @@ pub mod launch;
 pub mod level;
 pub mod library;
 pub mod procs;
+pub mod recap;
 pub mod secret;
 mod shell;
 pub mod stats;

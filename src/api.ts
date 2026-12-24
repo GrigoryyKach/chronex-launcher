@@ -31,7 +31,17 @@ export interface SessionView {
   day: number;
   startedAt?: number; endedAt?: number;
   pending: boolean;
+  note?: string;
 }
+export interface ActivityView { id: string; year: number; month: number; status: Status; platforms: string[]; lastPlayedAt?: number; hasPlatinum: boolean }
+export interface GameDetail { // what GameView does not have
+  id: string; title: string; coverUrl: string; steamAppId: string;
+  price: number; rating?: number; hours: number;
+  firstLaunchAt?: number; finishedAt?: number; lastPlayedAt?: number;
+  activities: ActivityView[]; // newest first
+}
+export interface GameStats { today: number; yesterday: number; week: number; lastWeek: number; average: number; sessions: number }
+export interface AskNote { sessionId: string; gameId: string; day: number; hours: number }
 export interface TimerView { gameId: string; startedAt: number; watching: boolean; phase: 'waiting' | 'running' }
 export interface SyncView {
   configured: boolean;
@@ -44,6 +54,7 @@ export interface Settings {
   language: 'en' | 'ru' | 'uk'; closeToTray: boolean;
   hideOnPlay: boolean; whenPlaying: 'tray' | 'minimize'; // where to, when hideOnPlay
   theme: string; // one of THEMES
+  notePrompt: boolean; // ask for a note after a session
 }
 export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
 export type Currency = 'USD' | 'UAH' | 'EUR';
@@ -61,6 +72,7 @@ export interface AppState {
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
   beat: BeatState;
+  askNote?: AskNote; // a session just written whose note is to be asked for
   level: LevelView;
   achievements: { earned: number; total: number; fresh: Achievement[] };
   streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
@@ -113,7 +125,13 @@ export interface Recap {
   mostHoursDay: DayTotal | null;
   clock: { hours: number[]; percents: number[]; top: number | null }; // night, morning, day, evening
 }
-export interface GamePatch { title?: string; coverUrl?: string; rating?: number }
+export interface GamePatch { // only what changed; null clears
+  title?: string; coverUrl?: string; rating?: number | null;
+  steamAppId?: string; price?: number; hours?: number;
+  firstLaunchAt?: number | null; finishedAt?: number | null; lastPlayedAt?: number | null;
+  activities?: ActivityView[]; // the whole list wanted; a new row gets a new id
+  activitiesFrom?: ActivityView[]; // the list the editor opened with, sent along with `activities`
+}
 export interface Picked { token: string; launch: LaunchView; suggestedTitle: string; steamAppId?: string }
 export interface Notice { code: string; params?: Record<string, string | number> }
 
@@ -206,4 +224,8 @@ export const api = {
   recap: (year: number) => call<Recap>('recap', { year }),
   saveRecap: (year: number, png: string) => call<string>('save_recap', { year, png }),
   coverImage: (gameId: string) => call<string | null>('cover_image', { gameId }),
+  gameDetail: (gameId: string) => call<GameDetail>('game_detail', { gameId }),
+  gameStats: (gameId: string) => call<GameStats>('game_stats', { gameId }),
+  setNote: (sessionId: string, text: string) => call('set_note', { sessionId, text }),
+  noteAsked: () => call('note_asked'),
 };

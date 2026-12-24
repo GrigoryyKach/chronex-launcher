@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.1. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.2. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
 
@@ -82,10 +82,22 @@ in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the str
 
 ## Steam import and the backup file
 
-Settings, Integrations, the Steam page. Enter your Steam ID and a Web API key (the links there lead to both); the key is kept
+Settings, Integrations, the Steam page. Enter your Steam ID and a Web API key, side by side (the links there lead to both); the key is kept
 encrypted on this computer and is sent to Steam only. The list shows the games whose hours differ and the new ones,
-32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist. Profile
+32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist (a window of its own). Profile
 privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
+
+## A game's page, notes and the editor
+
+The page has four cards (today, this week, the average session and the number of sessions), the last note and the
+history by year. The fourth card opens a window with every session by month, where one can be deleted or given a note
+(up to 1000 characters). Session notes can also be added from the right-click menu of a session anywhere. Asking for a
+note after a session is off by default (Settings, Games and timer).
+
+Edit opens the game editor: General (title, cover, Steam App ID, price), Progress (hours, rating, dates) and Activities
+(years and months with status, platforms, last played and platinum). Only what was changed is written.
+
+A game without a picture, or with one that does not open, shows the tilted Chronex mark.
 
 ## Time to beat
 
@@ -154,9 +166,9 @@ The website writes `chronex-backup.json` as a whole, so the launcher never sends
 
 ### Edits of a game
 
-Status, title, cover and rating are written field by field into the freshly downloaded file. A field changed on
+The fields of the editor and the status are written field by field into the freshly downloaded file. A field changed on
 the website after you changed it here keeps the website's value. A status is that of the current month, as on the
-website; past months are never rewritten. A game finished in an earlier month stays Done for the website: Playing
+website; the status buttons never rewrite past months (the editor's Activities tab does). A game finished in an earlier month stays Done for the website: Playing
 starts a new playthrough, Done counts it as finished again this month (its first finish date stays), Dropped gives
 the new playthrough up, and Plans is not offered. An edit of a
 game deleted on the website is dropped. Once sent, an edit is forgotten: if the website later saves its own copy

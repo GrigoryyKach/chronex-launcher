@@ -22,28 +22,51 @@ export function select(attrs: Record<string, unknown>, ...options: HTMLOptionEle
 export const statusText = (g: GameView) => (g.replaying ? t('status.replaying') : g.status === 'DONE' && g.doneCount > 1 ? `${t('status.DONE')} ×${g.doneCount}` : t(`status.${g.status}`));
 export const statusClass = (g: GameView) => `s-${g.replaying ? 'PLAYING' : g.status}`;
 
-/** The cover, or a flat tile with the title when there is none or it fails to load. */
-export function cover(g: GameView): HTMLElement {
-  const box = h('span', { class: 'cover', 'data-keep': `${g.coverUrl} ${g.title}` }, h('span', { class: 'cover-title', 'aria-hidden': 'true' }, g.title));
-  if (g.coverUrl) {
-    const img = h('img', { src: g.coverUrl, alt: '', loading: 'lazy', draggable: 'false' });
-    img.addEventListener('error', () => img.remove());
-    box.append(img);
-  }
+/** The Chronex mark's outline (site app/icon.svg), in a 32×32 box. */
+export const MARK = 'M16 10.8036L12.4444 7.248V0H19.5556V7.248L16 10.8036ZM24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556H24.752ZM0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556H0ZM12.4444 32V24.752L16 21.1964L19.5556 24.752V32H12.4444ZM16 8.26667L17.7778 6.48889V1.77778H14.2222V6.48889L16 8.26667ZM14.2222 30.2222H17.7778V25.5111L16 23.7333L14.2222 25.5111V30.2222ZM25.5111 17.7778H30.2222V14.2222H25.5111L23.7333 16L25.5111 17.7778Z';
+
+/**
+ * What stands for a picture that is missing or does not open: the mark, quiet and a little tilted, filling its
+ * positioned parent. Give a title only where it is written nowhere near.
+ */
+export function blankCover(title?: string): HTMLElement {
+  const box = h('span', { class: 'blank', 'aria-hidden': 'true' });
+  box.innerHTML = `<svg viewBox="0 0 32 32"><path d="${MARK}"/></svg>`;
+  if (title) box.append(h('span', { class: 'blank-title' }, title));
   return box;
 }
 
-/** Picture behind a game: Steam's wide art, else the cover dimmed, else nothing (a flat panel). */
+// Addresses that did not open are not asked for again on each redraw; a new one is, and all are once back online.
+const broken = new Set<string>();
+addEventListener('online', () => broken.clear());
+
+/** An image that removes itself when it cannot be shown, or null if that is already known. */
+export function picture(src: string, attrs: Record<string, unknown> = {}, onfail = () => {}): HTMLImageElement | null {
+  if (!src || broken.has(src)) return null;
+  const img = h('img', { alt: '', draggable: 'false', ...attrs, src });
+  img.addEventListener('error', () => { broken.add(src); img.remove(); onfail(); });
+  return img;
+}
+
+/** The cover, over the blank tile that shows when there is none. */
+export function cover(g: GameView, titled = false): HTMLElement {
+  const box = h('span', { class: 'cover', 'data-keep': `${g.coverUrl} ${g.title}` }, blankCover(titled ? g.title : undefined));
+  const img = picture(g.coverUrl, { loading: 'lazy' });
+  if (img) box.append(img);
+  return box;
+}
+
+/** Picture behind a game: Steam's wide art, else the cover dimmed, else the blank tile. */
 export function art(g: GameView): HTMLElement {
   const box = h('div', { class: 'art', 'aria-hidden': 'true', 'data-keep': `${g.id} ${g.steamAppId} ${g.coverUrl}` });
   const hero = g.steamAppId && /^\d+$/.test(g.steamAppId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamAppId}/library_hero.jpg` : '';
-  const sources = [{ src: hero, cls: 'hero' }, { src: g.coverUrl, cls: 'dim' }].filter(s => s.src);
-  const next = () => {
+  const sources = [{ src: hero, cls: 'hero' }, { src: g.coverUrl, cls: 'dim' }];
+  const next = (): void => {
     const source = sources.shift();
-    if (!source) return;
-    const img = h('img', { src: source.src, class: source.cls, alt: '', draggable: 'false' });
-    img.addEventListener('error', () => { img.remove(); next(); });
-    box.append(img);
+    if (!source) return void box.append(blankCover());
+    const img = picture(source.src, { class: source.cls }, next);
+    if (img) box.append(img);
+    else next();
   };
   next();
   return box;

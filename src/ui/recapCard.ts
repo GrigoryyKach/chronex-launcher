@@ -2,7 +2,8 @@
 import { api, type Recap } from '../api.ts';
 import { duration, hoursShort, t } from '../i18n.ts';
 import { fontsReady } from './fx.ts';
-import { MARK, monthName, PERIOD_COLORS, PERIODS } from './recapScenes.ts';
+import { MARK } from './bits.ts';
+import { monthName, PERIOD_COLORS, PERIODS } from './recapScenes.ts';
 
 const W = 1080, H = 1350, SCALE = 1.5, PAD = 72, INNER = W - PAD * 2;
 const HERO_Y = 150, STATS_H = 116, FACTS_H = 70, LABEL_H = 48, ROW_H = 60, MIN_GAP = 40;

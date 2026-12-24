@@ -6,7 +6,8 @@ use crate::auth::{Account, Auth, Endpoints, TokenError};
 use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
-use crate::engine::{Engine, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
+use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
+use crate::recap::{self, GameStats, Recap, RecapYear};
 use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
@@ -127,6 +128,8 @@ struct StateView {
     sync: SyncView,
     settings: Settings,
     beat: BeatView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ask_note: Option<AskNote>,
 }
 
 fn state_view(app: &App) -> StateView {
@@ -160,6 +163,7 @@ fn state_view(app: &App) -> StateView {
             missing: engine.missing(),
         },
         settings: engine.settings.clone(),
+        ask_note: engine.ask_note.clone(),
         beat: {
             let search = app.beat.lock().unwrap();
             BeatView { ready: app.igdb.ready(), busy: search.busy, done: search.done, total: search.total, found: search.found, error: search.error }
@@ -932,6 +936,48 @@ async fn edit_game(handle: AppHandle, game_id: String, patch: Patch) -> CmdResul
 }
 
 #[tauri::command]
+async fn game_detail(app: State<'_, App>, game_id: String) -> CmdResult<GameDetail> {
+    app.engine.lock().unwrap().game_detail(&game_id)
+}
+
+#[tauri::command]
+async fn set_note(handle: AppHandle, session_id: String, text: String) -> CmdResult {
+    with(&handle, |e| e.set_note(&session_id, &text))
+}
+
+#[tauri::command]
+async fn note_asked(handle: AppHandle) -> CmdResult {
+    with(&handle, |e| {
+        e.ask_note = None;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+async fn game_stats(app: State<'_, App>, game_id: String) -> CmdResult<GameStats> {
+    Ok(app.engine.lock().unwrap().game_stats(&game_id))
+}
+
+#[tauri::command]
+async fn recap_years(app: State<'_, App>) -> CmdResult<Vec<RecapYear>> {
+    Ok(app.engine.lock().unwrap().recap_years())
+}
+
+#[tauri::command]
+async fn recap(app: State<'_, App>, year: i32) -> CmdResult<Recap> {
+    Ok(app.engine.lock().unwrap().recap(year))
+}
+
+#[tauri::command]
+async fn cover_image(app: State<'_, App>, game_id: String) -> CmdResult<Option<String>> {
+    let url = recap::cover_of(&app.engine.lock().unwrap().merged(), &game_id);
+    Ok(match url {
+        Some(url) => recap::cover_data(&url).await,
+        None => None,
+    })
+}
+
+#[tauri::command]
 async fn set_status(handle: AppHandle, game_id: String, status: String) -> CmdResult {
     with(&handle, |e| e.set_status(&game_id, &status))
 }
@@ -1134,15 +1180,30 @@ async fn clear_blocklist(handle: AppHandle) -> CmdResult {
 
 #[tauri::command]
 async fn export_backup(app: State<'_, App>) -> CmdResult<String> {
-    // A test copy keeps its files to itself.
-    let folder = match std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").filter(|v| !v.is_empty()) {
+    let path = app.engine.lock().unwrap().export_backup(&downloads()?).map_err(|_| "failed")?;
+    Ok(saved(&app, path))
+}
+
+#[tauri::command]
+async fn save_recap(app: State<'_, App>, year: i32, png: String) -> CmdResult<String> {
+    let bytes = recap::png(&png).ok_or("failed")?;
+    let path = write_new(&downloads()?, &format!("chronex-year-{year}"), "png", &bytes).map_err(|_| "failed")?;
+    Ok(saved(&app, path))
+}
+
+/// The user's Downloads; a test copy keeps its files to itself.
+fn downloads() -> CmdResult<std::path::PathBuf> {
+    Ok(match std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").filter(|v| !v.is_empty()) {
         Some(_) => data::data_dir().join("downloads"),
         None => dirs::download_dir().or_else(dirs::home_dir).ok_or("failed")?,
-    };
-    let path = app.engine.lock().unwrap().export_backup(&folder).map_err(|_| "failed")?;
+    })
+}
+
+/// Remembers the file for `reveal_backup` and returns its name.
+fn saved(app: &App, path: std::path::PathBuf) -> String {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     *app.saved_backup.lock().unwrap() = Some(path);
-    Ok(name)
+    name
 }
 
 #[tauri::command]
@@ -1193,7 +1254,7 @@ pub fn run() {
             open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
             delete_session, delete_game, level_seen,
             achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
-            export_backup, reveal_backup, open_steam_help,
+            export_backup, reveal_backup, game_detail, set_note, note_asked, game_stats, recap_years, recap, cover_image, save_recap, open_steam_help,
             igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb
         ])
         .setup(|tauri_app| {

@@ -6,7 +6,7 @@ import { dayOf, duration, hoursShort, lang, t, type Key } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import type { Screen } from '../recap.ts';
 import type { Sound } from '../sound.ts';
-import { button } from './bits.ts';
+import { blankCover, button, picture } from './bits.ts';
 import { animate, burst, calm, spread } from './fx.ts';
 
 export interface Stage {
@@ -36,8 +36,6 @@ export const PERIOD_COLORS = ['#6366f1', '#f5c518', '#22c55e', '#f97316'];
 const PERIOD_ICONS = [icons.moon, icons.sunrise, icons.sun, icons.sunset];
 /** Everything else is a console or a handheld. */
 const platformIcon = (name: string) => ({ PC: icons.monitor, Mobile: icons.smartphone, VR: icons.goggles } as Record<string, string>)[name] ?? icons.gamepad;
-/** The program's mark (the one in the header), 32×32. */
-export const MARK = 'M16 10.8036L12.4444 7.248V0H19.5556V7.248L16 10.8036ZM24.752 19.5556L21.1964 16L24.752 12.4444H32V19.5556H24.752ZM0 19.5556V12.4444H7.248L10.8036 16L7.248 19.5556H0ZM12.4444 32V24.752L16 21.1964L19.5556 24.752V32H12.4444ZM16 8.26667L17.7778 6.48889V1.77778H14.2222V6.48889L16 8.26667ZM14.2222 30.2222H17.7778V25.5111L16 23.7333L14.2222 25.5111V30.2222ZM25.5111 17.7778H30.2222V14.2222H25.5111L23.7333 16L25.5111 17.7778Z';
 
 /** A sentence with its values picked out: `{game}` becomes a highlighted span. */
 function rich(key: Key, values: Record<string, string>): HTMLElement {
@@ -70,20 +68,11 @@ function count(value: number, text: (n: number) => string, delay: number, ms = 9
 
 const whole = (n: number) => figure(Math.round(n));
 
-/**
- * A game's cover; without one, or when it does not load, the program's mark, tilted and grey.
- * `named` adds the title, for the places where it is not written beside.
- * (The one placeholder of this window: the program-wide one can take its place.)
- */
+/** A game's cover over the program's blank tile; `named` adds the title, for the places where it is not written beside. */
 export function tile(game: { title: string; coverUrl: string }, cls = '', named = false): HTMLElement {
-  const box = h('span', { class: `rc-cover ${cls}`, 'aria-hidden': 'true' });
-  box.innerHTML = `<svg viewBox="0 0 32 32"><path d="${MARK}"/></svg>`;
-  if (named) box.append(h('span', { class: 'rc-cover-name' }, game.title));
-  if (game.coverUrl) {
-    const img = h('img', { src: game.coverUrl, alt: '', draggable: 'false' });
-    img.addEventListener('error', () => img.remove());
-    box.append(img);
-  }
+  const box = h('span', { class: `rc-cover ${cls}`, 'aria-hidden': 'true' }, blankCover(named ? game.title : undefined));
+  const img = picture(game.coverUrl);
+  if (img) box.append(img);
   return box;
 }
 

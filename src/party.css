@@ -119,7 +119,6 @@ dialog.roll::backdrop, dialog.levelup::backdrop, dialog.finish::backdrop { backg
 .card-front { display: grid; place-items: center; background: var(--panel-hi); box-shadow: 0 16px 48px #000000a6, 0 0 40px color-mix(in srgb, var(--mark-b) 35%, transparent); }
 .card-front::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 3px; background: linear-gradient(140deg, var(--mark-a), var(--mark-b) 35%, #ffffffd9 50%, var(--time-ink) 65%, var(--mark-a)); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .card-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.card-blank { padding: var(--space-4); text-align: center; font: 600 var(--text-xl)/1.25 var(--font-display); overflow-wrap: anywhere; }
 .shine { position: absolute; top: 0; bottom: 0; left: 0; width: 45%; transform: translateX(-160%); background: linear-gradient(90deg, transparent, #ffffff99, transparent); pointer-events: none; }
 .card-front > .pack-glare { opacity: 0.7; }
 .roll-flash { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -380px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, #ffffff, color-mix(in srgb, var(--time-ink) 60%, transparent) 30%, color-mix(in srgb, var(--mark-b) 25%, transparent) 55%, transparent); pointer-events: none; }
