@@ -340,6 +340,7 @@ fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
     builder = builder.focused(focus);
     if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
         builder = builder.data_directory(data::data_dir().join("webview"));
+        builder = builder.focused(false); // a test run never takes the keyboard from the person at the screen
     }
     if let Some(b) = data::read_json::<Bounds>(&bounds_file()).ok().flatten() {
         // Only where the title bar is still on a connected display.
