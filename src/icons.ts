@@ -45,6 +45,8 @@ import bookOpen from 'lucide-static/icons/book-open.svg?raw';
 import layers from 'lucide-static/icons/layers.svg?raw';
 import wallet from 'lucide-static/icons/wallet.svg?raw';
 import clock4 from 'lucide-static/icons/clock-4.svg?raw';
+import clock from 'lucide-static/icons/clock.svg?raw';
+import rocket from 'lucide-static/icons/rocket.svg?raw';
 import listChecks from 'lucide-static/icons/list-checks.svg?raw';
 import moon from 'lucide-static/icons/moon.svg?raw';
 import circleCheck from 'lucide-static/icons/circle-check-big.svg?raw';
@@ -78,5 +80,5 @@ export const icons = {
   sparkles, sunrise, sun, sunset, monitor, gamepad, smartphone, goggles,
   bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, palette, info, note, notePlus, calendar, plug, download, ban, key,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
-  drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart,
+  drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart, clock, rocket,
 };

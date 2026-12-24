@@ -267,7 +267,14 @@ dialog.scan-window[open] { display: flex; flex-direction: column; }
 .row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-detail { font-size: var(--text-xs); color: var(--ink-2); }
 .row-value { color: var(--time-ink); }
-.memories .row-value { color: var(--ink-2); }
+.otd-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: 2px; }
+/* blue, green, violet: the three that no theme repaints */
+.otd-tag { --tag: var(--rare); display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--tag) 45%, transparent); border-radius: var(--radius-s); background: color-mix(in srgb, var(--tag) 12%, transparent); color: var(--tag); white-space: nowrap; }
+.otd-tag.firstFinish { --tag: var(--done); }
+.otd-tag.lastPlayed { --tag: var(--epic); }
+.otd-tag .ico svg { width: 12px; height: 12px; }
+dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidden; }
+.otd-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 .meter { display: block; height: 4px; margin-top: 3px; }
 .meter > span { display: block; height: 100%; border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--time); }
 .choice { display: flex; gap: var(--space-1); }

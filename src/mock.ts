@@ -91,6 +91,8 @@ for (let i = 0; i < Number(params.get('many') ?? 0); i++) add('g1', 800 + Math.f
 
 const lib = Number(params.get('lib') ?? 0);
 if (lib) games = Array.from({ length: lib }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title} ${i + 1}`, games[i % 12].status, { platforms: [['PC'], ['PS5'], ['PC', 'Steam Deck'], ['Nintendo Switch']][i % 4] }));
+// ?otd=N: N games have an anniversary today.
+for (let i = games.length; i < Number(params.get('otd') ?? 0); i++) games.push(game(i + 1, `${games[i % 12].title} ${i + 1}`, games[i % 12].status));
 if (scene === 'one') games = games.slice(0, 1);
 if (scene === 'many') games = Array.from({ length: 564 }, (_, i) => i < 12 ? games[i] : game(i + 1, `${games[i % 12].title}: ${['Definitive Edition', 'The Long Way Back to the Lighthouse', 'Remastered'][i % 3]} ${Math.floor(i / 12) + 1}`, games[i % 12].status));
 if (scene === 'long') games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
@@ -173,9 +175,20 @@ function dashboard(): Dashboard {
     mostPlayed: { all: sumBy(history).slice(0, 5), year: sumBy(history.filter(s => s.day >= january)).slice(0, 5) },
     recent: [...history].sort(newest).slice(0, 5),
     hoursOfDay,
-    onThisDay: history.length && games.length > 8 ? [{ gameId: 'g8', event: 'firstLaunch', year: year - 2 }, { gameId: 'g5', event: 'firstFinish', year: year - 1 }] : [],
+    onThisDay: anniversaries(year),
   };
 }
+
+/** As the core gives them: one entry a game, the latest year first, then by title. */
+function anniversaries(year: number): Dashboard['onThisDay'] {
+  const asked = params.get('otd');
+  if (asked === null) return history.length && games.length > 8
+    ? [{ gameId: 'g5', events: [{ event: 'firstFinish', year: year - 1 }, { event: 'lastPlayed', year: year - 1 }] }, { gameId: 'g8', events: [{ event: 'firstLaunch', year: year - 2 }] }] : [];
+  return games.slice(0, Number(asked)).map((g, i): Dashboard['onThisDay'][number] => ({ gameId: g.id, events: i % 3 === 0 ? [{ event: 'firstLaunch', year: year - 1 }, { event: 'lastPlayed', year: year - 1 }]
+    : i % 3 === 1 ? [{ event: 'firstLaunch', year: year - 3 }, { event: 'firstFinish', year: year - 2 }, { event: 'lastPlayed', year: year - 1 }] : [{ event: 'lastPlayed', year: year - 2 }] }))
+    .sort((a, b) => Math.max(...b.events.map(e => e.year)) - Math.max(...a.events.map(e => e.year)) || titleOf(a.gameId).localeCompare(titleOf(b.gameId)));
+}
+const titleOf = (id: string) => games.find(g => g.id === id)!.title;
 
 // The site's streak rules. Half a year of invented days on top of the history, so the calendar has its freezes.
 function streak(): { days: StreakDay[]; summary: AppState['streak'] } {
@@ -245,7 +258,7 @@ function unlock(...ids: string[]): void {
 function newer(): Update | null {
   const how = params.get('update');
   if (!how || how === 'updated' || how === 'off') return null;
-  const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
+  const u: Update = { version: '0.9.9', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
   if (how === 'error') u.error = 'update_network';
@@ -258,7 +271,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.7', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.8', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
