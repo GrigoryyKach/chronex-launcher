@@ -8,7 +8,7 @@ export function screens(r: Recap): Screen[] {
   const all: [Screen, unknown][] = [
     ['intro', true],
     ['sessions', r.sessions > 0],
-    ['hours', r.hours > 0 && r.mostPlayed],
+    ['hours', r.hours > 0],
     ['games', r.topGames.length],
     ['platforms', r.topPlatforms.length],
     ['milestones', r.games || r.firstDone || r.replayed || r.platinums],
@@ -18,6 +18,31 @@ export function screens(r: Recap): Screen[] {
     ['outro', true],
   ];
   return all.filter(x => x[1]).map(x => x[0]);
+}
+
+/** Hours as days of play on end. Under a day only `hours`, to a tenth while they are few. */
+export function nonstop(total: number): { days: number; hours: number } {
+  const whole = Math.round(total < 10 ? total * 10 : total) / (total < 10 ? 10 : 1);
+  return { days: Math.floor(whole / 24), hours: Math.round((whole % 24) * 10) / 10 };
+}
+
+/** The squares of the hours screen: one for each 24 hours, the last holds what is left (`last`, of 1). */
+export function squares(total: number): { n: number; last: number } {
+  const n = Math.max(1, Math.ceil(total / 24 - 1e-9));
+  return { n, last: total / 24 - (n - 1) };
+}
+
+/** The most columns or fewer: the arrangement of `n` squares that makes them largest in a `w`×`h` box. */
+export function grid(n: number, w: number, h: number): { cols: number; rows: number; side: number; gap: number } {
+  const GAP = 0.18; // of a side
+  let best = { cols: 1, rows: n, side: 0, gap: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const side = Math.min(w / (cols + GAP * (cols - 1)), h / (rows + GAP * (rows - 1)), n > 1 ? 96 : 220);
+    // of two equally large, the wider one
+    if (side >= best.side - 1e-9) best = { cols, rows, side, gap: side * GAP };
+  }
+  return best;
 }
 
 /**

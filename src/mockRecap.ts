@@ -1,5 +1,5 @@
 // Dev-server stand-in for the core's `recap_years` and `recap`, with the site's rules
-// (components/year-in-review). ?recap=one (a single year) | fail.
+// (components/year-in-review). ?recap=one (a single year) | big (1000 sessions of 100 games) | fail.
 import type { GameView, Recap, RecapYear, SessionView, Status } from './api.ts';
 import { midnight } from './days.ts';
 
@@ -40,12 +40,18 @@ function clockOf(list: SessionView[]): Recap['clock'] {
   return { hours: spent.map(x => x / HOUR), percents, top: spent.indexOf(Math.max(...spent)) };
 }
 
-export function recapOf(year: number, sessions: SessionView[], activities: MockActivity[]): Recap {
+/** Which seven of days from 1 January a moment falls in. */
+const weekOf = (ms: number) => Math.floor(Math.round((midnight(ms) - new Date(new Date(ms).getFullYear(), 0, 1).getTime()) / (24 * HOUR)) / 7);
+
+export function recapOf(year: number, sessions: SessionView[], activities: MockActivity[], now = Date.now()): Recap {
   const list = sessions.filter(s => new Date(s.day).getFullYear() === year);
   const games = group(list, s => s.gameId).map(([gameId, own]) => ({ gameId, sessions: own.length, hours: sum(own, s => s.hours), longest: Math.max(...own.map(s => s.hours)) }));
   const days = group(list, s => s.day).map(([day, own]) => ({ day, sessions: own.length, hours: sum(own, s => s.hours) }));
   const months = Array<number>(12).fill(0);
   for (const s of list) months[new Date(s.day).getMonth()] += s.hours;
+  const last = year === new Date(now).getFullYear() ? now : new Date(year, 11, 31).getTime();
+  const weeks = Array<number>(weekOf(last) + 1).fill(0);
+  for (const s of list) if (weekOf(s.day) < weeks.length) weeks[weekOf(s.day)]++;
   const month = best(group(list, s => new Date(s.day).getMonth()), x => sum(x[1], s => s.hours));
   const longest = best(list, s => s.hours);
   const frequent = best(games, g => g.sessions);
@@ -65,15 +71,29 @@ export function recapOf(year: number, sessions: SessionView[], activities: MockA
     games: new Set(own.filter(a => a.status !== 'PLANS').map(a => a.gameId)).size,
     firstDone: done.length - again, replayed: again, platinums: own.filter(a => a.hasPlatinum).length,
     bestMonth: month ? { month: month[0] + 1, hours: sum(month[1], s => s.hours), sessions: month[1].length, top } : null,
-    months,
+    months, weeks,
     mostSessionsDay: best(days, d => d.sessions, d => d.hours),
     mostHoursDay: best(days, d => d.hours, d => d.sessions),
     clock: clockOf(list),
   };
 }
 
+/** A heavy year for measuring: the first games are real ones, so the screens have covers. */
+function bigYear(games: GameView[], now: number): SessionView[] {
+  const first = new Date(new Date(now).getFullYear(), 0, 1).getTime();
+  return Array.from({ length: 1000 }, (_, i) => {
+    const day = midnight(first + ((i * 7919) % 1000) / 1000 * (now - first));
+    const n = i % 3 ? i % 5 : i % 100, hours = 0.3 + (i % 17) / 6;
+    return { id: `big${i}`, gameId: games[n]?.id ?? `x${n}`, day, hours, endedAt: day + 20 * HOUR } as SessionView;
+  });
+}
+
 export function recapCommands(sessions: () => SessionView[], games: () => GameView[], now: () => number): Record<string, (a: any) => unknown> {
   const mode = new URLSearchParams(location.search).get('recap');
+  if (mode === 'big') {
+    let made: SessionView[] | undefined;
+    sessions = () => (made ??= bigYear(games(), now()));
+  }
   // The mock has no month entries of its own: one for each month played, and one year filled in by hand.
   const activities = (): MockActivity[] => {
     const known = new Map(games().map(g => [g.id, g]));
@@ -95,10 +115,10 @@ export function recapCommands(sessions: () => SessionView[], games: () => GameVi
   };
   return {
     recap_years: (): RecapYear[] => years().map(year => {
-      const r = recapOf(year, sessions(), activities());
+      const r = recapOf(year, sessions(), activities(), now());
       return { year, hours: r.hours, games: r.games };
     }),
-    recap: ({ year }: { year: number }) => recapOf(year, sessions(), activities()),
+    recap: ({ year }: { year: number }) => recapOf(year, sessions(), activities(), now()),
     save_recap: ({ year, png }: { year: number; png: string }) => {
       Object.assign(window, { __recapPng: png });
       return `chronex-year-${year}.png`;

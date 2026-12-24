@@ -79,12 +79,13 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--action); width
 .top-side { display: flex; align-items: center; align-self: stretch; gap: var(--space-2); min-width: 0; padding-left: var(--space-4); }
 .top-side.end { justify-content: flex-end; padding-left: 0; }
 .brand { display: flex; align-items: center; gap: var(--space-2); margin-right: var(--space-4); }
-.mark, .mark svg { width: 20px; height: 20px; display: block; }
+.logo, .logo svg { width: 101px; height: 24px; display: block; }
+/* clicks fall through to the bar, which drags the window */
+.logo svg { pointer-events: none; }
 .mark-a { stop-color: var(--mark-a); }
 .mark-b { stop-color: var(--mark-b); }
-.mark .mark-a { stop-color: var(--brand-a); }
-.mark .mark-b { stop-color: var(--brand-b); }
-.wordmark { font: 600 var(--text-l) var(--font-display); }
+.logo stop:first-child { stop-color: var(--brand-a); }
+.logo stop:last-child { stop-color: var(--brand-b); }
 .tabs { display: flex; align-self: stretch; }
 .tab { border: 0; background: transparent; color: var(--ink-2); font: 500 var(--text-m) var(--font-body); padding: 0 var(--space-4); border-bottom: 2px solid transparent; border-top: 2px solid transparent; cursor: pointer; }
 .tab:hover { color: var(--ink); }
@@ -548,7 +549,8 @@ dialog > .actions { margin-top: var(--space-4); }
   .numbers > div { margin-bottom: var(--space-3); }
   .numbers > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
   .topbar { display: flex; flex-wrap: wrap; height: auto; }
-  .search, .wordmark { display: none; }
+  .search { display: none; }
+  .logo, .logo svg { width: 24px; }
   .split, .game-cols { grid-template-columns: minmax(0, 1fr); }
   .banner { height: auto; padding-top: 140px; }
   .banner-col { flex-wrap: wrap; }
@@ -562,7 +564,7 @@ dialog > .actions { margin-top: var(--space-4); }
   .tab { padding: 0 var(--space-3); }
 }
 @media (max-width: 1100px) {
-  .wordmark { display: none; }
+  .logo, .logo svg { width: 24px; }
   .brand { margin-right: 0; }
   .tab { padding: 0 var(--space-2); font-size: var(--text-s); }
   .top-side { gap: var(--space-1); padding-left: var(--space-3); }
@@ -581,7 +583,7 @@ dialog > .actions { margin-top: var(--space-4); }
 @media (max-width: 1100px) {
   .sync { max-width: 40px; }
   .sync-text { display: none; }
-  .topbar.timing .wordmark { display: none; }
+  .topbar.timing .logo, .topbar.timing .logo svg { width: 24px; }
   /* with a timer on the bar, every control on the right still keeps its own room */
   .topbar.timing { --search: 200px; }
   .running-chip { flex: none; padding: 0 var(--space-2); }

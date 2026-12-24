@@ -6,7 +6,7 @@ import { icons } from './icons.ts';
 import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
 import { achievementsView } from './ui/achievements.ts';
 import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui, live } from './store.ts';
-import { button, MARK } from './ui/bits.ts';
+import { button, LOGO } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
 import { levelChip, levelPanel } from './ui/level.ts';
@@ -42,10 +42,14 @@ const search = () => h('label', { class: 'search' }, icon(icons.search), h('inpu
   },
 }));
 
-const mark = () => {
-  // The Chronex mark (site app/icon.svg), the one place with its gradient.
-  const span = h('span', { class: 'mark', 'aria-hidden': 'true', 'data-tauri-drag-region': true });
-  span.innerHTML = '<svg viewBox="0 0 32 32"><defs><linearGradient id="mark" x1="16" y1="0" x2="16" y2="32" gradientUnits="userSpaceOnUse"><stop class="mark-a"/><stop offset="1" class="mark-b"/></linearGradient></defs><path fill="url(#mark)" d="' + MARK + '"/></svg>';
+const logo = () => {
+  const span = h('span', { class: 'logo', role: 'img', 'aria-label': 'Chronex', 'data-tauri-drag-region': true });
+  // The mark's gradient runs down it, the name's along its end; a narrow window shows the mark's part only.
+  const paths = LOGO.map(([kind, d]) => `<path fill="${kind === 'ink' ? 'currentColor' : `url(#logo-${kind})`}" d="${d}"/>`).join('');
+  span.innerHTML = '<svg viewBox="0 0 101 24" preserveAspectRatio="xMinYMid slice"><defs>'
+    + '<linearGradient id="logo-mark" x1="12" y1="3" x2="12" y2="21" gradientUnits="userSpaceOnUse"><stop/><stop offset="1"/></linearGradient>'
+    + '<linearGradient id="logo-name" x1="72" y1="12" x2="101" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0.6"/><stop offset="1"/></linearGradient>'
+    + `</defs>${paths}</svg>`;
   return span;
 };
 
@@ -78,7 +82,7 @@ function topbar(s: AppState | null): HTMLElement {
   // Two equal sides around the search keep it in the middle of the window.
   return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
     h('div', { class: 'top-side', 'data-tauri-drag-region': true },
-      h('div', { class: 'brand', 'data-tauri-drag-region': true }, mark(), h('span', { class: 'wordmark', 'data-tauri-drag-region': true }, 'Chronex')),
+      h('div', { class: 'brand', 'data-tauri-drag-region': true }, logo()),
       h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'), tab('achievements')),
       s && button('roll', t('roll.title'), openRandomizer, { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
     search(),

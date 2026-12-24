@@ -1,10 +1,10 @@
 // The ten screens of the Year in Review. Each builds its own content and starts its own animations and
 // sounds up front, so leaving a screen ends all of it.
-import type { Recap } from '../api.ts';
+import { now, type Recap } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { dayOf, duration, hoursShort, lang, t, type Key } from '../i18n.ts';
 import { icons } from '../icons.ts';
-import type { Screen } from '../recap.ts';
+import { grid, nonstop, squares, type Screen } from '../recap.ts';
 import type { Sound } from '../sound.ts';
 import { blankCover, button, picture } from './bits.ts';
 import { animate, burst, calm, spread } from './fx.ts';
@@ -109,7 +109,7 @@ function intro(st: Stage): Node[] {
     return el;
   });
   const sparks = h('div', { class: 'rc-sparks', 'aria-hidden': 'true' });
-  if (!calm()) burst(sparks, 920, spread(36, 140, 420));
+  if (!calm()) burst(sparks, 920, spread(16, 140, 420));
   st.play('recap');
   const start = h('p', { class: 'rc-hint' }, t('recap.start'));
   enter(start, 1900);
@@ -118,15 +118,58 @@ function intro(st: Stage): Node[] {
   return [...nodes, start];
 }
 
+/**
+ * The year's pulse: sessions week by week as one drawn line, so a thousand sessions cost what ten do.
+ * The axis is the whole year; this year's line stops at the current week.
+ */
+function pulse(r: Recap): HTMLElement {
+  const weeks = r.weeks.length ? r.weeks : [0];
+  const max = Math.max(...weeks, 1);
+  const x = (i: number) => ((i + 0.5) / 53) * 100;
+  // room above the highest week for its mark
+  const y = (n: number) => 96 - (n / max) * 72;
+  let line = `M0 ${y(weeks[0])} L${x(0)} ${y(weeks[0])}`;
+  // level at every week: smooth, and never past the values
+  for (let i = 1; i < weeks.length; i++) {
+    const mid = (x(i - 1) + x(i)) / 2;
+    line += ` C${mid} ${y(weeks[i - 1])} ${mid} ${y(weeks[i])} ${x(i)} ${y(weeks[i])}`;
+  }
+  const end = x(weeks.length - 1);
+  const draw = h('div', { class: 'rc-draw' });
+  draw.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="rc-pulse-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs>`
+    + `<path class="rc-area" d="${line} L${end} 100 L0 100Z"/><path class="rc-line" d="${line}"/></svg>`;
+  if (!calm()) animate(draw, [{ clipPath: 'inset(-8px 100% -8px 0)' }, { clipPath: `inset(-8px ${100 - end}% -8px 0)` }], { duration: 1200, delay: 250, easing: 'ease-in-out' });
+  const at = (el: HTMLElement, left: number, top: number) => {
+    el.style.left = `${left}%`;
+    el.style.top = `${top}%`;
+    return el;
+  };
+  const dot = at(h('i', { class: 'rc-dot' }), end, y(weeks[weeks.length - 1]));
+  enter(dot, 1400, 'scale(0)', 300, spring);
+  const chart = h('div', { class: 'rc-chart' }, draw, dot);
+  // No mark on a year without a week that stands out.
+  if (weeks.some(n => n !== weeks[0])) {
+    const top = weeks.indexOf(max);
+    const mark = at(h('span', { class: 'rc-peak num' }, plural('sessions', max)), x(top), y(max));
+    mark.style.setProperty('--x', `${x(top)}%`);
+    enter(mark, 1200, 'translateY(8px)', 320);
+    chart.append(mark);
+  }
+  const short = new Intl.DateTimeFormat(lang, { month: 'short' });
+  const names = h('div', { class: 'rc-axis' }, ...Array.from({ length: 12 }, (_, i) => h('small', {}, short.format(new Date(2024, i, 1)).replace('.', ''))));
+  // Days there were to play on: this year's so far.
+  const today = new Date(now());
+  const passed = r.year === today.getFullYear()
+    ? Math.round((Date.UTC(r.year, today.getMonth(), today.getDate()) - Date.UTC(r.year, 0, 1)) / 86_400_000) + 1
+    : new Date(r.year, 1, 29).getMonth() === 1 ? 366 : 365;
+  const days = Math.max(passed, r.daysPlayed);
+  const note = h('p', { class: 'rc-note' }, t(`recap.daysPlayed.${new Intl.PluralRules(lang).select(days)}` as Key, { n: figure(r.daysPlayed), total: figure(days) }));
+  enter(note, 900);
+  return h('div', { class: 'rc-pulse' }, chart, names, note);
+}
+
 function sessions(st: Stage): Node[] {
   const { r } = st;
-  // One mark for each session (a long year: each mark stands for several).
-  const marks = Math.min(r.sessions, 140);
-  const tally = h('div', { class: 'rc-tally', 'aria-hidden': 'true' }, ...Array.from({ length: marks }, (_, i) => {
-    const mark = h('i');
-    enter(mark, 250 + (i / marks) * 1100, 'scaleY(0)', 260);
-    return mark;
-  }));
   const cards: HTMLElement[] = [];
   if (r.mostFrequent) {
     const g = st.game(r.mostFrequent.gameId);
@@ -140,28 +183,122 @@ function sessions(st: Stage): Node[] {
       h('p', { class: 'rc-value num' }, duration(r.longestSession.hours)), h('p', { class: 'rc-note' }, dayOf(r.longestSession.day)))));
   }
   cards.forEach((c, i) => enter(c, 900 + i * 220, `translateX(${i ? 60 : -60}px)`));
-  return [eyebrow('recap.grind'), hero(st, count(r.sessions, whole, 250, 1200), plural('recap.sessionsWord', r.sessions)), tally, h('div', { class: 'rc-facts' }, ...cards)];
+  return [eyebrow('recap.grind'), hero(st, count(r.sessions, whole, 250, 1200), plural('recap.sessionsWord', r.sessions)), pulse(r), h('div', { class: 'rc-facts' }, ...cards)];
+}
+
+const FILL = 2000, FLASH = 280;
+
+/**
+ * The year's hours as days on end: a square for each 24 hours, filling like a liquid one after another,
+ * in a wave when there are many. One canvas, and no frames once it is full. `tell` hears how far it is.
+ */
+function daySquares(total: number, delay: number, tell: (part: number) => void): HTMLElement {
+  const { n, last } = squares(total);
+  const canvas = h('canvas', { 'aria-hidden': 'true' });
+  const box = h('div', { class: 'rc-squares' }, canvas);
+  // how many squares are filling at once
+  const wave = Math.max(1, n / 10);
+  const full = new Float64Array(n).fill(Infinity); // when each got full
+  let time = calm() ? Infinity : 0;
+
+  const draw = () => {
+    const w = box.clientWidth, high = box.clientHeight, ctx = canvas.getContext('2d');
+    if (!ctx || !w || !high) return;
+    const dpr = devicePixelRatio;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(high * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(high * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, high);
+    const css = getComputedStyle(box), c = (name: string) => css.getPropertyValue(`--${name}`).trim();
+    // a little room round the grid for the splash of the outer squares
+    const { cols, rows, side, gap } = grid(n, w - 16, high - 16);
+    const x0 = (w - cols * side - (cols - 1) * gap) / 2, y0 = (high - rows * side - (rows - 1) * gap) / 2;
+    const liquid = ctx.createLinearGradient(x0, 0, w - x0, high);
+    liquid.addColorStop(0, c('mark-a'));
+    liquid.addColorStop(1, c('mark-b'));
+    const p = Math.min(1, time / FILL);
+    const g = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+    tell(g);
+    const shape = (x: number, y: number, grow = 0) => {
+      ctx.beginPath();
+      ctx.roundRect(x - grow, y - grow, side + grow * 2, side + grow * 2, side * 0.2);
+    };
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i % cols) * (side + gap), y = y0 + Math.floor(i / cols) * (side + gap);
+      const level = Math.max(0, Math.min(1, (g * (n + wave - 1) - i) / wave));
+      const cap = i === n - 1 ? last : 1;
+      shape(x, y);
+      ctx.globalAlpha = 0.1;
+      ctx.fillStyle = c('ink');
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (!level) continue;
+      if (level === 1 && full[i] === Infinity) full[i] = time;
+      ctx.fillStyle = liquid;
+      if (level === 1 && cap === 1) ctx.fill();
+      else {
+        ctx.save();
+        ctx.clip();
+        // the surface swells while it rises and lies flat at the top
+        const top = y + side * (1 - level * cap), swell = Math.sin(Math.PI * level) * side * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.bezierCurveTo(x + side / 3, top - swell, x + (side * 2) / 3, top + swell, x + side, top);
+        ctx.lineTo(x + side, y + side);
+        ctx.lineTo(x, y + side);
+        ctx.fill();
+        ctx.restore();
+      }
+      // a splash of light as a square gets full
+      const since = (time - full[i]) / FLASH;
+      if (since >= 0 && since < 1) {
+        ctx.fillStyle = ctx.strokeStyle = c('ink');
+        ctx.globalAlpha = 0.55 * (1 - since);
+        shape(x, y);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.8 * (1 - since);
+        shape(x, y, since * Math.min(gap * 1.4, 10));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+
+  new ResizeObserver(draw).observe(box);
+  if (!calm()) {
+    // Runs on an animation's clock, so a paused show pauses it too.
+    const clock = animate(canvas, [{ opacity: 1 }, { opacity: 1 }], { duration: FILL + FLASH, delay });
+    const tick = () => {
+      const running = clock.playState !== 'finished';
+      time = running ? Math.max(0, Number(clock.currentTime ?? 0) - delay) : Infinity;
+      draw();
+      if (running && box.isConnected) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  return box;
 }
 
 function hours(st: Stage): Node[] {
-  const { r } = st;
-  const top = r.mostPlayed!;
-  const g = st.game(top.gameId);
-  const share = r.hours ? Math.min(1, top.hours / r.hours) : 0;
-  // The ring round the cover: this game's part of the year.
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ring.setAttribute('class', 'rc-ring');
-  ring.setAttribute('viewBox', '0 0 120 120');
-  ring.setAttribute('aria-hidden', 'true');
-  ring.innerHTML = `<circle cx="60" cy="60" r="54" pathLength="100"/><circle class="rc-arc" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="${(share * 100).toFixed(2)} 100"/>`;
-  if (!calm()) animate(ring.querySelector('.rc-arc')!, [{ strokeDasharray: '0 100' }, { strokeDasharray: `${share * 100} 100` }], { duration: 1200, delay: 700, easing: out });
-  const disc = h('div', { class: 'rc-disc' }, ring, art(st, top.gameId),
-    h('span', { class: 'rc-share num' }, new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(share)));
-  enter(disc, 500, 'scale(0.7)', 700, spring);
-  const words = h('div', { class: 'rc-side' }, h('p', { class: 'rc-label' }, t('recap.mostPlayed')), title(g.title),
-    h('p', { class: 'rc-value num' }, count(top.hours, hoursShort, 800)), rich('recap.marathon', { time: duration(top.longest) }));
-  enter(words, 800, 'translateX(40px)');
-  return [eyebrow('recap.dedication'), hero(st, count(r.hours, hoursShort, 250, 1100), t('recap.totalHours')), h('div', { class: 'rc-row' }, disc, words)];
+  const total = st.r.hours;
+  const { days, hours: rest } = nonstop(total);
+  const time = !days ? plural('recap.hourWord', rest)
+    : rest ? t('recap.and', { a: plural('recap.days', days), b: plural('recap.hourWord', rest) }) : plural('recap.days', days);
+  // The figure grows with the squares; the room of the final one is taken at once.
+  const shown = h('span', { class: 'rc-count', 'aria-hidden': 'true' });
+  const value = calm() ? h('span', {}, hoursShort(total)) : h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, hoursShort(total)), shown);
+  const fill = daySquares(total, 350, part => { shown.textContent = hoursShort(part === 1 ? total : total * part); });
+  const head = h('div', { class: 'rc-hero' }, h('p', { class: 'rc-big num' }, value), h('p', { class: 'rc-label' }, t(days ? 'recap.nonstop' : 'recap.outOfDay', { time })));
+  enter(head, 120, 'scale(0.6)', 620, spring);
+  enter(fill, 200);
+  // Quiet clicks on the way, a few however many squares there are, then the figure lands.
+  const clicks = Math.min(6, squares(total).n);
+  for (let i = 0; i < clicks; i++) st.play('rank', 350 + FILL * (0.12 + (0.7 * i) / clicks), 2 ** (SCALE[i % SCALE.length] / 12));
+  st.play('figure', 350 + FILL);
+  return [eyebrow('recap.dedication'), head, fill];
 }
 
 function games(st: Stage): Node[] {
@@ -184,7 +321,7 @@ function games(st: Stage): Node[] {
   });
   const sparks = h('div', { class: 'rc-sparks', 'aria-hidden': 'true' });
   rows[0].append(sparks);
-  if (!calm()) burst(sparks, at(0) + 250, spread(30, 90, 260));
+  if (!calm()) burst(sparks, at(0) + 250, spread(14, 90, 260));
   return [eyebrow(list.length === 5 ? 'recap.top5Games' : 'recap.topGames'), h('ol', { class: `rc-top-games ${list.length === 1 ? 'single' : ''}` }, ...rows)];
 }
 
@@ -350,7 +487,7 @@ function outro(st: Stage): Node[] {
   enter(actions, 700);
   st.play('wrap', 100);
   const sparks = h('div', { class: 'rc-sparks', 'aria-hidden': 'true' });
-  if (!calm()) burst(sparks, 300, spread(60, 160, 560));
+  if (!calm()) burst(sparks, 300, spread(20, 160, 560));
   const words = h('div', { class: 'rc-outro-words' }, head, thanks, actions, status);
   if (!st.r.sessions) return [sparks, words];
   // The card as it will be saved, dealt onto the table.

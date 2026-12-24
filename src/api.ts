@@ -122,6 +122,7 @@ export interface Recap {
   games: number; firstDone: number; replayed: number; platinums: number;
   bestMonth: { month: number; hours: number; sessions: number; top: GameHours | null } | null;
   months: number[];
+  weeks: number[]; // sessions by sevens of days from 1 January; this year's end at the current one
   mostSessionsDay: DayTotal | null;
   mostHoursDay: DayTotal | null;
   clock: { hours: number[]; percents: number[]; top: number | null }; // night, morning, day, evening

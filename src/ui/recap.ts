@@ -14,22 +14,32 @@ import { drawCard } from './recapCard.ts';
 import { plural, SCENES, type Stage } from './recapScenes.ts';
 
 const SOUNDS: Sound[] = ['recap', 'turn', 'figure', 'rank', 'wrap'];
-const opener = () => document.querySelector<HTMLElement>('[data-k="recap-open"]');
+/** Where the focus goes back to: the control of the ribbon that opened the show. */
+let from = 'recap-open';
+const opener = () => document.querySelector<HTMLElement>(`[data-k="${from}"]`);
 
-/** Puts the button into the heading of a block; no year to show, no button. */
-export function recapButton(block: HTMLElement): HTMLElement {
+/** The ribbon on the Dashboard; with no year to show, none. */
+export function recapBand(): HTMLElement | false {
   const years = cached<RecapYear[]>('recap-years', api.recapYears);
-  if (Array.isArray(years) && years.length) {
-    const head = block.querySelector('.block-head')!;
-    head.insertBefore(button('recap-open', t('recap.open'), () => void openRecap(), { cls: 'recap-open', icon: icons.sparkles }), head.lastElementChild);
-  }
-  return block;
+  if (!Array.isArray(years) || !years.length) return false;
+  const last = years[0];
+  const facts = [last.hours > 0 && hoursShort(last.hours), last.games > 0 && plural('recap.games', last.games)].filter(Boolean).join(' · ');
+  return h('section', {
+    class: 'recap-band', 'aria-label': t('recap.title'),
+    onclick: (e: Event) => { if (!(e.target as Element).closest('button')) void openRecap(false, 'recap-open'); },
+  },
+    h('span', { class: 'recap-band-year num' }, last.year),
+    h('div', { class: 'recap-band-words' }, h('h2', {}, t('recap.title')), h('p', { class: 'num' }, facts)),
+    years.length > 1 && button('recap-other', t('recap.other'), () => void openRecap(true, 'recap-other'), { cls: 'ghost' }),
+    button('recap-open', t('recap.watch'), () => void openRecap(false, 'recap-open'), { cls: 'primary big', icon: icons.play }));
 }
 
-async function openRecap(): Promise<void> {
+/** The last year at once, or `choose` one of them. */
+async function openRecap(choose: boolean, control: string): Promise<void> {
   const years = await run(api.recapYears());
   if (!years?.length || document.querySelector('dialog')) return;
-  if (years.length === 1) return void show(years, years[0].year);
+  from = control;
+  if (!choose || years.length === 1) return void show(years, years[0].year);
   const picker: HTMLDialogElement = open(t('recap.pick'),
     h('div', { class: 'recap-years' }, ...years.map(y => h('button', {
       type: 'button', class: 'recap-year', 'data-k': `recap-year-${y.year}`,
@@ -41,7 +51,7 @@ async function openRecap(): Promise<void> {
 function background(): { box: HTMLElement; layers: HTMLElement[] } {
   const blobs = h('div', { class: 'rc-blobs' }, ...[1, 2, 3, 4].map(i => h('div', { class: `rc-blob b${i}` }, h('i'))));
   // The same dust every time: positions from the index.
-  const dust = h('div', { class: 'rc-dust' }, ...Array.from({ length: 26 }, (_, i) => {
+  const dust = h('div', { class: 'rc-dust' }, ...Array.from({ length: 14 }, (_, i) => {
     const dot = h('i');
     dot.style.left = `${(i * 37.7) % 100}%`;
     dot.style.top = `${(i * 61.3) % 100}%`;
