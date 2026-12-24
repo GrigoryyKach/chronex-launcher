@@ -148,8 +148,6 @@ export function settingsView(): HTMLElement {
       const hay = `${el.textContent} ${t(item.find)} ${name(item.tab)}`.toLocaleLowerCase();
       if (!words.every(w => hay.includes(w))) return [];
       highlight(el, words);
-      // Found by a synonym alone: the title carries the mark.
-      if (!el.querySelector('mark')) { const title = el.querySelector('h3')!; title.replaceChildren(h('mark', {}, item.title)); }
       return [{ tab: item.tab, el }];
     });
     content = [h('h1', {}, t('set.found')),

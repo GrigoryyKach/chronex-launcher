@@ -50,11 +50,11 @@ function numbers(data: Dashboard): HTMLElement {
   const year = new Date(now()).getFullYear();
   const plain = (n: number) => new Intl.NumberFormat(lang).format(n);
   const cash = (n: number, digits: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: ui.state!.currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: digits }).format(n);
-  // Two pieces that stay whole, so a narrow card breaks between them.
+  // Two pieces that stay whole, so a narrow card breaks before the dash, into two lines at most.
   const part = (text: string) => h('span', {}, text);
   const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', title = '') =>
     h('div', { class: `n-${k}`, title: title || undefined }, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value),
-      h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i, all) => [i ? ' ' : '', part(i < all.length - 1 ? `${x} —` : x)])));
+      h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i) => [i ? ' ' : '', part(i ? `— ${x}` : x)])));
   const yearly = (k: 'hours' | 'done' | 'dropped' | 'platinum', v: Yearly, show: (n: number) => string, cls: string) => {
     const by = change(v.year, v.lastYear);
     return item(k, t(`num.${k}`), show(v.total), [t('num.thisYear', { value: show(v.year) }),

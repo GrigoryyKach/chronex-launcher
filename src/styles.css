@@ -161,7 +161,7 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .numbers .big { font: 500 var(--text-2xl)/1.25 var(--font-display); white-space: nowrap; }
 .numbers .big.dropped { color: var(--dropped); }
 .numbers .note { font-size: var(--text-xs); color: var(--ink-2); }
-.numbers .note > span { display: inline-block; }
+.numbers .note > span { display: inline-block; white-space: nowrap; }
 
 /* the map */
 .map-table { --gap: 3px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); row-gap: var(--space-1); }
@@ -339,8 +339,10 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .settings-col { max-width: 760px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-7); }
 .settings-col { width: 100%; }
 .settings-col h1 { font: 600 var(--text-xl) var(--font-body); margin-bottom: var(--space-4); }
-.settings-col .group { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-s); color: var(--ink-2); }
+.settings-col .group { margin: var(--space-2) 0; font-size: var(--text-s); color: var(--ink-2); }
 .settings-col .group + .row { padding-top: var(--space-4); }
+.row h3 { margin: 0; }
+.row:has(+ .group) { padding-bottom: var(--space-4); }
 .nothing { padding-top: var(--space-4); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 mark { border-radius: 2px; background: var(--action-wash); color: var(--ink); box-shadow: 0 0 0 1px var(--action); }
 .row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; border-top: 1px solid var(--line); }
@@ -447,6 +449,10 @@ dialog > .actions { margin-top: var(--space-4); }
 
 /* far below the window's minimum: only heavy zoom gets here */
 @media (max-width: 720px) {
+  /* 200% zoom: the six stand three to a row */
+  .numbers { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
+  .numbers > div { margin-bottom: var(--space-3); }
+  .numbers > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
   .topbar { display: flex; flex-wrap: wrap; height: auto; }
   .search, .wordmark { display: none; }
   .split, .game-cols { grid-template-columns: minmax(0, 1fr); }
