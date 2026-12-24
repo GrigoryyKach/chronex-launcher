@@ -82,8 +82,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--action); width
 .logo, .logo svg { width: 101px; height: 24px; display: block; }
 /* clicks fall through to the bar, which drags the window */
 .logo svg { pointer-events: none; }
-.mark-a { stop-color: var(--mark-a); }
-.mark-b { stop-color: var(--mark-b); }
 .logo stop:first-child { stop-color: var(--brand-a); }
 .logo stop:last-child { stop-color: var(--brand-b); }
 .tabs { display: flex; align-self: stretch; }
@@ -699,9 +697,9 @@ dialog.editor[open] { display: flex; flex-direction: column; }
 .act-platforms .platforms span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .platinum-switch { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); color: var(--ink-2); }
 .platinum-switch.on { color: var(--gold); }
-.platinum-switch input:checked { background: var(--gold); border-color: var(--gold); }
-.platform-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--space-2); }
-.tile { min-height: 36px; padding: 0 var(--space-2); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: 500 var(--text-s) var(--font-body); cursor: pointer; }
+.platinum-switch .switch input:checked { background: var(--gold); border-color: var(--gold); }
+.platform-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: var(--space-2); }
+.tile { min-height: 36px; padding: 0 var(--space-2); white-space: nowrap; border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: 500 var(--text-s) var(--font-body); cursor: pointer; }
 .tile:hover { background: var(--panel-hi); }
 .tile[aria-pressed='true'] { background: var(--action); border-color: var(--action); color: var(--paper-deep); font-weight: 700; }
 dialog.calendar { width: 320px; }
