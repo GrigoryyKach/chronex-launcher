@@ -15,7 +15,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -241,14 +241,25 @@ function unlock(...ids: string[]): void {
   state.achievements = summary([...state.achievements.fresh, ...list]);
 }
 
+// ?update=ready|page|downloading|installing|error|playing|updated
+function newer(): Update | null {
+  const how = params.get('update');
+  if (!how || how === 'updated') return null;
+  const u: Update = { version: '0.9.8', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000 };
+  if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
+  if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
+  if (how === 'error') u.error = 'update_network';
+  return u;
+}
+
 const state: AppState = {
   beat: { ready: true, busy: false, done: 0, total: 0, found: 0 },
   achievements: summary(achievements.filter(a => a.earned).slice(0, Number(params.get('got') ?? 0))),
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.6', platform: scene === 'linux' ? 'linux' : 'windows', games,
-  timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
+  version: '0.9.7', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
+  timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
     account: ['nokeys', 'off', 'first'].includes(scene) ? null : { email: 'player@example.com', name: 'Demo Player' },
@@ -396,8 +407,28 @@ const commands: Record<string, (a: any) => unknown> = {
   get_state: () => {
     if (scene === 'loading') return new Promise(() => {});
     if (scene === 'loadfail' && calls.length === 1) throw 'failed';
-    return structuredClone(state);
+    const first = structuredClone(state);
+    delete state.updatedFrom; // given once
+    return first;
   },
+  // Nothing newer unless ?update= says so; ?fail=check_update:update_network.
+  check_update: async () => {
+    await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    return !!state.update;
+  },
+  install_update: () => {
+    const u = state.update!;
+    if (state.timer) throw 'playing';
+    Object.assign(u, { phase: 'downloading', received: 0, error: undefined });
+    const step = () => {
+      u.received = Math.min(u.total, u.received + u.total / 4);
+      if (u.received === u.total) u.phase = 'installing';
+      else setTimeout(step, params.has('slow') ? 1500 : 250);
+      emit();
+    };
+    setTimeout(step, params.has('slow') ? 1500 : 250);
+  },
+  open_release: () => {},
   game_detail: ({ gameId }) => {
     const g = find(gameId);
     return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: g.price, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
@@ -547,7 +578,7 @@ function found(): Scan {
   return { found: many, bound: 0, missing };
 }
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

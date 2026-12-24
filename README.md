@@ -6,9 +6,13 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.6. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.7. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
+
+## Updates
+
+When a newer release is on GitHub, a notice in the lower left corner offers it: **Update** downloads it, installs it and opens the launcher again; **Later** puts the notice away until the next launch. While a game or a timer runs, the update waits. A copy that cannot replace itself (not installed by the setup, say) offers **Download**, which opens the release's page. **Settings > About > Check for updates** asks at any time.
 
 ## Build
 

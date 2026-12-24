@@ -19,6 +19,7 @@ import { scanPressed, scanning } from './ui/scan.ts';
 import { currentService, forgetTypedKeys } from './ui/integrations.ts';
 import { noteDialog } from './ui/sessions.ts';
 import { settingsView } from './ui/settings.ts';
+import { updatePlate } from './ui/update.ts';
 import { defineMedals } from './ui/medal.ts';
 import { offer, unlocks } from './ui/unlock.ts';
 
@@ -133,6 +134,7 @@ function screen(): HTMLElement {
 }
 
 const asked = new Set<string>(); // sessions whose note has been asked for
+let told = false; // "updated to …" is said once
 
 function render(): void {
   const s = ui.state;
@@ -150,13 +152,20 @@ function render(): void {
     main.inert = true;
     header.querySelectorAll<HTMLElement>('.top-side > :not(.wins), .search').forEach(el => (el.inert = true));
   }
-  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), s && levelPanel(s.level),
+  const plate = s && updatePlate(s);
+  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), s && levelPanel(s.level), plate,
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library'))));
   morph(root, next);
+  // The pages end above the notice, so their last rows and buttons can be reached.
+  const shown = root.querySelector<HTMLElement>('.update-plate');
+  root.classList.toggle('noticed', !!shown);
+  if (shown) root.style.setProperty('--notice', `${shown.offsetHeight}px`);
+  if (s?.updatedFrom && !told) { told = true; toast(t('update.done', { version: s.version })); }
   // A label must not outlive the square or bar it points at.
   if (ui.view !== 'dashboard') hideTip();
 
-  if (focused && !document.querySelector('dialog')) {
+  // A button of the notice that has gone hands the focus to nothing: the big key would start a game on Enter.
+  if (focused && !focused.startsWith('update-') && !document.querySelector('dialog')) {
     // The control may be gone or disabled now: fall back to its neighbour or the big key.
     const again = app.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(focused)}"]`);
     const neighbour: Record<string, string> = { 'sign-in': 'sign-out', 'sign-out': 'sign-in', reset: 'filter-all', 'clear-filters': 'platforms', 'platforms-clear': 'platforms', 'timer-only': 'key', 'page-next': 'page-prev', 'page-prev': 'page-next', 'streak-next': 'streak-prev', 'streak-prev': 'streak-next' };
@@ -218,7 +227,8 @@ async function load(): Promise<void> {
   render();
   try {
     const state = await api.getState();
-    ui.state ??= state;
+    if (ui.state) ui.state.updatedFrom ??= state.updatedFrom;
+    else ui.state = state;
   } catch {
     loadError = true;
   }
@@ -244,7 +254,7 @@ setInterval(() => {
 }, 1000);
 
 readHash();
-void onState(state => { ui.state = state; invalidate(); render(); });
+void onState(state => { state.updatedFrom ??= ui.state?.updatedFrom; ui.state = state; invalidate(); render(); });
 void onNotice(notice);
 void onImporting(() => { ui.importing = true; render(); });
 void load();

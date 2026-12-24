@@ -586,6 +586,22 @@ input[type='password'] { min-height: var(--control); border: 1px solid var(--fie
 .menu-item:disabled { opacity: 0.45; cursor: default; }
 .menu-sep { height: 1px; margin: var(--space-1) var(--space-2); background: var(--line-hi); }
 
+/* a newer version: the notice in the lower left corner; every modal window lies above it */
+.update-plate { position: fixed; left: var(--space-4); bottom: var(--space-4); z-index: 9; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); width: min(360px, calc(100% - 32px)); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border: 1px solid var(--line-hi); border-radius: var(--radius-l); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); font-size: var(--text-s); animation: toast-in var(--dur-short) var(--ease); }
+.update-plate:has(.update-actions > :nth-child(3)) { width: min(440px, calc(100% - 32px)); } /* three buttons in a line */
+.update-plate > .ico { color: var(--action-hi); }
+.update-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.update-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.update-bar { height: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
+.update-bar i { display: block; height: 100%; background: var(--action); transform-origin: left; transition: transform 200ms linear; }
+.update-bar.unknown i { width: 40%; animation: update-slide 1.2s ease-in-out infinite; }
+@keyframes update-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .update-plate, .update-bar.unknown i { animation: none; } .update-bar i { transition: none; } }
+.shell.noticed .page, .shell.noticed .settings-side { padding-bottom: calc(var(--notice) + var(--space-6)); }
+.shell.noticed .library { padding-bottom: calc(var(--notice) + var(--space-5)); } /* its page numbers do not scroll */
+.about-version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.about-update { display: flex; flex-direction: column; gap: var(--space-2); }
+
 /* dialog and toasts */
 dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--space-5) calc(var(--space-5) - var(--bar)); border: 1px solid var(--line-hi); border-radius: var(--radius-l); background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: var(--scrim); }

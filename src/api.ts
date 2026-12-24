@@ -81,10 +81,23 @@ export interface Achievement {
   earned: boolean;
   at?: number; // when; absent: earned before, date unknown
 }
+/** A newer release. `page`: this copy cannot replace itself, so the button opens the release's page. */
+export interface Update {
+  version: string;
+  mode: 'install' | 'page';
+  phase: 'ready' | 'downloading' | 'installing';
+  received: number;
+  total: number; // bytes; 0: not known
+  error?: string; // 'update_network' | 'update_signature' | 'update_failed'
+}
+
 export interface AppState {
   version: string; platform: 'windows' | 'linux';
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
+  update: Update | null;
+  /** Set on the first run after an update: the version before it. Given once. */
+  updatedFrom?: string;
   beat: BeatState;
   askNote?: AskNote; // a session just written whose note is to be asked for
   level: LevelView;
@@ -182,6 +195,9 @@ export const clipboard = backend.clipboard;
 
 export const api = {
   getState: () => call<AppState>('get_state'),
+  checkUpdate: () => call<boolean>('check_update'),
+  installUpdate: () => call('install_update'),
+  openRelease: () => call('open_release'),
   gameSessions: (gameId: string) => call<SessionView[]>('game_sessions', { gameId }),
   pickFile: () => call<Picked | null>('pick_file'),
   addScanFolder: () => call<boolean>('add_scan_folder'),

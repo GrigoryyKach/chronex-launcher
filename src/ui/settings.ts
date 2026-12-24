@@ -10,6 +10,7 @@ import { button, select, toggle } from './bits.ts';
 import { confirmClear } from './dialogs.ts';
 import { syncError } from './empty.ts';
 import { currentService, exportBackup, integrationItems, serviceTabs } from './integrations.ts';
+import { aboutUpdate } from './update.ts';
 
 const preview = voices();
 
@@ -113,7 +114,7 @@ function items(s: AppState, full: boolean): Item[] {
           h('img', { src: '/support-qr.png', width: 132, height: 132, alt: t('set.qrAlt') }),
           h('figcaption', {}, t('set.scan'))))] },
     { tab: 'about', find: 'find.about', title: t('set.about'), body: [
-      h('p', {}, t('set.version', { version: s.version })),
+      ...aboutUpdate(s),
       h('p', { class: 'muted' }, t('set.licenses')),
       h('div', { class: 'actions' }, button('open-site', t('set.site'), () => void run(api.openSite()), { icon: icons.external }))] },
   ];
