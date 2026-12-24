@@ -305,7 +305,7 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .platinum-filter[aria-pressed='true'] { background: color-mix(in srgb, var(--gold) 16%, transparent); border-color: var(--gold); color: var(--gold); }
 .narrowing > .btn.link { margin-left: var(--space-2); font-size: var(--text-s); }
 .narrowing > .btn.link:disabled { visibility: hidden; }
-.filters .count { display: inline-block; min-width: calc(var(--digits) * 1.1); font-variant-numeric: tabular-nums; }
+.filters .count { display: inline-block; min-width: calc(var(--digits) * 1.1) }
 .platforms-filter { position: relative; }
 .platforms-panel { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); width: 440px; max-height: 360px; overflow-y: auto; padding: var(--space-3); border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); }
 .platforms-panel .platform-grid { align-self: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -334,10 +334,7 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 }
 /* A narrow window saves room: the list says what it sorts by (its label is still read out). */
 @media (max-width: 1150px) {
-  .toolbar { gap: var(--space-2); position: relative; }
-  /* the button may sit near the right edge: the panel keeps to the toolbar's, right under it */
-  .toolbar .platforms-filter { position: static; }
-  .toolbar .platforms-panel { top: auto; left: auto; right: var(--outer); margin-top: var(--space-1); }
+  .toolbar { gap: var(--space-2); }
   .filter { padding: 0 6px; }
   .tools { gap: var(--space-2); }
   .tools > .btn { padding-inline: var(--space-3); }
