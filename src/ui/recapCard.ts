@@ -2,7 +2,7 @@
 import { api, type Recap } from '../api.ts';
 import { duration, hoursShort, t } from '../i18n.ts';
 import { fontsReady } from './fx.ts';
-import { MARK } from './bits.ts';
+import { LOGO, MARK } from './bits.ts';
 import { monthName, PERIOD_COLORS, PERIODS } from './recapScenes.ts';
 
 const W = 1080, H = 1350, SCALE = 1.5, PAD = 72, INNER = W - PAD * 2;
@@ -28,7 +28,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   if (!heroId) return null;
   const top = r.topGames.filter(g => g.gameId !== heroId).slice(0, 4);
   const ids = [heroId, ...top.map(g => g.gameId)];
-  const words = ['Chronex', t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
+  const words = [t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
     hoursShort(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
   const [images] = await Promise.all([Promise.all(ids.map(picture)), fontsReady(words)]);
 
@@ -126,18 +126,22 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
     ctx.globalAlpha = 1;
   }
 
-  // header
+  // header: the site's logo, 101×24 drawn 2.4 times as large
   ctx.save();
-  ctx.translate(PAD, PAD + 2);
-  ctx.scale(36 / 32, 36 / 32);
-  const mark = ctx.createLinearGradient(16, 0, 16, 32);
-  mark.addColorStop(0, c('brand-a'));
-  mark.addColorStop(1, c('brand-b'));
-  ctx.fillStyle = mark;
-  ctx.fill(new Path2D(MARK));
+  ctx.translate(PAD - 7, PAD + 21 - 29);
+  ctx.scale(2.4, 2.4);
+  const brand = (x0: number, y0: number, x1: number, y1: number, from: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(from, c('brand-a'));
+    g.addColorStop(1, c('brand-b'));
+    return g;
+  };
+  const fills = { mark: brand(12, 3, 12, 21, 0), name: brand(72, 12, 101, 12, 0.6), ink: c('ink') };
+  for (const [kind, d] of LOGO) {
+    ctx.fillStyle = fills[kind];
+    ctx.fill(new Path2D(d));
+  }
   ctx.restore();
-  font(800, 34);
-  write('Chronex', PAD + 50, PAD + 32, c('ink'));
   font(500, 28);
   write(t('recap.title'), W - PAD, PAD + 31, c('ink-2'), 'right');
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Recap, SessionView } from '../src/api.ts';
 import { recapOf, type MockActivity } from '../src/mockRecap.ts';
-import { screens, wheelGate } from '../src/recap.ts';
+import { grid, nonstop, screens, squares, wheelGate } from '../src/recap.ts';
 
 const s = (gameId: string, y: number, m: number, d: number, hours: number): SessionView =>
   ({ id: `${gameId}-${y}-${m}-${d}-${hours}`, gameId, hours, day: new Date(y, m, d).getTime(), endedAt: new Date(y, m, d, 20).getTime(), pending: false });
@@ -31,4 +31,16 @@ test('the wheel turns one page per push', () => {
   assert.equal(gate(-100, 5000), -1); // one notch of a mouse
   assert.equal(gate(-100, 5100), 0);
   assert.equal(gate(-100, 5600), -1);
+});
+
+test('hours as squares of a day each, however many', () => {
+  assert.deepEqual([0.5, 14, 24, 457, 2000].map(nonstop), [{ days: 0, hours: 0.5 }, { days: 0, hours: 14 }, { days: 1, hours: 0 }, { days: 19, hours: 1 }, { days: 83, hours: 8 }]);
+  assert.equal(squares(24).n, 1);
+  assert.equal(squares(457).n, 20);
+  assert.equal(squares(8000).n, 334);
+  for (const hours of [0.5, 14, 24, 457, 2000, 8000]) {
+    const { n } = squares(hours), g = grid(n, 700, 250);
+    assert.ok(g.cols * g.rows >= n && g.cols * g.side + (g.cols - 1) * g.gap <= 700.001 && g.rows * g.side + (g.rows - 1) * g.gap <= 250.001, `${hours}`);
+    assert.ok(g.side >= 12, `${hours}: squares of ${g.side}px`);
+  }
 });
