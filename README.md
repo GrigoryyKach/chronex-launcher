@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.1. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.2. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 Not in it yet: searching for installed games, session notes, self-update, an installer.
 
@@ -82,9 +82,9 @@ in `src/tokens.css`; the mark, Done, Dropped, platinum, the rarities and the str
 
 ## Steam import and the backup file
 
-Settings, Integrations, the Steam page. Enter your Steam ID and a Web API key (the links there lead to both); the key is kept
+Settings, Integrations, the Steam page. Enter your Steam ID and a Web API key, side by side (the links there lead to both); the key is kept
 encrypted on this computer and is sent to Steam only. The list shows the games whose hours differ and the new ones,
-32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist. Profile
+32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist (a window of its own). Profile
 privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
 
 ## Time to beat

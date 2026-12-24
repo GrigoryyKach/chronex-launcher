@@ -1,6 +1,6 @@
 // Settings, "Integrations": the Steam import and its blocklist; and saving the backup file.
 import { api, type AppState, type Blocked, type Status, type SteamAccount, type SteamItem, type SteamReview } from '../api.ts';
-import { h, icon } from '../dom.ts';
+import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, hoursShort, t, tn, type Key } from '../i18n.ts';
 import { pageSlots } from '../pages.ts';
@@ -8,7 +8,7 @@ import { allIncluded, change, choices, included, named, result, shared, start, u
 import { cached, errorText, go, run, toast, ui } from '../store.ts';
 import { beatSettings, forgetTypedSecret } from './beat.ts';
 import { button, select } from './bits.ts';
-import { confirmDelete } from './dialogs.ts';
+import { confirmDelete, open } from './dialogs.ts';
 
 const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
 const PAGE = 32;
@@ -23,7 +23,6 @@ const steam = {
   picks: new Map<number, Pick>(),
   query: '',
   pages: { conflicts: 0, fresh: 0 },
-  blockQuery: '',
 };
 
 const redraw = () => go({});
@@ -102,21 +101,26 @@ function credentials(): Node[] {
     return h('label', { class: 'field' }, h('span', {}, label), input);
   };
   const help = (which: 'id' | 'key', text: string) => button(`steam-help-${which}`, text, () => void run(api.openSteamHelp(which)), { cls: 'link', icon: icons.external });
+  const hidden = blockedList();
   return [
-    h('div', { class: 'steam-field' }, field('steam-id', t('steam.id'), 'text', id, v => { steam.id = v; }, '76561198000000000'), help('id', t('steam.helpId'))),
-    h('div', { class: 'steam-field' },
-      keep
-        ? h('div', { class: 'field' }, h('span', {}, t('steam.key')), h('div', { class: 'saved-key' }, icon(icons.key), h('span', { class: 'dots', 'aria-hidden': 'true' }, '••••••••'), h('span', {}, t('steam.keySaved')),
-          button('steam-replace', t('steam.replace'), () => { steam.replacing = true; redraw(); focusOn('steam-key'); }, { disabled: busy })))
-        : field('steam-key', t('steam.key'), 'password', steam.key, v => { steam.key = v; }, t('steam.keyPlaceholder')),
-      help('key', t('steam.helpKey'))),
+    h('div', { class: 'steam-fields' },
+      h('div', { class: 'steam-field' }, field('steam-id', t('steam.id'), 'text', id, v => { steam.id = v; }, '76561198000000000'), help('id', t('steam.helpId'))),
+      h('div', { class: 'steam-field' },
+        keep
+          ? h('div', { class: 'field' }, h('span', {}, t('steam.key')), h('div', { class: 'saved-key' }, icon(icons.key), h('span', { class: 'dots', 'aria-hidden': 'true' }, '••••••••'), h('span', {}, t('steam.keySaved')),
+            button('steam-replace', t('steam.replace'), () => { steam.replacing = true; redraw(); focusOn('steam-key'); }, { disabled: busy })))
+          : field('steam-key', t('steam.key'), 'password', steam.key, v => { steam.key = v; }, t('steam.keyPlaceholder')),
+        help('key', t('steam.helpKey')))),
     h('p', { class: 'muted' }, t('steam.privacy')),
     ...(steam.error ? [h('p', { class: 'error', role: 'alert' }, errorOf(steam.error))] : []),
     h('div', { class: 'actions' },
       button('steam-fetch', t(steam.busy === 'fetch' ? 'steam.fetching' : 'steam.fetch'), () => void fetchGames(id), { cls: steam.review ? '' : 'primary', icon: icons.download, disabled: busy }),
+      button('steam-blocklist', `${t('block.title')}${Array.isArray(hidden) ? ` (${hidden.length})` : ''}`, openBlocklist, { icon: icons.ban }),
       (saved.hasKey || !!saved.steamId) && button('steam-forget', t('steam.forget'), () => void forget(), { cls: 'ghost', icon: icons.trash, disabled: busy })),
   ];
 }
+
+const blockedList = () => cached<Blocked[]>('blocklist', api.blocklist);
 
 const pickOf = (i: SteamItem) => steam.picks.get(i.appid)!;
 function set(appid: number, patch: Partial<Pick>): void {
@@ -155,7 +159,7 @@ function art(appid: number): HTMLElement {
   const box = h('span', { class: 'capsule', 'data-keep': `capsule-${appid}` });
   const img = h('img', { src: capsule(appid), alt: '', loading: 'lazy', draggable: 'false' });
   img.addEventListener('error', () => img.remove());
-  box.append(img);
+  box.append(icon(icons.gamepad), img); // the picture covers the icon; many a beta has none
   return box;
 }
 
@@ -214,10 +218,7 @@ function review(): HTMLElement | null {
   if (!r) return null;
   const { picks } = steam;
   const hidden = r.blocked > 0 && h('p', { class: 'hint' }, t('steam.hidden', { n: r.blocked }), ' ',
-    button('steam-to-blocklist', t('steam.toBlocklist'), () => {
-      document.querySelector('.blocklist')?.closest('.row')?.scrollIntoView({ block: 'start' });
-      focusOn('block-find');
-    }, { cls: 'link' }));
+    button('steam-to-blocklist', t('steam.toBlocklist'), openBlocklist, { cls: 'link' }));
   if (!r.items.length) return h('div', { class: 'steam-review empty' }, h('p', { role: 'status' }, icon(icons.circleCheck), t('steam.match')), hidden);
   const chosen = included(r.items, picks);
   const found = named(r.items, steam.query);
@@ -238,12 +239,12 @@ function review(): HTMLElement | null {
           ...STATUSES.map(s => h('button', {
             type: 'button', class: 'filter', 'data-k': `all-${s}`, 'aria-pressed': String(all === s), disabled: !chosen.length,
             onclick: () => { change(r.items, picks, { status: s }, (_, p) => !p.excluded); redraw(); },
-          }, t(`status.${s}`)))))),
+          }, t(`status.${s}`)))),
+        h('label', { class: 'search steam-find' }, icon(icons.search), h('input', {
+          type: 'search', 'data-k': 'steam-find', autocomplete: 'off', spellcheck: 'false', value: steam.query, placeholder: t('steam.find'), 'aria-label': t('steam.find'),
+          oninput: (e: Event) => { steam.query = (e.target as HTMLInputElement).value; steam.pages = { conflicts: 0, fresh: 0 }; redraw(); },
+        })))),
     hidden,
-    h('label', { class: 'search steam-find' }, icon(icons.search), h('input', {
-      type: 'search', 'data-k': 'steam-find', autocomplete: 'off', spellcheck: 'false', value: steam.query, placeholder: t('steam.find'), 'aria-label': t('steam.find'),
-      oninput: (e: Event) => { steam.query = (e.target as HTMLInputElement).value; steam.pages = { conflicts: 0, fresh: 0 }; redraw(); },
-    })),
     !found.length && h('p', { class: 'hint' }, t('lib.none')),
     section('conflicts', t('steam.conflictsTitle'), found.filter(i => i.local)),
     section('fresh', t('steam.freshTitle'), found.filter(i => !i.local)));
@@ -251,32 +252,50 @@ function review(): HTMLElement | null {
   return list;
 }
 
-function blocklist(): Node[] {
-  const answer = cached<Blocked[]>('blocklist', api.blocklist);
-  if (!Array.isArray(answer)) return [h('p', { class: 'muted' }, t(answer === 'error' ? 'err.failed' : 'load.label'))];
-  if (!answer.length) return [h('p', { class: 'muted blocklist' }, t('block.empty'))];
-  const found = named(answer, steam.blockQuery);
-  const unblock = async (item: Blocked) => {
+/** The blocklist in a window of its own; it redraws itself, being outside what `render` draws. */
+function openBlocklist(): void {
+  let list: Blocked[] | 'error' | null = null, query = '';
+  const count = h('p', { class: 'muted', role: 'status' });
+  const box = h('div', { class: 'blocked-box' });
+  const clear = button('block-clear', t('block.clear'), () => confirmDelete(t('block.clearTitle'), tn('block.count', (list as Blocked[]).length), [t('block.clearText')], t('block.clear'),
+    () => api.clearBlocklist().then(() => { if (steam.review) steam.review.blocked = 0; return load(); })), { cls: 'danger', icon: icons.trash });
+  const input = h('input', {
+    type: 'search', 'data-k': 'block-find', autocomplete: 'off', spellcheck: 'false', placeholder: t('steam.find'), 'aria-label': t('block.find'),
+    oninput: () => { query = input.value; draw(); },
+  });
+  const draw = () => {
+    if (!Array.isArray(list)) {
+      count.textContent = t(list === 'error' ? 'err.failed' : 'load.label');
+      clear.hidden = true;
+      return;
+    }
+    const found = named(list, query);
+    count.textContent = list.length ? tn('block.count', list.length) : t('block.empty');
+    clear.hidden = !list.length;
+    morph(box, h('div', {}, found.length
+      ? h('ul', { class: 'blocked', 'data-scroll': 'blocked' }, ...found.map(item => h('li', { 'data-k': `blocked-${item.appid}` },
+        h('span', { title: item.name }, item.name),
+        button(`unblock-${item.appid}`, t('block.remove'), () => void unblock(item, found), { cls: 'ghost' }))))
+      : !!list.length && h('p', { class: 'hint' }, t('lib.none'))));
+  };
+  const load = async () => {
+    list = await api.blocklist().catch(() => 'error' as const);
+    draw();
+  };
+  const unblock = async (item: Blocked, found: Blocked[]) => {
     const next = found[found.indexOf(item) + 1] ?? found[found.indexOf(item) - 1];
     await run(api.steamUnblock(item.appid));
     if (steam.review) steam.review.blocked = Math.max(0, steam.review.blocked - 1);
+    await load();
     redraw();
     focusOn(next ? `unblock-${next.appid}` : 'block-find');
   };
-  return [
-    h('p', { class: 'blocklist' }, tn('block.count', answer.length)),
-    h('label', { class: 'search block-find' }, icon(icons.search), h('input', {
-      type: 'search', 'data-k': 'block-find', autocomplete: 'off', spellcheck: 'false', value: steam.blockQuery, placeholder: t('steam.find'), 'aria-label': t('block.find'),
-      oninput: (e: Event) => { steam.blockQuery = (e.target as HTMLInputElement).value; redraw(); },
-    })),
-    found.length
-      ? h('ul', { class: 'blocked', 'data-scroll': 'blocked' }, ...found.map(item => h('li', { 'data-k': `blocked-${item.appid}` },
-        h('span', { title: item.name }, item.name),
-        button(`unblock-${item.appid}`, t('block.remove'), () => void unblock(item), { cls: 'ghost' }))))
-      : h('p', { class: 'hint' }, t('lib.none')),
-    h('div', { class: 'actions' }, button('block-clear', t('block.clear'), () => confirmDelete(t('block.clearTitle'), tn('block.count', answer.length), [t('block.clearText')], t('block.clear'),
-      () => api.clearBlocklist().then(() => { if (steam.review) steam.review.blocked = 0; })), { cls: 'danger', icon: icons.trash })),
-  ];
+  const dialog: HTMLDialogElement = open(t('block.title'), count,
+    h('label', { class: 'search' }, icon(icons.search), input), box,
+    h('div', { class: 'actions end' }, clear, button('block-close', t('win.close'), () => dialog.close())));
+  dialog.classList.add('blocklist');
+  draw();
+  void load();
 }
 
 interface Service {
@@ -295,7 +314,8 @@ const SERVICES: Service[] = [
       const list = onPage ? review() : null;
       return [
         { find: 'find.steam', title: 'Steam', body: shown ? credentials() : [], after: list ? [list] : [] },
-        { find: 'find.blocklist', title: t('block.title'), body: shown ? blocklist() : [] },
+        // The search names it as a thing of its own; on the page it is one of the buttons above.
+        ...(shown && !onPage ? [{ find: 'find.blocklist' as Key, title: t('block.title'), body: [button('block-open', t('steam.toBlocklist'), openBlocklist, { icon: icons.ban })] }] : []),
       ];
     },
   },

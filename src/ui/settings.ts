@@ -143,7 +143,10 @@ export function settingsView(): HTMLElement {
   const words = ui.find.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const full = !words.length && tab === 'integrations';
   const all = items(s, full);
-  const row = (item: Item, level: 'h2' | 'h3') => h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
+  // A service's page needs no label beside it: the tab above already names it. The search keeps the labels.
+  const row = (item: Item, level: 'h2' | 'h3') => item.service && level === 'h2'
+    ? h('section', { class: 'row bare', 'aria-label': item.title }, h('div', { class: 'row-body' }, ...item.body))
+    : h('section', { class: 'row' }, h(level, {}, item.title), h('div', { class: 'row-body' }, ...item.body));
 
   let content: Node[];
   if (!words.length) content = [h('h1', {}, name(tab)), ...(tab === 'integrations' ? [serviceTabs(s)] : []),
