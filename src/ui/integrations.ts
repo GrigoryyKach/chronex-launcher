@@ -111,7 +111,7 @@ function credentials(): Node[] {
         : field('steam-key', t('steam.key'), 'password', steam.key, v => { steam.key = v; }, t('steam.keyPlaceholder')),
       help('key', t('steam.helpKey'))),
     h('p', { class: 'muted' }, t('steam.privacy')),
-    steam.error ? h('p', { class: 'error', role: 'alert' }, errorOf(steam.error)) : h('span', { class: 'sr' }),
+    ...(steam.error ? [h('p', { class: 'error', role: 'alert' }, errorOf(steam.error))] : []),
     h('div', { class: 'actions' },
       button('steam-fetch', t(steam.busy === 'fetch' ? 'steam.fetching' : 'steam.fetch'), () => void fetchGames(id), { cls: steam.review ? '' : 'primary', icon: icons.download, disabled: busy }),
       (saved.hasKey || !!saved.steamId) && button('steam-forget', t('steam.forget'), () => void forget(), { cls: 'ghost', icon: icons.trash, disabled: busy })),
@@ -159,6 +159,12 @@ function art(appid: number): HTMLElement {
   return box;
 }
 
+function blockButton(item: SteamItem): HTMLElement {
+  const b = button(`block-${item.appid}`, t('steam.block'), () => void block(item), { cls: 'ghost square steam-block', icon: icons.ban, iconOnly: true });
+  b.setAttribute('aria-label', `${t('steam.block')}: ${item.name}`);
+  return b;
+}
+
 function card(item: SteamItem): HTMLElement {
   const p = pickOf(item), id = item.appid, local = item.local;
   const resolve = (r: Pick['resolution']) => h('button', {
@@ -179,7 +185,8 @@ function card(item: SteamItem): HTMLElement {
       select({ 'data-k': `st-${id}`, 'aria-label': t('steam.statusOf', { name: item.name }), onchange: (e: Event) => set(id, { status: (e.target as HTMLSelectElement).value as Status }) },
         ...STATUSES.map(s => h('option', { value: s, selected: p.status === s }, t(`status.${s}`)))),
       local && h('span', { class: 'choice', role: 'group', 'aria-label': t('steam.hoursOf', { name: item.name }) }, resolve('replace'), resolve('add')),
-      button(`block-${id}`, t('steam.block'), () => void block(item), { cls: 'ghost steam-block', icon: icons.ban })));
+    ),
+    blockButton(item));
 }
 
 function section(kind: 'conflicts' | 'fresh', title: string, list: SteamItem[]): HTMLElement | false {
@@ -285,7 +292,7 @@ export function integrationItems(s: AppState, full: boolean) {
   const list = full ? review() : null;
   return [
     { tab: 'integrations' as const, find: 'find.steam' as Key, title: 'Steam', body: shown ? credentials() : [], after: list ? [list] : [] },
-    { tab: 'integrations' as const, find: 'find.blocklist' as Key, title: t('block.title'), body: shown ? blocklist() : [] },
     { tab: 'integrations' as const, find: 'find.igdb' as Key, title: t('igdb.title'), body: shown ? beatSettings(s) : [] },
+    { tab: 'integrations' as const, find: 'find.blocklist' as Key, title: t('block.title'), body: shown ? blocklist() : [] },
   ];
 }

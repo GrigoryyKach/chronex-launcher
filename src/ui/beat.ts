@@ -32,10 +32,12 @@ function scale(g: GameView): HTMLElement | false {
     ...MARKS.filter(([k]) => g.beat![k] && g.beat![k]! < top).map(([k]) => h('span', { class: 'beat-tick', 'data-k': `tick-${k}`, style: `left:${percent(g.beat![k]!)}` })));
 }
 
-// The keys are the last row of the tab: bring them into view.
+// The keys may be under a long Steam list: bring their row into view.
 function toKeys(): void {
   go({ view: 'settings', tab: 'integrations', find: '' });
-  document.querySelector<HTMLElement>('[data-k="igdb-id"]')?.focus();
+  const field = document.querySelector<HTMLElement>('[data-k="igdb-id"]');
+  field?.closest('.row')?.scrollIntoView({ block: 'start' });
+  field?.focus({ preventScroll: true });
 }
 
 export function beatBlock(g: GameView): HTMLElement {
@@ -101,7 +103,7 @@ function chooseBeat(g: GameView): void {
   input.autofocus = true;
   const dialog: HTMLDialogElement = open(t('beat.chooseTitle'),
     h('label', { class: 'search' }, icon(icons.search), input),
-    h('p', { class: 'hint' }, t('beat.legend')),
+    h('p', { class: 'hint beat-legend' }, t('beat.legend')),
     box,
     h('div', { class: 'actions end' },
       ...(g.beat ? [button('beat-remove', t('beat.remove'), () => void choose(null), { cls: 'danger', icon: icons.trash })] : []),
@@ -171,7 +173,7 @@ export function beatSettings(s: AppState): Node[] {
         button('igdb-replace', t('steam.replace'), () => { keys.replacing = true; redraw(); focusOn('igdb-secret'); })))
       : field('igdb-secret', 'Client Secret', 'password', keys.secret, v => { keys.secret = v; }),
     h('p', { class: 'muted' }, t('igdb.privacy')),
-    keys.error ? h('p', { class: 'error', role: 'alert' }, errorText(keys.error)) : h('span', { class: 'sr' }),
+    ...(keys.error ? [h('p', { class: 'error', role: 'alert' }, errorText(keys.error))] : []),
     h('div', { class: 'actions' },
       button('igdb-save', t(keys.saving ? 'igdb.saving' : 'igdb.save'), () => void save(id), { cls: s.beat.ready ? '' : 'primary', icon: icons.check, disabled: keys.saving || !id.trim() || (!keep && !keys.secret.trim()) }),
       (saved.hasSecret || !!saved.clientId) && button('igdb-forget', t('igdb.forget'), () => void forget(), { cls: 'ghost', icon: icons.trash, disabled: keys.saving })),
