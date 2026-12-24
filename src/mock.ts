@@ -7,6 +7,7 @@
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
 //      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
+//      Folders: ?folders=none|new|many|missing, ?scanslow. Default: three games' files in two watched folders.
 //      Filters: ?dual (Kestrel Nine dropped on PC, done on PS5), ?lib=300 (that many games).
 //      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
 //      Pictures: ?covers=mix (some games have none, some have one that does not open).
@@ -14,7 +15,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -246,7 +247,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.5', platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.6', platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -257,7 +258,7 @@ const state: AppState = {
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { notePrompt: false, autostart: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
+  settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, autostart: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };
@@ -466,6 +467,20 @@ const commands: Record<string, (a: any) => unknown> = {
   set_currency: ({ currency }) => { state.currency = currency; },
   achievements_seen: ({ ids }) => { state.achievements = summary(state.achievements.fresh.filter(a => !ids.includes(a.id))); },
   level_seen: () => { seen = Math.max(seen ?? 1, level().level); },
+  add_scan_folder: () => {
+    const next = `F:\\More games ${state.settings.scanFolders.length + 1}`;
+    state.settings.scanFolders = [...state.settings.scanFolders, next];
+    return true;
+  },
+  remove_scan_folder: ({ path }) => { state.settings.scanFolders = state.settings.scanFolders.filter(p => p !== path); },
+  scan: async () => {
+    if (!state.settings.scanFolders.length) throw 'no_folders';
+    scanStopped = false;
+    for (let i = 0; i < (params.has('scanslow') ? 600 : 3) && !scanStopped; i++) await new Promise(ok => setTimeout(ok, 100));
+    if (scanStopped) throw 'stopped';
+    return found();
+  },
+  stop_scan: () => { scanStopped = true; },
   pick_file: () => ({ token: `t${++picks}`, launch: launch('HollowPeak.exe', { steam: true, viaSteam: true }), suggestedTitle: 'Hollow Peak', steamAppId: '0' }),
   bind_file: ({ gameId, viaSteam }) => { find(gameId).launch = launch('HollowPeak.exe', { steam: true, viaSteam }); },
   set_via_steam: ({ gameId, viaSteam }) => { find(gameId).launch!.viaSteam = viaSteam; },
@@ -514,7 +529,24 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+let scanStopped = false;
+function found(): Scan {
+  const missing = params.get('folders') === 'missing' ? ['E:\\SteamLibrary\\steamapps\\common'] : [];
+  if (params.get('folders') === 'new') return { found: [], bound: 4, missing };
+  const file = (group: string, name: string, folder: string, extra = false, steam = false): Found => ({
+    token: `f${++picks}`, group, folder, extra, suggestedTitle: group.replace(/ v[\d.]+$/, ''), ...(steam ? { steamAppId: '123' } : {}),
+    launch: launch(name, { path: `D:\\Games\\${folder ? folder + '\\' : ''}${name}`, steam, viaSteam: true }),
+  });
+  // By group, the tools last in each, as the core orders them.
+  const few = [file('Hollow Peak', 'HollowPeak.exe', 'Hollow Peak', false, true), file('Hollow Peak', 'HollowPeakEditor.exe', 'Hollow Peak\\tools'),
+    file('Mothlight v1.2', 'mothlight.exe', 'Mothlight v1.2'), file('Mothlight v1.2', 'UnityCrashHandler64.exe', 'Mothlight v1.2', true),
+    file('Vellum', 'Vellum-Win64-Shipping.exe', 'Vellum\\Binaries\\Win64'), file('Vellum', 'unins000.exe', 'Vellum', true)];
+  if (params.get('folders') !== 'many') return { found: few, bound: 2, missing };
+  const many = Array.from({ length: 500 }, (_, i) => file(`Game ${String(Math.floor(i / 2) + 1).padStart(3, '0')}`, i % 2 ? `tool${i}.exe` : `game${i}.exe`, `Game ${Math.floor(i / 2) + 1}`));
+  return { found: many, bound: 0, missing };
+}
+
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

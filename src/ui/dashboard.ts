@@ -10,7 +10,8 @@ import { recapBand } from './recap.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
-import { hideTip, playMap, showTip } from './map.ts';
+import { playMap } from './map.ts';
+import { hideTip, showTip } from './tip.ts';
 
 export function dashboardView(): HTMLElement {
   if (!ui.state!.games.length) return emptyView();
@@ -55,14 +56,18 @@ function numbers(data: Dashboard): HTMLElement {
   const cash = (n: number, digits: number) => money(n, lang, ui.state!.currency, digits);
   // Two pieces that stay whole, so a narrow card breaks before the dash, into two lines at most.
   const part = (text: string) => h('span', {}, text);
-  const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', title = '') =>
-    h('div', { class: `n-${k}`, title: title || undefined }, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value),
-      h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i) => [i ? ' ' : '', part(i ? `— ${x}` : x)])));
+  // `was`: last year's number, told in a label under the card; the handlers are always set, for morph to replace them.
+  const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', was = '') => {
+    const tell = (e: Event) => { if (was) showTip(e, [h('span', { class: 'muted' }, t('num.year', { year: year - 1 })), h('strong', { class: `num ${cls}` }, was)], true); };
+    return h('div', { class: `n-${k} ${was ? 'has-tip' : ''}`, onmouseenter: tell, onmouseleave: hideTip }, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value),
+      h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i) => [i ? ' ' : '', part(i ? `— ${x}` : x)])),
+      was ? h('dd', { class: 'sr' }, t('num.was', { year: year - 1, value: was })) : false);
+  };
   const yearly = (k: 'hours' | 'done' | 'dropped' | 'platinum', v: Yearly, show: (n: number) => string, cls: string) => {
     const by = change(v.year, v.lastYear);
     return item(k, t(`num.${k}`), show(v.total), [t('num.thisYear', { value: show(v.year) }),
       by !== null && (by === 0 ? t('num.same') : t(by > 0 ? 'num.more' : 'num.less', { n: plain(Math.abs(by)) }))],
-    cls, v.lastYear > 0 ? t('num.was', { year: year - 1, value: show(v.lastYear) }) : '');
+    cls, v.lastYear > 0 ? show(v.lastYear) : '');
   };
   return h('dl', { class: 'numbers' },
     item('played', t('num.played'), plain(data.played), [t('num.active', { n: plain(data.active) })]),

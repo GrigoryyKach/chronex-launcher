@@ -58,6 +58,17 @@ export interface Settings {
   theme: string; // one of THEMES
   notePrompt: boolean; // ask for a note after a session
   autostart: boolean; // start with the system, in the tray; says what the system really has
+  scanFolders: string[]; // where games are looked for; changed by its own commands only
+}
+export interface Scan { found: Found[]; bound: number; missing: string[] } // bound: found files already bound, not listed
+export interface Found {
+  token: string; // as from pickFile: for bindFile and addGame
+  launch: LaunchView;
+  suggestedTitle: string;
+  steamAppId?: string;
+  group: string;  // the game's folder
+  folder: string; // where in the watched folder, without the file's name
+  extra: boolean; // a tool or a spare file, hidden until asked for
 }
 export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
 export type Currency = 'USD' | 'UAH' | 'EUR';
@@ -173,6 +184,10 @@ export const api = {
   getState: () => call<AppState>('get_state'),
   gameSessions: (gameId: string) => call<SessionView[]>('game_sessions', { gameId }),
   pickFile: () => call<Picked | null>('pick_file'),
+  addScanFolder: () => call<boolean>('add_scan_folder'),
+  removeScanFolder: (path: string) => call('remove_scan_folder', { path }),
+  scan: () => call<Scan>('scan'),
+  stopScan: () => call('stop_scan'),
   bindFile: (gameId: string, token: string, viaSteam: boolean) => call('bind_file', { gameId, token, viaSteam }),
   setViaSteam: (gameId: string, viaSteam: boolean) => call('set_via_steam', { gameId, viaSteam }),
   unbindFile: (gameId: string) => call('unbind_file', { gameId }),

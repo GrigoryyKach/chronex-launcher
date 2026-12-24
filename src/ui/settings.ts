@@ -1,5 +1,6 @@
 // Settings: a sidebar with a search and tabs; the search shows the working settings themselves.
 import { api, THEMES, type AppState, type Currency, type Settings } from '../api.ts';
+import { addFolder, missingFolders, scanPressed } from './scan.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, t, time, type Key } from '../i18n.ts';
@@ -67,6 +68,15 @@ function items(s: AppState, full: boolean): Item[] {
     { tab: 'games', find: 'find.games', title: t('set.hide'), body: [
       setting('hide-on-play', 'hideOnPlay', t('set.hideOnPlay')),
       s.settings.hideOnPlay && h('div', { class: 'segmented two', role: 'group', 'aria-label': t('set.hideWhere') }, where('tray'), where('minimize'))] },
+    { tab: 'games', find: 'find.folders', title: t('set.folders'), body: [
+      h('p', { class: 'muted' }, t('scan.why')),
+      s.settings.scanFolders.length ? h('ul', { class: 'folders' }, ...s.settings.scanFolders.map((path, i) => h('li', { 'data-k': `folder-${path}` },
+        h('span', { class: 'folder-path', title: path }, path),
+        missingFolders.includes(path) ? h('span', { class: 'folder-missing' }, t('scan.gone')) : h('span', {}),
+        button(`scan-remove-${i}`, t('block.remove'), () => void run(api.removeScanFolder(path)), { cls: 'ghost' })))) : false,
+      h('div', { class: 'actions' },
+        button('scan-add', t('scan.add'), () => void addFolder(), { icon: icons.folder }),
+        button('scan-run', t('scan.button'), scanPressed, { icon: icons.refresh, disabled: !s.settings.scanFolders.length }))] },
     { tab: 'appearance', find: 'find.theme', title: t('set.theme'), body: [
       h('div', { class: 'themes', role: 'radiogroup', 'aria-label': t('set.theme') }, ...THEMES.map(id => h('label', { class: 'theme' },
         h('input', { type: 'radio', name: 'theme', 'data-k': `theme-${id}`, checked: s.settings.theme === id, onchange: () => set({ theme: id }) }),

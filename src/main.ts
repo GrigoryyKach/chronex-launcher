@@ -14,7 +14,8 @@ import { streakChip, streakPanel } from './ui/streak.ts';
 import { celebrate } from './ui/levelup.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
-import { hideTip } from './ui/map.ts';
+import { hideTip } from './ui/tip.ts';
+import { scanPressed, scanning } from './ui/scan.ts';
 import { currentService, forgetTypedKeys } from './ui/integrations.ts';
 import { noteDialog } from './ui/sessions.ts';
 import { settingsView } from './ui/settings.ts';
@@ -89,6 +90,7 @@ function topbar(s: AppState | null): HTMLElement {
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
     s && running(s),
     s && syncChip(s),
+    s && button('scan', t(scanning ? 'scan.stop' : 'scan.button'), scanPressed, { cls: `ghost tool ${scanning ? 'spinning' : ''}`, icon: icons.refresh, iconOnly: true }),
     s && streakChip(s.streak),
     s && levelChip(s.level),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),

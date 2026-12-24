@@ -6,20 +6,7 @@ import { duration, fullDate, hoursShort, month, t, tn, weekdayName } from '../i1
 import { cached, gameOf, go, openGame, today, ui } from '../store.ts';
 import { gameRow, select } from './bits.ts';
 import { gameMenu } from './menus.ts';
-
-/** One floating label for hovered and focused squares and bars; it lives outside the redrawn tree. */
-const tip = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
-document.body.append(tip);
-
-export function showTip(e: Event, text: string): void {
-  const r = (e.currentTarget as Element).getBoundingClientRect();
-  tip.textContent = text;
-  tip.hidden = false;
-  const half = tip.offsetWidth / 2;
-  tip.style.left = `${Math.min(innerWidth - half - 8, Math.max(half + 8, r.left + r.width / 2))}px`;
-  tip.style.top = `${r.top - 8}px`;
-}
-export const hideTip = () => { tip.hidden = true; };
+import { hideTip, showTip } from './tip.ts';
 
 const dayText = (day: number, hours: number) => `${fullDate(day)}: ${hours ? duration(hours) : t('map.none')}`;
 
