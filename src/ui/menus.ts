@@ -3,7 +3,8 @@ import { api, clipboard, type GameView, type SessionView, type Status } from '..
 import { icons } from '../icons.ts';
 import { t } from '../i18n.ts';
 import { chooseFile, openGame, run, ui } from '../store.ts';
-import { confirmDeleteGame, confirmDeleteSession, editGameDialog, pickStatus } from './dialogs.ts';
+import { confirmDeleteGame, confirmDeleteSession, pickStatus } from './dialogs.ts';
+import { editGame } from './editor.ts';
 import { noteDialog } from './sessions.ts';
 import { asContextMenu, closeMenu, openMenu, type Item } from './menu.ts';
 
@@ -27,7 +28,7 @@ function gameItems(g: GameView): Item[] {
       run: () => pickStatus(g, s),
     })),
     'sep',
-    { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGameDialog(g) },
+    { k: 'menu-edit', label: t('menu.edit'), icon: icons.pencil, run: () => editGame(g) },
     { k: 'menu-delete', label: t('menu.deleteGame'), icon: icons.trash, danger: true, disabled: mine, run: () => void confirmDeleteGame(g) },
   ];
 }

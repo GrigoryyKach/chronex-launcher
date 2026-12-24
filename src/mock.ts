@@ -13,7 +13,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, ActivityView, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, ActivityView, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 
 const params = new URLSearchParams(location.search);
@@ -111,6 +111,7 @@ if (params.get('notes') !== 'none') history.filter(s => s.gameId === 'g1' || s.g
 
 // Months of play by hand, as the site keeps them.
 const activities = new Map<string, ActivityView[]>();
+const prices = new Map<string, number>();
 function activitiesOf(gameId: string): ActivityView[] {
   if (!activities.has(gameId)) {
     const g = find(gameId), year = new Date(now()).getFullYear();
@@ -388,7 +389,7 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   game_detail: ({ gameId }) => {
     const g = find(gameId);
-    return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: 20, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
+    return structuredClone({ id: g.id, title: g.title, coverUrl: g.coverUrl, steamAppId: g.steamAppId ?? '', price: prices.get(gameId) ?? 20, rating: g.rating, hours: g.hours, firstLaunchAt: g.firstLaunchAt, finishedAt: g.finishedAt, lastPlayedAt: g.lastPlayedAt,
       activities: [...activitiesOf(gameId)].sort((a, b) => b.year - a.year || b.month - a.month) });
   },
   game_stats: ({ gameId }) => {
@@ -406,14 +407,31 @@ const commands: Record<string, (a: any) => unknown> = {
   game_sessions: ({ gameId }) => history.filter(s => s.gameId === gameId).sort(newest),
   dashboard,
   day_games: ({ day }) => sumBy(history.filter(s => s.day === day)),
-  edit_game: ({ gameId, patch }) => {
+  edit_game: ({ gameId, patch }: { gameId: string; patch: GamePatch }) => {
     const g = find(gameId);
+    if (params.get('edit')) throw params.get('edit'); // ?edit=<code>: the core refuses with it
     if (patch.title !== undefined) {
-      if (state.games.some(o => o !== g && o.title.toLowerCase() === patch.title.toLowerCase())) throw 'duplicate';
+      if (!patch.title) throw 'title';
+      if (state.games.some(o => o !== g && o.title.toLowerCase() === patch.title!.toLowerCase())) throw 'duplicate';
       g.title = patch.title;
     }
+    if (patch.steamAppId !== undefined && !/^\d{0,12}$/.test(patch.steamAppId)) throw 'app_id';
+    if (patch.price !== undefined && patch.price < 0) throw 'price';
+    if (patch.hours !== undefined && !(patch.hours >= 0 && patch.hours <= 100_000)) throw 'hours';
+    if (patch.activities) {
+      if (!patch.activitiesFrom) throw 'failed';
+      if (new Set(patch.activities.map(a => `${a.year}-${a.month}`)).size !== patch.activities.length) throw 'month_twice';
+      activities.set(gameId, structuredClone(patch.activities));
+      g.hasPlatinum = patch.activities.some(a => a.hasPlatinum);
+    }
     if (patch.coverUrl !== undefined) g.coverUrl = patch.coverUrl;
+    if (patch.steamAppId !== undefined) g.steamAppId = patch.steamAppId || undefined;
+    if (patch.price !== undefined) prices.set(gameId, patch.price);
+    if (patch.hours !== undefined) g.hours = patch.hours;
     if (patch.rating !== undefined) g.rating = patch.rating || undefined;
+    if (patch.firstLaunchAt !== undefined) g.firstLaunchAt = patch.firstLaunchAt ?? undefined;
+    if (patch.finishedAt !== undefined) g.finishedAt = patch.finishedAt ?? undefined;
+    if (patch.lastPlayedAt !== undefined) g.lastPlayedAt = patch.lastPlayedAt ?? undefined;
   },
   delete_session: ({ sessionId }) => {
     history = history.filter(s => s.id !== sessionId);

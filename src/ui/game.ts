@@ -6,7 +6,8 @@ import { clock, date, duration, monthName, t } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { beatBlock } from './beat.ts';
 import { art, button, cover } from './bits.ts';
-import { confirmDiscard, editGameDialog, pickStatus } from './dialogs.ts';
+import { confirmDiscard, pickStatus } from './dialogs.ts';
+import { editGame } from './editor.ts';
 import { gameMore } from './menus.ts';
 import { lastNote, statCards } from './sessions.ts';
 
@@ -59,7 +60,7 @@ function status(g: GameView): HTMLElement {
     h('div', { class: 'block-head' },
       h('h2', {}, t('game.status')),
       h('div', { class: 'actions' },
-        button('edit', t('game.edit'), () => editGameDialog(g), { icon: icons.pencil }),
+        button('edit', t('game.edit'), () => editGame(g), { icon: icons.pencil }),
         h('button', { type: 'button', class: 'btn icon-btn', 'data-k': 'more', 'aria-label': t('menu.more'), title: t('menu.more'), 'aria-haspopup': 'menu', onclick: gameMore(g) }, icon(icons.more)))),
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', {
       type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.current === s),
@@ -108,7 +109,7 @@ function history(g: GameView): HTMLElement {
   const detail = cached<GameDetail>(`detail-${g.id}`, () => api.gameDetail(g.id));
   const all = typeof detail === 'object' ? detail.activities : [];
   const years = [...new Set(all.map(a => a.year))];
-  const edit = () => editGameDialog(g);
+  const edit = () => editGame(g, 'activities');
   return h('section', { class: 'history' },
     h('div', { class: 'block-head' }, h('h2', {}, t('history.title')),
       all.length > 0 && button('history-edit', t('game.edit'), edit, { icon: icons.pencil, cls: 'ghost' })),

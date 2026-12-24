@@ -1,5 +1,5 @@
 // Native <dialog>: focus trap and Esc come with it.
-import { api, now, type GamePatch, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
+import { api, now, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
 import { h } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, t, time, tn } from '../i18n.ts';
@@ -168,7 +168,7 @@ async function toJpeg(file: File): Promise<string> {
 }
 
 /** Link, file or nothing, with a 2:3 preview. `value()` is what to save. */
-function coverField(initial: string): { el: HTMLElement; value: () => string } {
+export function coverField(initial: string): { el: HTMLElement; value: () => string } {
   let value = initial;
   const preview = h('div', { class: 'preview' });
   const note = h('p', { class: 'hint', role: 'status' });
@@ -252,42 +252,4 @@ export function addGameDialog(): void {
       h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
       steamRow, picture.el, error,
       h('div', { class: 'actions end' }, button('add-cancel', t('add.cancel'), () => dialog.close()), save)));
-}
-
-export function editGameDialog(g: GameView): void {
-  const name = h('input', { type: 'text', 'data-k': 'edit-name', maxlength: 200, autocomplete: 'off', value: g.title, autofocus: true });
-  const rating = h('input', { type: 'number', 'data-k': 'edit-rating', min: 0, max: 10, step: 0.1, value: g.rating ?? '', placeholder: '—' });
-  const picture = coverField(g.coverUrl);
-  const error = h('p', { class: 'error', role: 'alert' });
-  const save = h('button', { type: 'submit', class: 'btn primary', 'data-k': 'edit-save' }, t('edit.save'));
-
-  const submit = async (e: Event) => {
-    e.preventDefault();
-    const title = name.value.trim();
-    if (!title) { error.textContent = t('add.needName'); name.focus(); return; }
-    // Only what was changed is sent, so the rest stays as the site has it.
-    const patch: GamePatch = {};
-    if (title !== g.title) patch.title = title;
-    if (picture.value() !== g.coverUrl) patch.coverUrl = picture.value();
-    const stars = Math.min(10, Math.max(0, Math.round(Number(rating.value) * 10) / 10));
-    if (rating.validity.badInput) { error.textContent = t('edit.badRating'); rating.focus(); return; }
-    if (stars !== (g.rating ?? 0)) patch.rating = stars;
-    if (!Object.keys(patch).length) { dialog.close(); return; }
-    save.disabled = true;
-    try {
-      await api.editGame(g.id, patch);
-      dialog.close();
-    } catch (err) {
-      error.textContent = errorText(err);
-      save.disabled = false;
-    }
-  };
-
-  const dialog: HTMLDialogElement = open(t('edit.title'),
-    h('form', { onsubmit: submit, novalidate: true },
-      h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
-      picture.el,
-      h('label', { class: 'field rating' }, h('span', {}, t('edit.rating')), rating),
-      error,
-      h('div', { class: 'actions end' }, button('edit-cancel', t('add.cancel'), () => dialog.close()), save)));
 }

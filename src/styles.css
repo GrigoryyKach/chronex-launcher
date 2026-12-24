@@ -651,3 +651,37 @@ dialog.sessions-window[open] { display: flex; flex-direction: column; }
 .sess-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 32px minmax(76px, auto) 32px; gap: var(--space-2); align-items: center; min-height: 36px; font-size: var(--text-s); }
 .sess-line > .num { text-align: right; }
 .sess-scroll button.note-text { width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
+
+/* the game editor and its dates */
+dialog.editor { width: min(800px, calc(100% - 32px)); height: min(680px, calc(100% - 32px)); overflow: hidden; }
+dialog.editor[open] { display: flex; flex-direction: column; }
+.editor-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); }
+.editor-tabs button { min-height: 36px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: 600 var(--text-s) var(--font-body); cursor: pointer; }
+.editor-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--action); }
+.editor-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 2px var(--space-2) 2px 2px; }
+.editor-body > div, .editor-dates, .editor-acts > div { display: flex; flex-direction: column; gap: var(--space-3); }
+.editor-body > div[hidden] { display: none; }
+.editor-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; border: 0; }
+.editor-pair legend { margin-bottom: var(--space-1); font-size: var(--text-s); font-weight: 600; }
+.date-field > div { display: flex; gap: var(--space-1); }
+.date-field input { flex: 1; min-width: 0; }
+.date-field input[aria-invalid="true"] { border-color: var(--danger); }
+.act-year { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
+.act-year-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.act-year-head > .muted { flex: 1; font-size: var(--text-s); }
+.editor-acts ul { list-style: none; margin: 0; padding: 0; }
+.editor-acts li { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--line); margin-top: var(--space-2); }
+.act-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.act-line .segmented { flex: 1; }
+.act-line select { text-transform: capitalize; }
+.act-line.more { align-items: end; }
+.act-line.more .platforms { flex: 1; min-width: 160px; justify-content: space-between; border: 1px solid var(--field-line); }
+.act-line.more .platforms span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-line.more .date-field { width: 180px; }
+.act-line.more > .check { min-height: 36px; align-items: center; }
+.platform-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-1) var(--space-3); }
+dialog.calendar { width: 320px; }
+.calendar-top { display: flex; gap: var(--space-2); justify-content: space-between; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: var(--text-s); margin-top: var(--space-2); }
+.calendar-grid .btn { min-width: 0; padding: 0; justify-content: center; }
+.calendar-grid .btn[aria-pressed="true"] { background: var(--action); color: var(--paper-deep); }

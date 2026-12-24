@@ -107,7 +107,13 @@ export interface Dashboard {
 export interface Yearly { total: number; year: number; lastYear: number }
 export interface StreakDay { day: number; state: 'active' | 'frozen' | 'missed' | 'pending' }
 export interface GameHours { gameId: string; hours: number }
-export interface GamePatch { title?: string; coverUrl?: string; rating?: number }
+export interface GamePatch { // only what changed; null clears
+  title?: string; coverUrl?: string; rating?: number | null;
+  steamAppId?: string; price?: number; hours?: number;
+  firstLaunchAt?: number | null; finishedAt?: number | null; lastPlayedAt?: number | null;
+  activities?: ActivityView[]; // the whole list wanted; a new row gets a new id
+  activitiesFrom?: ActivityView[]; // the list the editor opened with, sent along with `activities`
+}
 export interface Picked { token: string; launch: LaunchView; suggestedTitle: string; steamAppId?: string }
 export interface Notice { code: string; params?: Record<string, string | number> }
 
