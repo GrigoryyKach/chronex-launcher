@@ -4,7 +4,7 @@ import { now, type Recap } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { dayOf, duration, hoursShort, lang, t, type Key } from '../i18n.ts';
 import { icons } from '../icons.ts';
-import { grid, nonstop, squares, type Screen } from '../recap.ts';
+import { grid, lineWeeks, nonstop, squares, type Screen } from '../recap.ts';
 import type { Sound } from '../sound.ts';
 import { blankCover, button, picture } from './bits.ts';
 import { animate, burst, calm, spread } from './fx.ts';
@@ -120,7 +120,7 @@ function intro(st: Stage): Node[] {
 
 /**
  * The year's pulse: sessions week by week as one drawn line, so a thousand sessions cost what ten do.
- * The axis is the whole year; this year's line stops at the current week.
+ * The axis is the whole year; this year's line stops at the last week worth drawing (`lineWeeks`).
  */
 function pulse(r: Recap): HTMLElement {
   const weeks = r.weeks.length ? r.weeks : [0];
@@ -129,12 +129,13 @@ function pulse(r: Recap): HTMLElement {
   // room above the highest week for its mark
   const y = (n: number) => 96 - (n / max) * 72;
   let line = `M0 ${y(weeks[0])} L${x(0)} ${y(weeks[0])}`;
+  const drawn = lineWeeks(weeks, r.year, new Date(now()));
   // level at every week: smooth, and never past the values
-  for (let i = 1; i < weeks.length; i++) {
+  for (let i = 1; i < drawn.length; i++) {
     const mid = (x(i - 1) + x(i)) / 2;
     line += ` C${mid} ${y(weeks[i - 1])} ${mid} ${y(weeks[i])} ${x(i)} ${y(weeks[i])}`;
   }
-  const end = x(weeks.length - 1);
+  const end = x(drawn.length - 1);
   const draw = h('div', { class: 'rc-draw' });
   draw.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="rc-pulse-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs>`
     + `<path class="rc-area" d="${line} L${end} 100 L0 100Z"/><path class="rc-line" d="${line}"/></svg>`;
@@ -144,7 +145,7 @@ function pulse(r: Recap): HTMLElement {
     el.style.top = `${top}%`;
     return el;
   };
-  const dot = at(h('i', { class: 'rc-dot' }), end, y(weeks[weeks.length - 1]));
+  const dot = at(h('i', { class: 'rc-dot' }), end, y(drawn[drawn.length - 1]));
   enter(dot, 1400, 'scale(0)', 300, spring);
   const chart = h('div', { class: 'rc-chart' }, draw, dot);
   // No mark on a year without a week that stands out.

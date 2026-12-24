@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Recap, SessionView } from '../src/api.ts';
 import { recapOf, type MockActivity } from '../src/mockRecap.ts';
-import { grid, nonstop, screens, squares, wheelGate } from '../src/recap.ts';
+import { grid, lineWeeks, nonstop, screens, squares, wheelGate } from '../src/recap.ts';
 
 const s = (gameId: string, y: number, m: number, d: number, hours: number): SessionView =>
   ({ id: `${gameId}-${y}-${m}-${d}-${hours}`, gameId, hours, day: new Date(y, m, d).getTime(), endedAt: new Date(y, m, d, 20).getTime(), pending: false });
@@ -43,4 +43,13 @@ test('hours as squares of a day each, however many', () => {
     assert.ok(g.cols * g.rows >= n && g.cols * g.side + (g.cols - 1) * g.gap <= 700.001 && g.rows * g.side + (g.rows - 1) * g.gap <= 250.001, `${hours}`);
     assert.ok(g.side >= 12, `${hours}: squares of ${g.side}px`);
   }
+});
+
+test("the year's line leaves out an unfinished week that would look like a fall", () => {
+  const thursday = new Date(2026, 0, 15); // the third week has one day
+  assert.deepEqual(lineWeeks([5, 6, 1], 2026, thursday), [5, 6]);
+  assert.deepEqual(lineWeeks([5, 6, 6], 2026, thursday), [5, 6, 6]);
+  assert.deepEqual(lineWeeks([1], 2026, new Date(2026, 0, 2)), [1]);
+  assert.deepEqual(lineWeeks([5, 6, 1], 2026, new Date(2026, 0, 21)), [5, 6, 1]); // its seventh day
+  assert.deepEqual(lineWeeks([5, 6, 1], 2025, thursday), [5, 6, 1]);
 });

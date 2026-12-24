@@ -26,6 +26,17 @@ export function nonstop(total: number): { days: number; hours: number } {
   return { days: Math.floor(whole / 24), hours: Math.round((whole % 24) * 10) / 10 };
 }
 
+/**
+ * The weeks the year's line is drawn through. An unfinished week of the running year would look like
+ * a fall, so it is left out, unless it already reaches the one before or is the only one.
+ */
+export function lineWeeks(weeks: number[], year: number, today: Date): number[] {
+  const n = weeks.length;
+  if (n < 2 || year !== today.getFullYear() || weeks[n - 1] >= weeks[n - 2]) return weeks;
+  const passed = Math.round((Date.UTC(year, today.getMonth(), today.getDate()) - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
+  return passed < n * 7 ? weeks.slice(0, -1) : weeks;
+}
+
 /** The squares of the hours screen: one for each 24 hours, the last holds what is left (`last`, of 1). */
 export function squares(total: number): { n: number; last: number } {
   const n = Math.max(1, Math.ceil(total / 24 - 1e-9));
