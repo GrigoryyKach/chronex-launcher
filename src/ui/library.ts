@@ -50,13 +50,14 @@ export function libraryView(): HTMLElement {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
       }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))),
       narrowing(games),
-      h('div', { class: 'sorting' },
+      // sorting and "Add" wrap as one, so neither is left alone on a line
+      h('div', { class: 'tools' }, h('div', { class: 'sorting' },
         h('label', { class: 'sort' },
           h('span', {}, t('lib.sort')),
           select({ 'data-k': 'sort', onchange: (e: Event) => go({ sort: (e.target as HTMLSelectElement).value as Sort, reversed: false }) },
             ...(['last', 'hours', 'title'] as Sort[]).map(s => h('option', { value: s, selected: ui.sort === s }, t(`sort.${s}`))))),
         direction()),
-      button('add', t('lib.add'), () => addGameDialog(), { cls: 'primary', icon: icons.plus })),
+      button('add', t('lib.add'), () => addGameDialog(), { cls: 'primary', icon: icons.plus }))),
     h('div', { class: 'library-scroll', 'data-scroll': 'grid' },
       list.length
         ? h('ul', { class: 'grid' }, ...list.slice(page * size, (page + 1) * size).map(card))

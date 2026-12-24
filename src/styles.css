@@ -309,8 +309,9 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .platforms-panel .platform-grid { align-self: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .platforms-panel .tile { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .platforms-panel .tile .count { margin: 0; color: inherit; opacity: 0.75; }
-/* the list and its direction are one control; it pushes itself and "Add" to the right edge, also when they wrap */
-.sorting { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
+/* the list and its direction are one control; with "Add" it keeps to the right edge, also when they wrap */
+.tools { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; }
+.sorting { display: flex; align-items: center; gap: var(--space-1); }
 .sort { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-s); color: var(--ink-2); }
 .sort select { font-size: var(--text-s); min-height: 32px; }
 .volume { display: flex; align-items: center; gap: var(--space-3); }
@@ -324,7 +325,8 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
   .toolbar .platforms-filter { position: static; }
   .toolbar .platforms-panel { top: auto; left: auto; right: var(--outer); margin-top: var(--space-1); }
   .filter { padding: 0 6px; }
-  .toolbar > .btn { padding-inline: var(--space-3); }
+  .tools { gap: var(--space-2); }
+  .tools > .btn { padding-inline: var(--space-3); }
   .filters { gap: 0; }
   .sort > span:not(.select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
