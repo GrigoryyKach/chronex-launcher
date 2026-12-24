@@ -3,6 +3,7 @@
 //! which may itself be waiting for the engine).
 
 use crate::auth::{Account, Auth, Endpoints, TokenError};
+use crate::autostart;
 use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
@@ -34,10 +35,15 @@ const IGDB_SEARCH_URL: &str = "https://www.igdb.com/search";
 const SYNC_AFTER_CHANGE_MS: i64 = 5_000;
 const SYNC_ON_FOCUS_MS: i64 = 5 * 60_000;
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
+/// The network may come up a while after sign-in.
+const OFFLINE_RETRY_MS: i64 = 30_000;
+const OFFLINE_RETRIES: u32 = 10;
 
 #[derive(Default)]
 struct SyncStatus {
     syncing: bool,
+    /// Quick retries made since the network was last there.
+    retries: u32,
     /// `idle`, `offline` or `error` of the last attempt.
     last: Option<&'static str>,
     error: Option<&'static str>,
@@ -162,7 +168,7 @@ fn state_view(app: &App) -> StateView {
             error: status.error.filter(|_| phase == "error" || phase == "offline"),
             missing: engine.missing(),
         },
-        settings: engine.settings.clone(),
+        settings: Settings { autostart: autostart::enabled(), ..engine.settings.clone() },
         ask_note: engine.ask_note.clone(),
         beat: {
             let search = app.beat.lock().unwrap();
@@ -563,6 +569,12 @@ async fn run_sync(handle: &AppHandle, wait: bool, manual: bool) -> Result<(), &'
         let mut status = app.status.lock().unwrap();
         let first = last == "error" && status.error != error;
         (status.syncing, status.last, status.error) = (false, Some(last), error);
+        if last != "offline" {
+            status.retries = 0;
+        } else if status.retries < OFFLINE_RETRIES {
+            status.retries += 1;
+            status.next_at = Some(now_ms() + OFFLINE_RETRY_MS);
+        }
         first
     };
     if first_failure && !app.auth.account().1 {
@@ -1114,6 +1126,11 @@ async fn set_settings(handle: AppHandle, settings: Settings) -> CmdResult {
     if !settings.valid() {
         return Err("failed");
     }
+    // The system first: if it refuses, nothing changes and the page is told what really is.
+    if settings.autostart != autostart::enabled() && autostart::set(settings.autostart).is_err() {
+        changed(&handle);
+        return Err("autostart");
+    }
     with(&handle, |e| e.set_settings(settings)).map_err(|_| "failed")?;
     let settings = handle.state::<App>().engine.lock().unwrap().settings.clone();
     let [r, g, b] = settings.background();
@@ -1241,7 +1258,12 @@ async fn open_support() -> CmdResult {
 
 pub fn run() {
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|handle, _, _| open_window(handle)))
+        .plugin(tauri_plugin_single_instance::init(|handle, args, _| {
+            // A second start at sign-in asks for nothing.
+            if !autostart::in_tray(&args) {
+                open_window(handle);
+            }
+        }))
         .plugin(tauri_plugin_notification::init())
         // For "Paste" in the launcher's own menu: the page may only read text (see capabilities).
         .plugin(tauri_plugin_clipboard_manager::init());
@@ -1285,7 +1307,10 @@ pub fn run() {
             });
             let handle = tauri_app.handle().clone();
             build_tray(&handle)?;
-            create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
+            autostart::refresh();
+            if !autostart::in_tray(std::env::args()) {
+                create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
+            }
             tauri::async_runtime::spawn({
                 let handle = handle.clone();
                 async move {

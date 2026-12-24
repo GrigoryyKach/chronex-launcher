@@ -284,7 +284,8 @@ fn a_year_is_counted_as_the_site_counts_it() {
             { "id": "5", "gameId": "g1", "year": 2025, "month": 2, "status": "PLAYING", "platforms": ["PC", "PS5"], "hasPlatinum": true },
         ]
     });
-    let r = recap::recap(&lib, 2025);
+    let now = ms(2026, 5, 20, 12);
+    let r = recap::recap(&lib, 2025, now);
     assert_eq!((r.sessions, r.hours, r.days_played), (4, 7.0, 3));
     let longest = r.longest_session.unwrap();
     assert_eq!((longest.game_id.as_str(), longest.hours), ("g1", 2.0));
@@ -304,10 +305,10 @@ fn a_year_is_counted_as_the_site_counts_it() {
     assert_eq!(r.clock.hours, [1.0, 1.0, 0.0, 5.0]);
     assert_eq!((r.clock.percents.iter().sum::<u32>(), r.clock.percents[3], r.clock.top), (100, 72, Some(3)));
 
-    assert_eq!(recap::recap(&lib, 2026).sessions, 1);
+    assert_eq!(recap::recap(&lib, 2026, now).sessions, 1);
     let years = recap::years(&lib);
     assert_eq!(years.iter().map(|y| (y.year, y.hours, y.games)).collect::<Vec<_>>(), [(2026, 3.0, 0), (2025, 7.0, 2), (2024, 0.0, 1)]);
-    let empty = recap::recap(&json!({}), 2025);
+    let empty = recap::recap(&json!({}), 2025, now);
     assert_eq!((empty.sessions, empty.clock.top, empty.best_month, empty.most_hours_day), (0, None, None, None));
 }
 
@@ -366,4 +367,22 @@ fn a_sync_while_the_editor_is_open_is_not_rolled_back() {
     // A removal in the editor removes only what the editor had.
     e.edit_game("g1", saved(opened, Vec::new())).unwrap();
     assert_eq!(rows(&e).iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["new"]);
+}
+
+#[test]
+fn sessions_are_counted_by_the_week_of_the_year() {
+    // A leap year: 31 December is the 366th day, the second of the 53rd seven.
+    let lib = json!({ "sessions": [
+        session("1", "g", ms(2024, 1, 1, 12), 1.0),
+        session("2", "g", ms(2024, 1, 7, 12), 1.0),
+        session("3", "g", ms(2024, 1, 8, 12), 1.0),
+        session("4", "g", ms(2024, 12, 31, 12), 1.0),
+    ] });
+    let past = recap::recap(&lib, 2024, ms(2026, 5, 20, 12));
+    assert_eq!((past.weeks.len(), past.weeks[0], past.weeks[1], past.weeks[52]), (53, 2, 1, 1));
+    assert_eq!(past.weeks.iter().sum::<usize>(), past.sessions);
+    // 15 January is in the third seven: the year so far ends there.
+    let going = recap::recap(&lib, 2025, ms(2025, 1, 15, 12));
+    assert_eq!(going.weeks, [0, 0, 0]);
+    assert_eq!(recap::recap(&lib, 2024, ms(2024, 1, 2, 12)).weeks.iter().sum::<usize>(), 4);
 }

@@ -12,6 +12,7 @@
 
 pub mod achievements;
 pub mod auth;
+pub mod autostart;
 pub mod beat;
 pub mod data;
 pub mod engine;

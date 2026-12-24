@@ -44,11 +44,13 @@ pub struct Settings {
     pub theme: String,
     /// Ask for a note after a session, as the site's setting does. Off unless the user turns it on.
     pub note_prompt: bool,
+    /// Start with the system. The system holds the truth: the state is read from there, see `autostart`.
+    pub autostart: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false }
     }
 }
 
@@ -1485,7 +1487,7 @@ impl Engine {
     }
 
     pub fn recap(&self, year: i32) -> Recap {
-        recap::recap(&self.merged(), year)
+        recap::recap(&self.merged(), year, self.watcher.now())
     }
 
     // ───────── timer and launch ─────────

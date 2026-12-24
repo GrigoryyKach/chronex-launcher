@@ -159,6 +159,8 @@ pub struct Recap {
     pub platinums: usize,
     pub best_month: Option<Month>,
     pub months: [f64; 12],
+    /// Sessions by the seven days counted from 1 January; a year still going ends with the current one.
+    pub weeks: Vec<usize>,
     pub most_sessions_day: Option<Day>,
     pub most_hours_day: Option<Day>,
     pub clock: Clock,
@@ -224,7 +226,7 @@ fn games_played(acts: &[&Value], year: i32) -> usize {
         .len()
 }
 
-pub fn recap(merged: &Value, year: i32) -> Recap {
+pub fn recap(merged: &Value, year: i32, now: i64) -> Recap {
     let sessions = year_sessions(merged, year);
     let acts = activities(merged);
 
@@ -233,6 +235,8 @@ pub fn recap(merged: &Value, year: i32) -> Recap {
     let mut per_day: Vec<(i64, (usize, f64))> = Vec::new();
     let mut per_month: Vec<(u32, (usize, f64))> = Vec::new();
     let mut months = [0.0; 12];
+    let today = local(now).date_naive();
+    let mut weeks = vec![0; if today.year() == year { today.ordinal0() as usize / 7 + 1 } else { 53 }];
     for s in &sessions {
         if longest.is_none_or(|b| s.hours > b.hours) {
             longest = Some(s);
@@ -245,6 +249,10 @@ pub fn recap(merged: &Value, year: i32) -> Recap {
         let sum = slot(&mut per_month, month);
         *sum = (sum.0 + 1, sum.1 + s.hours);
         months[month as usize - 1] += s.hours;
+        let week = local(s.date).ordinal0() as usize / 7;
+        // A session dated after today (a clock set wrong) is shown too.
+        weeks.resize(weeks.len().max(week + 1), 0);
+        weeks[week] += 1;
     }
 
     let most_frequent = per_game.iter().fold(None::<Frequent>, |best, (id, (count, _, _))| match best {
@@ -315,6 +323,7 @@ pub fn recap(merged: &Value, year: i32) -> Recap {
         platinums,
         best_month,
         months,
+        weeks,
         most_sessions_day,
         most_hours_day,
         clock: clock(&sessions),
