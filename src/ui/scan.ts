@@ -183,14 +183,14 @@ function results(scan: Scan): void {
       extra.replaceChildren(name, button(`scan-add-go-${k}`, t('add.save'), add, { cls: 'primary' }));
       name.focus();
     };
-    row.el.replaceChildren(head,
-      h('div', { class: 'scan-act' },
-        input,
-        button(`scan-new-${k}`, t('scan.new'), fresh, { icon: icons.plus })),
-      h('div', { class: 'scan-more' },
-        like ? button(`scan-suggest-${k}`, t('scan.bindTo', { title: like.title }), () => bind(like), { cls: 'ghost', icon: icons.check }) : false,
-        like?.launch ? h('span', { class: 'muted' }, t('scan.replaces', { file: fileOf(like) })) : false),
-      extra, error);
+    // A game of this name that has no file is the likely answer: it leads the row. Replacing a file stays quiet.
+    const best = !!like && !like.launch;
+    const label = like ? t('scan.bindTo', { title: like.title }) : '';
+    const offer = like ? button(`scan-suggest-${k}`, label, () => bind(like), { cls: best ? 'primary' : 'ghost', icon: icons.check }) : false;
+    if (offer) offer.title = label;
+    const more = h('div', { class: 'scan-more' }, offer, like?.launch ? h('span', { class: 'muted' }, t('scan.replaces', { file: fileOf(like) })) : false);
+    const ways = h('div', { class: 'scan-act' }, input, button(`scan-new-${k}`, t('scan.new'), fresh, { icon: icons.plus }));
+    row.el.replaceChildren(head, ...(best ? [more, ways] : [ways, more]), extra, error);
   };
 
   const built = new Set<Row>();
@@ -212,8 +212,11 @@ function results(scan: Scan): void {
       }
       ul!.append(row.el);
     }
+    const tools = rows.filter(r => !r.done && r.item.extra).length;
+    switchRow.hidden = !tools;
+    switchRow.querySelector('span')!.textContent = t('scan.extras', { n: tools });
     const top = list.scrollTop;
-    list.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'hint' }, t('lib.none'))]));
+    list.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'hint' }, !q && tools ? t('scan.onlyTools', { n: tools }) : t('lib.none'))]));
     list.scrollTop = top;
   };
   list.addEventListener('scroll', () => {
@@ -221,7 +224,7 @@ function results(scan: Scan): void {
     if (limit < rows.length && list.scrollTop + list.clientHeight > list.scrollHeight - 400) { limit += STEP; draw(); }
   });
 
-  const hidden = rows.filter(r => r.item.extra).length;
+  const switchRow = toggle('scan-extras', false, on => { extras = on; limit = STEP; list.scrollTop = 0; draw(); }, '');
   const find = h('input', {
     type: 'search', 'data-k': 'scan-find', autocomplete: 'off', spellcheck: 'false', placeholder: t('steam.find'), 'aria-label': t('scan.find'),
     oninput: () => { query = find.value; limit = STEP; list.scrollTop = 0; draw(); },
@@ -230,7 +233,7 @@ function results(scan: Scan): void {
     h('div', { class: 'scan-head' },
       count,
       h('label', { class: 'search' }, icon(icons.search), find),
-      hidden > 0 && toggle('scan-extras', false, on => { extras = on; limit = STEP; list.scrollTop = 0; draw(); }, t('scan.extras', { n: hidden }))),
+      switchRow),
     scan.missing.length ? h('p', { class: 'scan-missing' }, icon(icons.alert), h('span', {}, t('scan.missing', { list: scan.missing.join(', ') }))) : h('span', {}),
     list,
     h('div', { class: 'actions end' }, button('scan-close', t('win.close'), () => dialog.close())),

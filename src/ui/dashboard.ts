@@ -58,7 +58,7 @@ function numbers(data: Dashboard): HTMLElement {
   const part = (text: string) => h('span', {}, text);
   // `was`: last year's number, told in a label under the card; the handlers are always set, for morph to replace them.
   const item = (k: string, label: string, value: string, note: (string | false)[], cls = '', was = '') => {
-    const tell = (e: Event) => { if (was) showTip(e, [h('span', { class: 'muted' }, t('num.year', { year: year - 1 })), h('strong', { class: `num ${cls}` }, was)], true); };
+    const tell = (e: Event) => { if (was) showTip(e, [h('span', { class: 'muted' }, t('num.year', { year: year - 1 })), h('strong', { class: `num ${cls}` }, was)], true, 6); }; // 6: the plate behind the card
     return h('div', { class: `n-${k} ${was ? 'has-tip' : ''}`, onmouseenter: tell, onmouseleave: hideTip }, h('dt', {}, label), h('dd', { class: `big ${cls}` }, value),
       h('dd', { class: 'note' }, ...note.filter(x => x !== false).flatMap((x, i) => [i ? ' ' : '', part(i ? `— ${x}` : x)])),
       was ? h('dd', { class: 'sr' }, t('num.was', { year: year - 1, value: was })) : false);

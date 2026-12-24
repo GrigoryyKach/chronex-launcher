@@ -7,7 +7,7 @@
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
 //      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
-//      Folders: ?folders=none|new|many|missing, ?scanslow. Default: three games' files in two watched folders.
+//      Folders: ?folders=none|new|tools|many|missing, ?scanslow. Default: three games' files in two watched folders.
 //      Filters: ?dual (Kestrel Nine dropped on PC, done on PS5), ?lib=300 (that many games).
 //      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
 //      Pictures: ?covers=mix (some games have none, some have one that does not open).
@@ -541,6 +541,7 @@ function found(): Scan {
   const few = [file('Hollow Peak', 'HollowPeak.exe', 'Hollow Peak', false, true), file('Hollow Peak', 'HollowPeakEditor.exe', 'Hollow Peak\\tools'),
     file('Mothlight v1.2', 'mothlight.exe', 'Mothlight v1.2'), file('Mothlight v1.2', 'UnityCrashHandler64.exe', 'Mothlight v1.2', true),
     file('Vellum', 'Vellum-Win64-Shipping.exe', 'Vellum\\Binaries\\Win64'), file('Vellum', 'unins000.exe', 'Vellum', true)];
+  if (params.get('folders') === 'tools') return { found: few.filter(f => f.extra), bound: 4, missing };
   if (params.get('folders') !== 'many') return { found: few, bound: 2, missing };
   const many = Array.from({ length: 500 }, (_, i) => file(`Game ${String(Math.floor(i / 2) + 1).padStart(3, '0')}`, i % 2 ? `tool${i}.exe` : `game${i}.exe`, `Game ${Math.floor(i / 2) + 1}`));
   return { found: many, bound: 0, missing };

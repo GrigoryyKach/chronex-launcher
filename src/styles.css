@@ -209,7 +209,11 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .tip strong { font-size: var(--text-l); }
 @keyframes tip-in { from { opacity: 0; transform: translateY(var(--from)); } }
 @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
-.numbers > .has-tip.tipped { background: var(--panel-hi); }
+/* a rounded plate with air around the text; it takes no room, so nothing moves, and stays inside the dividing lines */
+.numbers > .has-tip { position: relative; isolation: isolate; }
+.numbers > .has-tip.tipped::before { content: ''; position: absolute; z-index: -1; inset: -6px 4px; border-radius: var(--radius); background: var(--panel-hi); }
+.numbers > .has-tip.tipped:first-child::before { left: -8px; }
+.numbers > .has-tip.tipped:last-child::before { right: -8px; }
 
 /* looking for games in folders */
 .tool.spinning { color: var(--action-hi); }
@@ -233,11 +237,15 @@ dialog.scan-window[open] { display: flex; flex-direction: column; }
 .scan-file { display: flex; flex-direction: column; min-width: 0; font-size: var(--text-s); }
 .scan-file > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scan-act, .scan-extra { display: flex; gap: var(--space-2); }
+.scan-act { grid-column: 2; }
 .scan-act input, .scan-extra input { flex: 1; min-width: 0; }
 .scan-act .btn, .scan-extra .btn { flex: none; }
 .scan-more, .scan-extra, .scan-list li > .error { grid-column: 2; }
 .scan-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-xs); }
 .scan-more .btn { min-height: 28px; font-size: var(--text-s); }
+.scan-more .btn.primary { flex: 1; min-width: 0; min-height: var(--control); }
+.scan-more .btn > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-more .btn { max-width: 100%; }
 .scan-more:empty, .scan-extra:empty, .scan-list li > .error:empty { display: none; }
 .scan-done { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-s); color: var(--done); }
 .scan-popup { position: fixed; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--line-hi); border-radius: var(--radius); background: var(--panel-hi); box-shadow: 0 8px 24px var(--scrim); max-height: 340px; overflow-y: auto; }
@@ -614,6 +622,7 @@ dialog > .actions { margin-top: var(--space-4); }
   .numbers { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
   .numbers > div { margin-bottom: var(--space-3); }
   .numbers > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+  .numbers > .has-tip.tipped:nth-child(3n + 1)::before { left: -8px; }
   .topbar { display: flex; flex-wrap: wrap; height: auto; }
   .search { display: none; }
   .logo, .logo svg { width: 24px; }

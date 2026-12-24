@@ -5,8 +5,9 @@ const tip = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
 document.body.append(tip);
 let held: Element | null = null;
 
-/** Above the element or, with `below`, under it; on the other side when it does not fit. */
-export function showTip(e: Event, content: string | Node[], below = false): void {
+/** Above the element or, with `below`, under it; on the other side when it does not fit. `out`: how far the
+ * element's highlight reaches beyond it. */
+export function showTip(e: Event, content: string | Node[], below = false, out = 0): void {
   const anchor = e.currentTarget as Element;
   const r = anchor.getBoundingClientRect();
   tip.replaceChildren(...(typeof content === 'string' ? [content] : content));
@@ -17,7 +18,7 @@ export function showTip(e: Event, content: string | Node[], below = false): void
   tip.hidden = true;
   tip.classList.remove('under');
   tip.hidden = false;
-  const width = tip.offsetWidth, height = tip.offsetHeight, gap = 8;
+  const width = tip.offsetWidth, height = tip.offsetHeight, gap = 8 + out;
   const under = below ? r.bottom + gap + height <= innerHeight : r.top - gap - height < 0;
   const centre = r.left + r.width / 2;
   // The bubble stays in the window; the arrow stays on the element.
