@@ -128,7 +128,7 @@ struct StateView {
     sync: SyncView,
     settings: Settings,
     beat: BeatView,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "askNote", skip_serializing_if = "Option::is_none")]
     ask_note: Option<AskNote>,
 }
 
