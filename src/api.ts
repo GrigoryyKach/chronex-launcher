@@ -15,6 +15,7 @@ export interface LaunchView {
 export interface GameView {
   id: string; title: string; coverUrl: string; steamAppId?: string;
   status: Status;
+  beat?: Beat | null; // absent: not searched yet; null: searched, nothing found
   hours: number; rating?: number; hasPlatinum: boolean; platforms: string[];
   firstLaunchAt?: number; lastPlayedAt?: number; createdAt: number;
   launch: LaunchView | null;
@@ -59,6 +60,7 @@ export interface AppState {
   version: string; platform: 'windows' | 'linux';
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
+  beat: BeatState;
   level: LevelView;
   achievements: { earned: number; total: number; fresh: Achievement[] };
   streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
@@ -76,6 +78,10 @@ export interface SteamItem {
 export interface SteamReview { items: SteamItem[]; blocked: number; same: number }
 export interface SteamChoice { appid: number; status: Status; resolution: 'replace' | 'add' }
 export interface Blocked { appid: number; name: string }
+export interface Beat { main?: number; extra?: number; full?: number; igdbId: number; name: string; year?: number; manual: boolean; updatedAt: number } // hours
+export interface BeatState { ready: boolean; busy: boolean; done: number; total: number; found: number; error?: string } // ready: the keys are there
+export interface BeatFound { igdbId: number; name: string; year?: number; main?: number; extra?: number; full?: number }
+export interface IgdbAccount { clientId: string; hasSecret: boolean }
 export interface Dashboard {
   days: { day: number; hours: number }[];
   played: number; active: number;
@@ -168,4 +174,14 @@ export const api = {
   clearBlocklist: () => call('clear_blocklist'),
   exportBackup: () => call<string>('export_backup'),
   revealBackup: () => call('reveal_backup'),
+  igdbAccount: () => call<IgdbAccount>('igdb_account'),
+  igdbSave: (clientId: string, secret?: string) => call('igdb_save', { clientId, secret }),
+  igdbForget: () => call('igdb_forget'),
+  beatFind: (gameId: string) => call('beat_find', { gameId }),
+  beatFindAll: () => call('beat_find_all'),
+  beatStop: () => call('beat_stop'),
+  beatSearch: (query: string) => call<BeatFound[]>('beat_search', { query }),
+  beatChoose: (gameId: string, igdbId: number | null) => call('beat_choose', { gameId, igdbId }),
+  openIgdbHelp: () => call('open_igdb_help'),
+  openIgdb: (gameId: string) => call('open_igdb', { gameId }),
 };

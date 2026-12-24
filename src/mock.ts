@@ -6,11 +6,12 @@
 //      &cur=UAH. __mock.unlock(...ids) earns more.
 //      Steam: ?steam=saved (a key is kept) | same (nothing differs) | 1000, &slow. Keys that fail: bad, private,
 //      limit, offline, fail, busy.
+//      Time to beat: ?beat=nokeys | busy. Secret "bad" is refused; a search for "zzz", "fail", "offline", "limit".
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, AppState, Backend, Blocked, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
+import type { Achievement, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly } from './api.ts';
 import { midnight } from './days.ts';
 
 const params = new URLSearchParams(location.search);
@@ -207,6 +208,7 @@ function unlock(...ids: string[]): void {
 }
 
 const state: AppState = {
+  beat: { ready: true, busy: false, done: 0, total: 0, found: 0 },
   achievements: summary(achievements.filter(a => a.earned).slice(0, Number(params.get('got') ?? 0))),
   level: level(),
   streak: streak().summary,
@@ -259,7 +261,63 @@ function steamGames(): SteamItem[] {
   return [...conflicts, ...fresh];
 }
 
+// Time to beat: all three, one, searched in vain, not searched, played past the last mark; the rest as they come.
+const beatMode = params.get('beat');
+const times = (igdbId: number, name: string, year: number, main?: number, extra?: number, full?: number): Beat =>
+  ({ igdbId, name, year, main, extra, full, manual: false, updatedAt: 0 });
+for (const [i, g] of games.entries()) {
+  g.beat = i === 0 ? times(11, g.title, 2023, 41, 70, 118) : i === 1 ? times(12, g.title, 2021, 22.5) : i === 2 ? null : i === 3 ? undefined
+    : i === 4 ? times(15, g.title, 2019, 3, 5, 8) : i % 3 ? times(10 + i, g.title, 2018, 8 + i, 14 + i, 30 + i) : undefined;
+}
+let igdb: IgdbAccount = beatMode === 'nokeys' ? { clientId: '', hasSecret: false } : { clientId: 'demo0client0id', hasSecret: true };
+state.beat = { ready: igdb.hasSecret, busy: beatMode === 'busy', done: beatMode === 'busy' ? 37 : 0, total: beatMode === 'busy' ? 120 : 0, found: 0 };
+let beatRun = 0;
+
 const commands: Record<string, (a: any) => unknown> = {
+  igdb_account: () => ({ ...igdb }),
+  igdb_save: async ({ clientId, secret }: { clientId: string; secret?: string }) => {
+    await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    if (secret === 'bad') throw 'igdb_keys';
+    igdb = { clientId, hasSecret: true };
+    state.beat.ready = true;
+  },
+  igdb_forget: () => { igdb = { clientId: '', hasSecret: false }; state.beat = { ready: false, busy: false, done: 0, total: 0, found: 0 }; },
+  beat_find: async ({ gameId }) => {
+    await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
+    const g = find(gameId);
+    g.beat = times(99, g.title, 2020, 10, 16, 25);
+  },
+  beat_find_all: () => {
+    const left = state.games.filter(g => !g.beat);
+    const n = ++beatRun;
+    state.beat = { ready: true, busy: true, done: 0, total: left.length, found: 0 };
+    const step = () => {
+      if (n !== beatRun) return;
+      const g = left[state.beat.done++];
+      g.beat = times(200 + state.beat.done, g.title, 2022, 12, 20, 33);
+      state.beat.found++;
+      if (state.beat.done === left.length) state.beat.busy = false;
+      else setTimeout(step, params.has('slow') ? 1500 : 250);
+      emit();
+    };
+    setTimeout(step, params.has('slow') ? 1500 : 250);
+  },
+  beat_stop: () => { beatRun++; state.beat.busy = false; },
+  beat_search: async ({ query }: { query: string }) => {
+    await new Promise(ok => setTimeout(ok, 150));
+    const code = ({ fail: 'igdb_failed', offline: 'offline', limit: 'igdb_limit' } as Record<string, string>)[query];
+    if (code) throw code;
+    const found: BeatFound[] = query === 'zzz' ? [] : [
+      { igdbId: 501, name: query, year: 2020, main: 14, extra: 22, full: 40 },
+      { igdbId: 502, name: `${query}: Definitive Edition With a Very Long Subtitle Nobody Reads`, year: 2022, main: 16 },
+      { igdbId: 503, name: `${query} II` },
+    ];
+    return found;
+  },
+  beat_choose: ({ gameId, igdbId }) => {
+    find(gameId).beat = igdbId === null ? null : { ...times(igdbId, `Chosen ${igdbId}`, 2020, 14, 22, 40), manual: true };
+  },
+  open_igdb_help: () => {}, open_igdb: () => {},
   steam_account: () => ({ ...steamAccount }),
   steam_fetch: async ({ steamId, key }: { steamId: string; key?: string }) => {
     await new Promise(ok => setTimeout(ok, params.has('slow') ? 2000 : 250));
@@ -384,7 +442,7 @@ const commands: Record<string, (a: any) => unknown> = {
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
 };
 
-const READ_ONLY = ['get_state', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
+const READ_ONLY = ['get_state', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'open_data_folder', 'open_site', 'open_support'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

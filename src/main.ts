@@ -15,6 +15,7 @@ import { celebrate } from './ui/levelup.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/map.ts';
+import { forgetTypedKeys } from './ui/integrations.ts';
 import { settingsView } from './ui/settings.ts';
 import { defineMedals } from './ui/medal.ts';
 import { offer, unlocks } from './ui/unlock.ts';
@@ -128,6 +129,9 @@ function render(): void {
   const s = ui.state;
   if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
+
+  // The search shows the key fields too; anywhere else what was typed into them is erased.
+  if (ui.view !== 'settings' || (!ui.find && ui.tab !== 'integrations')) forgetTypedKeys();
 
   const busy = loading();
   const header = topbar(s);

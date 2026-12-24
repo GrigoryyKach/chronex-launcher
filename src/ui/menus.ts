@@ -63,13 +63,20 @@ export const sessionMenu = (s: SessionView, withOpen: boolean) => (e: MouseEvent
 export const sessionMore = (s: SessionView) => (e: Event) => openMenu(sessionItems(s, false), t('sessions.title'), e.currentTarget as HTMLElement);
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
-const textField = (el: Element | null): el is Field => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|number)$/.test(el.type));
+const textField = (el: Element | null): el is Field => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|number|password)$/.test(el.type));
+
+// A secret key goes in and never comes out: no copying, cutting or dragging from a password field.
+const secret = (el: EventTarget | null) => el instanceof HTMLInputElement && el.type === 'password';
+for (const type of ['copy', 'cut', 'dragstart']) document.addEventListener(type, e => { if (secret(e.target)) e.preventDefault(); }, true);
+document.addEventListener('keydown', e => {
+  if (secret(e.target) && (((e.ctrlKey || e.metaKey) && ['KeyC', 'KeyX', 'Insert'].includes(e.code)) || (e.shiftKey && e.code === 'Delete'))) e.preventDefault();
+}, true);
 
 function fieldItems(field: Field): Item[] {
   // A number field has no selection API: there the page's selection tells.
   const chosen = field.selectionStart === null ? String(getSelection()) !== '' : field.selectionStart !== field.selectionEnd;
   const act = (fn: () => void) => () => { field.focus(); fn(); };
-  return [
+  const items: Item[] = [
     { k: 'menu-cut', label: t('menu.cut'), icon: icons.cut, disabled: !chosen || field.readOnly, run: act(() => clipboard.write('cut')) },
     { k: 'menu-copy', label: t('menu.copy'), icon: icons.copy, disabled: !chosen, run: act(() => clipboard.write('copy')) },
     {
@@ -84,6 +91,7 @@ function fieldItems(field: Field): Item[] {
     'sep',
     { k: 'menu-all', label: t('menu.all'), icon: icons.selectAll, disabled: !field.value, run: act(() => field.select()) },
   ];
+  return secret(field) ? items.filter(x => x === 'sep' || (x.k !== 'menu-cut' && x.k !== 'menu-copy')) : items;
 }
 
 // The webview's menu never shows. Elements with their own menu have handled the event already.

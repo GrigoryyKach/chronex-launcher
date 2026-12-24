@@ -71,8 +71,8 @@ A broken file is renamed to `*.broken-<time>`, never silently overwritten.
 
 ## Settings
 
-Tabs in a sidebar: General (language, currency, closing the window), Games and timer, Appearance, Sound, Sync and
-data, About. The search field above them looks through every tab, by the words shown and by synonyms. The currency is
+Tabs in a sidebar: General (language, currency, closing the window), Games and timer, Appearance, Sound, Integrations,
+Sync and data, About. The search field above them looks through every tab, by the words shown and by synonyms. The currency is
 the library's own, so it changes on the website too; the sums are not converted. Hiding the launcher when a game or a
 timer starts is off by default; switched on, it goes to the tray or to the taskbar.
 
@@ -86,6 +86,14 @@ Settings, Integrations. Enter your Steam ID and a Web API key (the links there l
 encrypted on this computer and is sent to Steam only. The list shows the games whose hours differ and the new ones,
 32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist. Profile
 privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
+
+## Time to beat
+
+A game's page shows how long the story, the story with extras and everything take, from IGDB, and how far the played
+hours are. It needs your own free Twitch application: Settings, Integrations has the three steps and takes the Client
+ID and Client Secret (kept encrypted on this computer, sent to Twitch only). Games are searched in the background by
+Steam ID or exact title; a wrong or missing one is chosen by hand. The times are kept in the library and its backup
+file, so they are shown without a connection too.
 
 ## Streak
 

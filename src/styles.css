@@ -346,11 +346,28 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .nothing { padding-top: var(--space-4); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 mark { border-radius: 2px; background: var(--action-wash); color: var(--ink); box-shadow: 0 0 0 1px var(--action); }
 .settings-col.wide { max-width: 1400px; }
+.beat, .beat-progress { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.beat-values { align-self: stretch; margin: 0; font-size: var(--text-s); }
+.beat-values > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.beat-values dt { color: var(--ink-2); }
+.beat-values dd { margin: 0; text-align: right; }
+.beat-scale { position: relative; align-self: stretch; height: 6px; overflow: hidden; border-radius: 3px; background: var(--panel-hi); }
+.beat-fill { display: block; height: 100%; background: var(--time-ink); }
+.beat-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink-2); }
+.beat-source { max-width: 100%; text-align: left; white-space: normal; }
+.beat-found { min-height: 120px; max-height: 260px; overflow-y: auto; }
+.beat-found ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.beat-pick { width: 100%; justify-content: space-between; gap: var(--space-3); height: auto; padding-block: var(--space-2); text-align: left; white-space: normal; }
+.beat-pick > :last-child { flex: none; font-size: var(--text-xs); }
+dialog > .search { width: 100%; }
+.steps { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-1); }
+.beat-progress progress { width: 320px; max-width: 100%; accent-color: var(--time-ink); }
 .settings-col.wide > .row, .settings-col.wide > h1 { max-width: 712px; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-s); color: var(--ink-2); }
 .field > input { width: 320px; max-width: 100%; }
 input[type='password'] { min-height: var(--control); border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--paper-deep); color: var(--ink); font: var(--text-m) var(--font-body); padding: 0 var(--space-3); }
 .steam-field { display: flex; flex-direction: column; align-items: flex-start; }
+.saved-key .dots { letter-spacing: 1px; color: var(--ink-2); }
 .saved-key { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); color: var(--ink); }
 .steam-review { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) 0 var(--space-5); border-top: 1px solid var(--line); }
 .steam-review.empty p[role] { display: flex; align-items: center; gap: var(--space-2); color: var(--done); }

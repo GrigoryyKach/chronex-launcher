@@ -7,7 +7,7 @@ import { errorText, go, goBack, openGame, run, titleOf, toast, ui } from '../sto
 import { button } from './bits.ts';
 import { openCeremony } from './ceremony.ts';
 
-function open(title: string, ...body: Node[]): HTMLDialogElement {
+export function open(title: string, ...body: Node[]): HTMLDialogElement {
   const opener = (document.activeElement as HTMLElement | null)?.dataset.k;
   const dialog = h('dialog', { 'aria-label': title }, h('h2', {}, title), ...body);
   dialog.addEventListener('close', () => {

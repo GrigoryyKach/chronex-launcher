@@ -4,6 +4,7 @@ import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { clock, date, duration, t, time } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
+import { beatBlock } from './beat.ts';
 import { art, button, cover } from './bits.ts';
 import { confirmDiscard, editGameDialog, pickStatus } from './dialogs.ts';
 import { gameMore, sessionMenu, sessionMore } from './menus.ts';
@@ -26,7 +27,7 @@ export function gameView(g: GameView): HTMLElement {
         key(g)))),
     h('div', { class: 'page-col game-cols' },
       h('div', { class: 'game-main' }, status(g), sessions(answer)),
-      h('aside', {}, facts(g, Array.isArray(answer) ? answer : undefined), fileRow(g))));
+      h('aside', {}, facts(g, Array.isArray(answer) ? answer : undefined), beatBlock(g), fileRow(g))));
 }
 
 /** The one big control. While this game is timed, the same place is the clock. */

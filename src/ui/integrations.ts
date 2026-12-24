@@ -6,6 +6,7 @@ import { date, hoursShort, t, tn, type Key } from '../i18n.ts';
 import { pageSlots } from '../pages.ts';
 import { allIncluded, change, choices, included, named, result, shared, start, unplayedSkipped, type Pick } from '../steam.ts';
 import { cached, errorText, go, run, toast, ui } from '../store.ts';
+import { beatSettings, forgetTypedSecret } from './beat.ts';
 import { button, select } from './bits.ts';
 import { confirmDelete } from './dialogs.ts';
 
@@ -31,7 +32,7 @@ const capsule = (appid: number) => `https://cdn.akamai.steamstatic.com/steam/app
 
 export async function exportBackup(): Promise<void> {
   const name = await run(api.exportBackup());
-  if (name) toast(t('set.exported', { name }), false, { label: t('set.reveal'), run: () => void run(api.revealBackup()) });
+  if (name) toast(t('set.exported', { name }), false, { label: t('set.reveal'), run: () => void api.revealBackup().catch(e => toast(e === 'missing' ? t('set.savedGone') : errorOf(e), true)) });
 }
 
 const errorOf = (e: unknown) => (e === 'busy' ? t('steam.busy') : errorText(e));
@@ -105,7 +106,7 @@ function credentials(): Node[] {
     h('div', { class: 'steam-field' }, field('steam-id', t('steam.id'), 'text', id, v => { steam.id = v; }, '76561198000000000'), help('id', t('steam.helpId'))),
     h('div', { class: 'steam-field' },
       keep
-        ? h('div', { class: 'field' }, h('span', {}, t('steam.key')), h('div', { class: 'saved-key' }, icon(icons.key), h('span', {}, t('steam.keySaved')),
+        ? h('div', { class: 'field' }, h('span', {}, t('steam.key')), h('div', { class: 'saved-key' }, icon(icons.key), h('span', { class: 'dots', 'aria-hidden': 'true' }, '••••••••'), h('span', {}, t('steam.keySaved')),
           button('steam-replace', t('steam.replace'), () => { steam.replacing = true; redraw(); focusOn('steam-key'); }, { disabled: busy })))
         : field('steam-key', t('steam.key'), 'password', steam.key, v => { steam.key = v; }, t('steam.keyPlaceholder')),
       help('key', t('steam.helpKey'))),
@@ -271,11 +272,20 @@ function blocklist(): Node[] {
   ];
 }
 
-export function integrationItems(_: AppState, full: boolean) {
+/** A key typed but not saved does not outlive the fields. */
+export function forgetTypedKeys(): void {
+  Object.assign(steam, { key: '', replacing: false, error: '' });
+  forgetTypedSecret();
+}
+
+export function integrationItems(s: AppState, full: boolean) {
   // Rows are built for the search too; the lists only when the tab itself is shown.
+  // Nothing is asked of the core until the rows are on screen.
+  const shown = full || !!ui.find;
   const list = full ? review() : null;
   return [
-    { tab: 'integrations' as const, find: 'find.steam' as Key, title: 'Steam', body: credentials(), after: list ? [list] : [] },
-    { tab: 'integrations' as const, find: 'find.blocklist' as Key, title: t('block.title'), body: full || ui.find ? blocklist() : [] },
+    { tab: 'integrations' as const, find: 'find.steam' as Key, title: 'Steam', body: shown ? credentials() : [], after: list ? [list] : [] },
+    { tab: 'integrations' as const, find: 'find.blocklist' as Key, title: t('block.title'), body: shown ? blocklist() : [] },
+    { tab: 'integrations' as const, find: 'find.igdb' as Key, title: t('igdb.title'), body: shown ? beatSettings(s) : [] },
   ];
 }
