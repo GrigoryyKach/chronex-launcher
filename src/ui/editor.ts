@@ -54,8 +54,8 @@ function build(d: GameDetail, first: Tab): void {
   const cover = coverField(d.coverUrl);
   const appid = input('edit-appid', d.steamAppId, { inputmode: 'numeric', maxlength: 12 });
   const price = number('edit-price', d.price || '', { placeholder: '0' });
-  const hours = number('edit-hours', Math.floor(minutes / 60), { step: 1 });
-  const mins = number('edit-minutes', minutes % 60, { step: 1, max: 59 });
+  const hours = number('edit-hours', Math.floor(minutes / 60), { step: 1, 'aria-label': `${t('game.hours')}, ${t('unit.h')}` });
+  const mins = number('edit-minutes', minutes % 60, { step: 1, max: 59, 'aria-label': `${t('game.hours')}, ${t('unit.min')}` });
   const rating = number('edit-rating', d.rating ?? '', { max: 10, step: 0.1, placeholder: '—' });
   const dateBox = h('div', { class: 'editor-dates' });
 
@@ -186,8 +186,10 @@ function build(d: GameDetail, first: Tab): void {
       cover.el,
       h('div', { class: 'editor-pair' }, field(t('editor.appid'), appid), field(`${t('editor.price')}, ${ui.state!.currency}`, price))),
     progress: h('div', {},
-      h('fieldset', { class: 'editor-pair' }, h('legend', {}, t('game.hours')), field(t('unit.h'), hours), field(t('unit.min'), mins)),
-      field(t('edit.rating'), rating),
+      h('div', { class: 'editor-numbers' },
+        h('div', { class: 'field', role: 'group', 'aria-label': t('game.hours') }, h('span', {}, t('game.hours')),
+          h('div', { class: 'units' }, hours, h('span', {}, t('unit.h')), mins, h('span', {}, t('unit.min')))),
+        field(t('edit.rating'), rating)),
       dateBox),
     activities: acts,
   };

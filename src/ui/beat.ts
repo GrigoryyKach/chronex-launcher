@@ -165,11 +165,12 @@ export function beatSettings(s: AppState): Node[] {
     button('igdb-help', t('igdb.open'), () => void run(api.openIgdbHelp()), { cls: 'link', icon: icons.external }),
   ];
   const form = h('div', { class: 'igdb-keys' },
+    h('div', { class: 'steam-fields' },
     field('igdb-id', 'Client ID', 'text', id, v => { keys.id = v; }),
     keep
       ? h('div', { class: 'field' }, h('span', {}, 'Client Secret'), h('div', { class: 'saved-key' }, icon(icons.key), h('span', { class: 'dots', 'aria-hidden': 'true' }, '••••••••'), h('span', {}, t('steam.keySaved')),
         button('igdb-replace', t('steam.replace'), () => { keys.replacing = true; redraw(); focusOn('igdb-secret'); })))
-      : field('igdb-secret', 'Client Secret', 'password', keys.secret, v => { keys.secret = v; }),
+      : field('igdb-secret', 'Client Secret', 'password', keys.secret, v => { keys.secret = v; })),
     h('p', { class: 'muted' }, t('igdb.privacy')),
     ...(keys.error ? [h('p', { class: 'error', role: 'alert' }, errorText(keys.error))] : []),
     h('div', { class: 'actions' },

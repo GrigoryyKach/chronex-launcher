@@ -141,6 +141,10 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .art .blank { background: var(--panel); }
 .art .blank svg { width: 72cqmin; height: 72cqmin; opacity: 0.14; }
 .art { position: absolute; inset: 0; overflow: hidden; background: var(--panel); }
+/* A missing picture's mark stands in what is left free: above the page's bar, beside the dashboard's caption. */
+.banner:has(.art .blank), .feature-stage:has(.blank) { background: var(--panel); }
+.banner > .art:has(.blank) { position: relative; flex: 1; min-height: 0; }
+.feature-stage > .art:has(.blank) { position: relative; order: 1; flex: 1; align-self: stretch; min-width: 30%; }
 .art img { width: 100%; height: 100%; object-fit: cover; }
 .art img.dim { filter: brightness(0.5); object-position: 50% 30%; }
 
@@ -389,7 +393,8 @@ dialog > .search { width: 100%; flex: none; }
 .igdb-how h3 { margin: 0; font-size: var(--text-m); }
 .igdb-state { border-top: 1px solid var(--line); padding-top: var(--space-4); margin-top: var(--space-2); }
 .igdb-state progress { width: 100%; accent-color: var(--time-ink); }
-@media (min-width: 1200px) { .row.bare .igdb:has(.igdb-how) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.igdb-keys > .steam-fields { align-self: stretch; max-width: none; }
+.row.bare:has(.igdb) p { max-width: none; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-s); color: var(--ink-2); }
 .field > input { width: 320px; max-width: 100%; }
 input[type='password'] { min-height: var(--control); border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--paper-deep); color: var(--ink); font: var(--text-m) var(--font-body); padding: 0 var(--space-3); }
@@ -650,7 +655,7 @@ dialog.sessions-window[open] { display: flex; flex-direction: column; }
 .sess-scroll li { border-bottom: 1px solid var(--line); padding: 2px 0; }
 .sess-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 32px minmax(76px, auto) 32px; gap: var(--space-2); align-items: center; min-height: 36px; font-size: var(--text-s); }
 .sess-line > .num { text-align: right; }
-.sess-scroll button.note-text { width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
+.sess-scroll button.note-text { font-family: var(--font-body); width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
 
 /* the game editor and its dates */
 dialog.editor { width: min(800px, calc(100% - 32px)); height: min(680px, calc(100% - 32px)); overflow: hidden; }
@@ -658,13 +663,19 @@ dialog.editor[open] { display: flex; flex-direction: column; }
 .editor-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); }
 .editor-tabs button { min-height: 36px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: 600 var(--text-s) var(--font-body); cursor: pointer; }
 .editor-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--action); }
-.editor-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 2px var(--space-2) 2px 2px; }
+.editor-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: var(--space-4) var(--space-2) 2px 2px; }
 .editor-body > div, .editor-dates, .editor-acts > div { display: flex; flex-direction: column; gap: var(--space-3); }
 .editor-body > div[hidden] { display: none; }
 .editor-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; border: 0; }
-.editor-pair legend { margin-bottom: var(--space-1); font-size: var(--text-s); font-weight: 600; }
-.date-field > div { display: flex; gap: var(--space-1); }
-.date-field input { flex: 1; min-width: 0; }
+.editor .field > input { width: 100%; }
+.editor-numbers { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-6); }
+.editor-numbers .units { display: flex; align-items: center; gap: var(--space-2); }
+.editor .editor-numbers input { width: 96px; }
+.editor .editor-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.date-field > div { position: relative; }
+.date-field input { width: 100%; padding-right: 36px; }
+.date-field .btn { position: absolute; top: 50%; right: 2px; width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; transform: translateY(-50%); }
+.date-field .btn:active { transform: translateY(-50%); }
 .date-field input[aria-invalid="true"] { border-color: var(--danger); }
 .act-year { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
 .act-year-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -681,6 +692,7 @@ dialog.editor[open] { display: flex; flex-direction: column; }
 .act-line.more > .check { min-height: 36px; align-items: center; }
 .platform-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-1) var(--space-3); }
 dialog.calendar { width: 320px; }
+dialog.note textarea { display: block; margin-top: var(--space-4); }
 .calendar-top { display: flex; gap: var(--space-2); justify-content: space-between; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: var(--text-s); margin-top: var(--space-2); }
 .calendar-grid .btn { min-width: 0; padding: 0; justify-content: center; }
