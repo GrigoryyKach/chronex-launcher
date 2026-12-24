@@ -7,7 +7,7 @@ use crate::autostart;
 use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
-use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, Picked, SessionView, Settings, TimerView};
+use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, Picked, Scan, SessionView, Settings, TimerView};
 use crate::recap::{self, GameStats, Recap, RecapYear};
 use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
@@ -17,7 +17,7 @@ use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamRev
 use crate::{launch, watch};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::window::Color;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -58,6 +58,8 @@ struct App {
     steam: Steam,
     igdb: Igdb,
     beat: Mutex<Search>,
+    /// The stop flag of the search of the folders that is running.
+    scan: Mutex<Option<Arc<AtomicBool>>>,
     /// Held while Steam is asked: one question at a time.
     steam_lock: tokio::sync::Mutex<()>,
     /// The last backup file saved, for "show in folder".
@@ -913,6 +915,83 @@ async fn pick_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<P
     app.engine.lock().unwrap().pick(path, &Env::system()).map(Some)
 }
 
+/// The folder the user names in the system dialog. A test run may name it in `scan-pick.txt` of its data folder.
+async fn choose_folder(handle: &AppHandle) -> Option<std::path::PathBuf> {
+    if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
+        if let Ok(path) = std::fs::read_to_string(data::data_dir().join("scan-pick.txt")) {
+            return Some(path.trim()).filter(|p| !p.is_empty()).map(Into::into);
+        }
+    }
+    #[cfg(windows)]
+    {
+        let owner = handle.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
+        tauri::async_runtime::spawn_blocking(move || launch::pick_folder(owner)).await.ok().flatten()
+    }
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let handle = handle.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut dialog = handle.dialog().file();
+            if let Some(window) = handle.get_webview_window("main") {
+                dialog = dialog.set_parent(&window);
+            }
+            dialog.blocking_pick_folder().and_then(|f| f.into_path().ok())
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+}
+
+#[tauri::command]
+async fn add_scan_folder(handle: AppHandle) -> CmdResult<bool> {
+    let Some(path) = choose_folder(&handle).await else { return Ok(false) };
+    with(&handle, |e| e.add_scan_folder(path))?;
+    Ok(true)
+}
+
+#[tauri::command]
+async fn remove_scan_folder(handle: AppHandle, path: String) -> CmdResult {
+    with(&handle, |e| e.remove_scan_folder(&path))
+}
+
+/// Looks through the folders on a thread of its own, without holding the engine; quitting does not wait for it.
+#[tauri::command]
+async fn scan(handle: AppHandle, app: State<'_, App>) -> CmdResult<Scan> {
+    let roots: Vec<std::path::PathBuf> = app.engine.lock().unwrap().settings.scan_folders.iter().map(Into::into).collect();
+    if roots.is_empty() {
+        return Err("no_folders");
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = app.scan.lock().unwrap();
+        if running.is_some() {
+            return Err("busy");
+        }
+        *running = Some(stop.clone());
+    }
+    let (send, done) = tokio::sync::oneshot::channel();
+    let worker = handle.clone();
+    std::thread::spawn(move || {
+        let bindings = || worker.state::<App>().engine.lock().unwrap().bound_files();
+        let own = std::env::current_exe().ok();
+        let _ = send.send(crate::scan::run(&roots, bindings, own.as_deref(), &Env::system(), &stop));
+    });
+    let outcome = done.await;
+    *app.scan.lock().unwrap() = None;
+    let outcome = outcome.map_err(|_| "failed")?.ok_or("stopped")?;
+    Ok(app.engine.lock().unwrap().keep_scan(outcome, &Env::system()))
+}
+
+#[tauri::command]
+async fn stop_scan(app: State<'_, App>) -> CmdResult {
+    if let Some(stop) = app.scan.lock().unwrap().as_ref() {
+        stop.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn bind_file(handle: AppHandle, game_id: String, token: String, via_steam: bool) -> CmdResult {
     with(&handle, |e| e.bind_file(&game_id, &token, via_steam))
@@ -1278,7 +1357,8 @@ pub fn run() {
             delete_session, delete_game, level_seen,
             achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
             export_backup, reveal_backup, game_detail, set_note, note_asked, game_stats, recap_years, recap, cover_image, save_recap, open_steam_help,
-            igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb
+            igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb,
+            add_scan_folder, remove_scan_folder, scan, stop_scan
         ])
         .setup(|tauri_app| {
             let dir = data::data_dir();
@@ -1298,6 +1378,7 @@ pub fn run() {
                 steam_lock: Default::default(),
                 igdb: Igdb::system(data::data_dir()),
                 beat: Default::default(),
+                scan: Default::default(),
                 saved_backup: Default::default(),
                 sync_lock: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),

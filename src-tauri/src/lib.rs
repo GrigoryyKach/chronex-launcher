@@ -5,6 +5,7 @@
 //! - `steam`   - the owned games of a Steam account compared with the library;
 //! - `igdb`, `beat` - time to beat: asked from IGDB, kept in the file and beside it;
 //! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
+//! - `scan`    - finding games in the user's folders;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
 //! - `shell`   - commands, window and tray.
 //!
@@ -23,6 +24,7 @@ pub mod level;
 pub mod library;
 pub mod procs;
 pub mod recap;
+pub mod scan;
 pub mod secret;
 mod shell;
 pub mod stats;

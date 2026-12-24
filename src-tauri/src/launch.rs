@@ -21,12 +21,12 @@ pub fn reveal(path: &Path) -> Result<(), &'static str> {
 #[cfg(windows)]
 mod win {
     use std::path::{Path, PathBuf};
-    use windows::core::{w, Interface, HSTRING, PCWSTR};
+    use windows::core::{Interface, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, IShellLinkW, ShellExecuteW, ShellLink, FOS_FORCEFILESYSTEM, FOS_NODEREFERENCELINKS, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, IShellLinkW, ShellExecuteW, ShellLink, FOS_FORCEFILESYSTEM, FOS_NODEREFERENCELINKS, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     fn com() {
@@ -63,17 +63,27 @@ mod win {
     /// The system file dialog. A `.lnk` or `.url` is returned as itself, not as what it points to
     /// (its arguments matter), which the dialog plugin cannot do.
     pub fn pick_file(owner: isize, name: &str, pattern: &str) -> Option<PathBuf> {
+        choose(owner, Some((name, pattern)))
+    }
+
+    pub fn pick_folder(owner: isize) -> Option<PathBuf> {
+        choose(owner, None)
+    }
+
+    /// A file of the given kind, or without one a folder.
+    fn choose(owner: isize, kind: Option<(&str, &str)>) -> Option<PathBuf> {
         com();
         unsafe {
             let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
             let options = dialog.GetOptions().ok()?;
-            dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_NODEREFERENCELINKS).ok()?;
-            let (name, pattern) = (HSTRING::from(name), HSTRING::from(pattern));
-            let filters = [
-                COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(pattern.as_ptr()) },
-                COMDLG_FILTERSPEC { pszName: w!("*.*"), pszSpec: w!("*.*") },
-            ];
-            dialog.SetFileTypes(&filters[..1]).ok()?;
+            if let Some((name, pattern)) = kind {
+                dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_NODEREFERENCELINKS).ok()?;
+                let (name, pattern) = (HSTRING::from(name), HSTRING::from(pattern));
+                let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(pattern.as_ptr()) }];
+                dialog.SetFileTypes(&filters).ok()?;
+            } else {
+                dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_PICKFOLDERS).ok()?;
+            }
             dialog.Show(Some(HWND(owner as *mut _))).ok()?;
             let item = dialog.GetResult().ok()?;
             let path = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
@@ -85,7 +95,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::pick_file;
+pub use win::{pick_file, pick_folder};
 
 pub fn read_lnk(file: &Path) -> Option<(String, String)> {
     #[cfg(windows)]

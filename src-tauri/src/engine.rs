@@ -9,6 +9,7 @@ use crate::folder::{self, Env, Target};
 use crate::achievements::{self, Achievement, Book, Summary};
 use crate::level::{self, Celebrate, LevelView};
 use crate::library::{self as lib, Change, Delta, Op, Row};
+use crate::scan;
 use crate::recap::{self, GameStats, Recap, RecapYear};
 use crate::stats::{self, Dashboard, GameHours, Streak, StreakDay};
 use crate::watch::{Event, Sys, Timer, Watcher};
@@ -46,11 +47,13 @@ pub struct Settings {
     pub note_prompt: bool,
     /// Start with the system. The system holds the truth: the state is read from there, see `autostart`.
     pub autostart: bool,
+    /// Where games are looked for. Changed by its own commands only, never sent anywhere.
+    pub scan_folders: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false, scan_folders: Vec::new() }
     }
 }
 
@@ -438,6 +441,27 @@ pub struct Missing {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Scan {
+    pub found: Vec<Found>,
+    pub bound: usize,
+    pub missing: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub token: String,
+    pub launch: LaunchView,
+    pub suggested_title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steam_app_id: Option<String>,
+    pub group: String,
+    pub folder: String,
+    pub extra: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Picked {
     pub token: String,
     pub launch: LaunchView,
@@ -483,6 +507,8 @@ pub struct Engine {
     steam_shown: HashMap<u64, SteamItem>,
     /// Files returned by the system dialog during this run: the page can only name them by token.
     picked: HashMap<String, PathBuf>,
+    /// The same for the files of the last search of the folders.
+    scanned: HashMap<String, PathBuf>,
     launching: bool,
     /// The last session written while `notePrompt` is on. In memory: the window may be closed to the tray.
     pub ask_note: Option<AskNote>,
@@ -552,6 +578,7 @@ impl Engine {
             steam: Vec::new(),
             steam_shown: HashMap::new(),
             picked: HashMap::new(),
+            scanned: HashMap::new(),
             launching: false,
             ask_note: None,
             generation: 0,
@@ -587,10 +614,54 @@ impl Engine {
     }
 
     pub fn set_settings(&mut self, settings: Settings) -> io::Result<()> {
-        let settings = settings.normalized();
+        let mut settings = settings.normalized();
+        settings.scan_folders = self.settings.scan_folders.clone();
         data::write_json(&self.dir.join("settings.json"), &settings)?;
         self.settings = settings;
         Ok(())
+    }
+
+    pub fn add_scan_folder(&mut self, path: PathBuf) -> Result<(), &'static str> {
+        let new = scan::key(&path);
+        if self.settings.scan_folders.iter().any(|f| scan::inside(&new, &scan::key(Path::new(f)))) {
+            return Err("folder_known");
+        }
+        self.settings.scan_folders.push(path.to_string_lossy().into_owned());
+        data::write_json(&self.dir.join("settings.json"), &self.settings).map_err(|_| "failed")
+    }
+
+    pub fn remove_scan_folder(&mut self, path: &str) -> Result<(), &'static str> {
+        self.settings.scan_folders.retain(|f| f != path);
+        data::write_json(&self.dir.join("settings.json"), &self.settings).map_err(|_| "failed")
+    }
+
+    /// The launch files of all games.
+    pub fn bound_files(&self) -> Vec<PathBuf> {
+        self.launch.values().map(|b| PathBuf::from(&b.path)).collect()
+    }
+
+    /// Gives the files of a search their tokens; those of the search before are forgotten.
+    pub fn keep_scan(&mut self, outcome: scan::Outcome, env: &Env) -> Scan {
+        self.scanned.clear();
+        let found = outcome
+            .entries
+            .into_iter()
+            .map(|e| {
+                let token = uuid::Uuid::new_v4().to_string();
+                let path = e.path.to_string_lossy().into_owned();
+                let launch = LaunchView {
+                    name: name_of(&e.path),
+                    exists: true,
+                    watchable: folder::resolve_target(&e.path, env).is_some(),
+                    steam: e.steam_app_id.is_some(),
+                    via_steam: true,
+                    path,
+                };
+                self.scanned.insert(token.clone(), e.path);
+                Found { token, launch, suggested_title: e.title, steam_app_id: e.steam_app_id, group: e.group, folder: e.folder, extra: e.extra }
+            })
+            .collect();
+        Scan { found, bound: outcome.bound, missing: outcome.missing }
     }
 
     fn save_launch(&self) -> io::Result<()> {
@@ -881,7 +952,7 @@ impl Engine {
     }
 
     fn picked_file(&self, token: &str) -> Result<String, &'static str> {
-        self.picked.get(token).map(|p| p.to_string_lossy().into_owned()).ok_or("failed")
+        self.picked.get(token).or_else(|| self.scanned.get(token)).map(|p| p.to_string_lossy().into_owned()).ok_or("failed")
     }
 
     fn has_game(&self, id: &str) -> bool {
