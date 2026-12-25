@@ -1,0 +1,17 @@
+{
+ "releases": {
+  "v0.9.12": {
+   "published": "2026-12-25",
+   "win": 0,
+   "appimage": 0,
+   "deb": 0,
+   "android": 0
+  }
+ },
+ "history": [
+  {
+   "date": "2026-12-25",
+   "total": 0
+  }
+ ]
+}
