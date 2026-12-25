@@ -101,7 +101,24 @@ function render(): void {
  * press leaves the app.
  */
 let guarded = false;
-const canBack = () => !!document.querySelector('dialog[open], .menu') || ui.view !== 'dashboard';
+
+// Android webviews before 114 have no popover: the streak and level panels would lie open over everything.
+// There the open one is named on <html> (a redraw leaves that alone) and the chips are answered here.
+const popovers = 'showPopover' in HTMLElement.prototype;
+const html = document.documentElement;
+if (!popovers) {
+  html.classList.add('no-popover');
+  document.addEventListener('click', e => {
+    const at = e.target as Element;
+    if (at.closest('.level-panel, .streak-panel')) return;
+    const id = at.closest('[popovertarget]')?.getAttribute('popovertarget');
+    if (id && id !== html.dataset.panel) html.dataset.panel = id;
+    else delete html.dataset.panel;
+    guardBack();
+  });
+}
+const openPopover = () => popovers ? document.querySelector<HTMLElement>('[popover]:popover-open') : document.getElementById(html.dataset.panel ?? '');
+const canBack = () => !!document.querySelector('dialog[open], .menu') || !!openPopover() || ui.view !== 'dashboard';
 
 function guardBack(): void {
   if (guarded === canBack()) return;
@@ -119,6 +136,8 @@ function stepBack(): void {
     if (dialog.dispatchEvent(escape)) dialog.close();
     return;
   }
+  const popover = openPopover();
+  if (popover) return popovers ? popover.hidePopover() : void delete html.dataset.panel;
   if (ui.view === 'game') goBack();
   else if (ui.view !== 'dashboard') go({ view: 'dashboard', query: '', back: [] });
 }

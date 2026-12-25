@@ -378,3 +378,7 @@
   .phone .roll-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .phone .roll-choice { padding-inline: var(--space-2); font-size: var(--text-s); }
 }
+
+/* see main.ts: webviews without popover */
+.no-popover :is(.level-panel, .streak-panel) { display: none; }
+.no-popover[data-panel='level-panel'] .level-panel, .no-popover[data-panel='streak-panel'] .streak-panel { display: block; }
