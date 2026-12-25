@@ -1,7 +1,7 @@
 // What each thing offers on the right button. Text fields and selected text are handled here too.
 import { api, clipboard, type GameView, type SessionView, type Status } from '../api.ts';
 import { icons } from '../icons.ts';
-import { t } from '../i18n.ts';
+import { date, duration, t } from '../i18n.ts';
 import { chooseFile, openGame, run, ui } from '../store.ts';
 import { confirmDeleteGame, confirmDeleteSession, pickStatus } from './dialogs.ts';
 import { editGame } from './editor.ts';
@@ -14,8 +14,12 @@ function gameItems(g: GameView): Item[] {
   const timer = ui.state!.timer;
   const mine = timer?.gameId === g.id;
   const onPage = ui.view === 'game' && ui.selected === g.id;
+  // A phone only times: nothing to launch and no file to choose.
+  const phone = ui.state!.platform === 'android';
   const play: Item = mine
     ? { k: 'menu-play', label: t('key.stop'), icon: icons.square, run: () => void run(api.stopTimer()) }
+    : phone
+      ? { k: 'menu-play', label: t('key.timerOnly'), icon: icons.timer, disabled: !!timer, run: () => void run(api.startTimer(g.id)) }
     : g.launch?.exists
       ? { k: 'menu-play', label: t('key.play'), icon: icons.play, disabled: !!timer, run: () => void run(api.play(g.id)) }
       : { k: 'menu-play', label: t('key.choose'), icon: icons.file, run: () => void chooseFile(g.id) };
@@ -59,12 +63,15 @@ function sessionItems(s: SessionView, withOpen: boolean): Item[] {
   ];
 }
 
+// The phone's sheet shows the name, so there it says which session.
+const sessionName = (s: SessionView) => (ui.state!.platform === 'android' ? `${date(s.day)} · ${duration(s.hours)}` : t('sessions.title'));
+
 export const sessionMenu = (s: SessionView, withOpen: boolean) => (e: MouseEvent) => {
   e.preventDefault();
-  openMenu(sessionItems(s, withOpen), t('sessions.title'), holder(e), point(e));
+  openMenu(sessionItems(s, withOpen), sessionName(s), holder(e), point(e));
 };
 
-export const sessionMore = (s: SessionView) => (e: Event) => openMenu(sessionItems(s, false), t('sessions.title'), e.currentTarget as HTMLElement);
+export const sessionMore = (s: SessionView) => (e: Event) => openMenu(sessionItems(s, false), sessionName(s), e.currentTarget as HTMLElement);
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 const textField = (el: Element | null): el is Field => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|number|password)$/.test(el.type));
@@ -100,6 +107,8 @@ function fieldItems(field: Field): Item[] {
 
 // The webview's menu never shows. Elements with their own menu have handled the event already.
 document.addEventListener('contextmenu', e => {
+  // On a phone a long press in a field keeps Android's own selection and paste.
+  if (ui.state?.platform === 'android' && textField(e.target as Element)) return;
   const handled = e.defaultPrevented;
   e.preventDefault();
   if (handled) return;

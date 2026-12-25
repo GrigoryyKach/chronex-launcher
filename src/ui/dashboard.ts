@@ -50,7 +50,7 @@ function recentGames(): HTMLElement {
     ...rest.map(g => h('button', { type: 'button', class: 'recent-item', 'data-k': `last-${g.id}`, title: g.title, 'aria-label': g.title, onclick: () => openGame(g.id), oncontextmenu: gameMenu(g) }, cover(g, true))));
 }
 
-function numbers(data: Dashboard): HTMLElement {
+export function numbers(data: Dashboard): HTMLElement {
   const { hours } = withTimer(data, ui.state!.timer, now());
   const year = new Date(now()).getFullYear();
   const plain = (n: number) => new Intl.NumberFormat(lang).format(n);
@@ -79,13 +79,13 @@ function numbers(data: Dashboard): HTMLElement {
     yearly('platinum', data.platinum, plain, 'platinum'));
 }
 
-const block = (cls: string, title: string, head: Node | false, ...body: (Node | false)[]) =>
+export const block = (cls: string, title: string, head: Node | false, ...body: (Node | false)[]) =>
   // The title and a text beside it share a baseline; a control goes to the right, centred.
   h('section', { class: `block ${cls}` }, h('div', { class: 'block-head' },
     h('div', { class: 'block-title' }, h('h2', {}, title), head instanceof HTMLParagraphElement && head),
     !(head instanceof HTMLParagraphElement) && head), ...body);
 
-function mostPlayed(data: Dashboard): HTMLElement {
+export function mostPlayed(data: Dashboard): HTMLElement {
   const list = ui.topAll ? data.mostPlayed.all : data.mostPlayed.year;
   const max = Math.max(...list.map(x => x.hours), 1);
   const choice = (all: boolean) => h('button', {
@@ -97,7 +97,7 @@ function mostPlayed(data: Dashboard): HTMLElement {
       : h('p', { class: 'hint' }, t('top.empty')));
 }
 
-function recentSessions(data: Dashboard): HTMLElement {
+export function recentSessions(data: Dashboard): HTMLElement {
   return block('latest', t('sessions.title'), false,
     data.recent.length
       ? h('ul', { class: 'rows' }, ...data.recent.map(s => {
@@ -150,7 +150,7 @@ function anniversaryRow(k: string, m: OnThisDay, g: GameView, open_: () => void)
 const anniversaries = (list: OnThisDay[]) => list.flatMap(m => { const g = gameOf(m.gameId); return g ? [{ m, g }] : []; });
 const SHOWN = 3;
 
-function onThisDay(data: Dashboard): HTMLElement {
+export function onThisDay(data: Dashboard): HTMLElement {
   const all = anniversaries(data.onThisDay);
   return block('memories', t('otd.title'), all.length > SHOWN && button('otd-all', t('otd.all', { n: all.length }), () => allOfToday(data.onThisDay)),
     h('ul', { class: 'rows' }, ...all.slice(0, SHOWN).map(({ m, g }) => anniversaryRow('otd', m, g, () => openGame(g.id)))));

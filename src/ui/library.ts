@@ -68,7 +68,7 @@ export function libraryView(): HTMLElement {
 }
 
 /** All years, or one of those the library has. */
-function yearFilter(games: GameView[]): HTMLElement {
+export function yearFilter(games: GameView[]): HTMLElement {
   const all = yearsOf(games);
   // A year chosen before it left the library can still be unchosen.
   const years = ui.year && !all.includes(ui.year) ? [ui.year, ...all] : all;

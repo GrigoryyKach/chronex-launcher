@@ -1,5 +1,6 @@
 // Dev-server stand-in for the Rust core: an invented library behind the same contract.
 // URL: ?scene=running|waiting|first|empty|missing|offline|error|expired|nokeys|off|loading|loadfail|one|many|long|linux
+//      ?platform=android: the phone's library has no launch files, folders or self-update.
 //      (many = 564 games with long titles, blank = signed in with no games)
 //      Level: ?seen=none (counted window) or ?seen=N (levels gained since N); `first` fills up on import.
 //      Achievements: ?ach=none|few|many|all (how far the collection is, default many), ?got=N (N of them new),
@@ -25,6 +26,7 @@ const fails = new Map((params.get('fail') ?? '').split(',').filter(Boolean).map(
 const [hh, mm] = (params.get('now') ?? '21:40').split(':').map(Number);
 const offset = new Date().setHours(hh, mm, 0, 0) - Date.now();
 const now = () => Date.now() + offset;
+const phone = params.get('platform') === 'android';
 const HOUR = 3_600_000;
 const at = (back: number, h: number, m = 0) => new Date(midnight(now(), back)).setHours(h, m);
 
@@ -271,7 +273,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.10', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.10', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
@@ -284,6 +286,12 @@ const state: AppState = {
   },
   settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, autostart: false, autoBackup: params.get('auto') !== 'off', language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
+
+if (phone) {
+  for (const g of state.games) g.launch = null;
+  state.settings.scanFolders = [];
+  if (state.update) state.update.mode = 'page';
+}
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };
 const emit = () => { state.level = level(); state.streak = streak().summary; listeners.state.forEach(cb => cb(structuredClone(state))); };
@@ -415,8 +423,9 @@ const commands: Record<string, (a: any) => unknown> = {
   steam_block: ({ appid, name }: Blocked) => { if (!blocked.some(b => b.appid === appid)) blocked = [...blocked, { appid, name }]; },
   steam_unblock: ({ appid }) => { blocked = blocked.filter(b => b.appid !== appid); },
   clear_blocklist: () => { blocked = []; },
-  export_backup: () => `chronex-backup-${new Date(now()).toISOString().slice(0, 10)}.json`,
+  export_backup: () => params.has('cancel') ? '' : `chronex-backup-${new Date(now()).toISOString().slice(0, 10)}.json`,
   reveal_backup: () => {},
+  share_recap: () => {},
   get_state: () => {
     if (scene === 'loading') return new Promise(() => {});
     if (scene === 'loadfail' && calls.length === 1) throw 'failed';
@@ -556,6 +565,7 @@ const commands: Record<string, (a: any) => unknown> = {
   discard_timer: () => { state.timer = null; },
   // Into an empty library: the games and their history arrive, and the levels are counted at once.
   import_file: async () => {
+    if (params.has('cancel')) return null; // the system's picker, left without a choice
     listeners.importing.forEach(cb => cb(undefined));
     await new Promise(ok => setTimeout(ok, 700));
     if (!state.games.length) { fill(); unlock(...achievements.filter(a => a.need <= 100 || a.theme === 'collector').slice(0, 15).map(a => a.id)); }
@@ -598,7 +608,7 @@ function found(): Scan {
   return { found: many, bound: 0, missing };
 }
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
