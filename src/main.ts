@@ -85,7 +85,7 @@ function topbar(s: AppState | null): HTMLElement {
     h('div', { class: 'top-side', 'data-tauri-drag-region': true },
       h('div', { class: 'brand', 'data-tauri-drag-region': true }, logo()),
       h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'), tab('achievements')),
-      s && button('roll', t('roll.title'), openRandomizer, { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
+      s && button('roll', t('roll.title'), () => openRandomizer(), { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
     search(),
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },
     s && running(s),

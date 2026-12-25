@@ -33,6 +33,11 @@ function entry(item: Item): HTMLElement {
     h('span', {}, item.label));
 }
 
+// After a touch no item is singled out: the ring is for a keyboard.
+let touched = false;
+addEventListener('pointerdown', e => { touched = e.pointerType === 'touch'; }, true);
+addEventListener('keydown', () => { touched = false; }, true);
+
 const enabled = () => [...menu!.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')];
 
 function keys(e: KeyboardEvent): void {
@@ -62,7 +67,7 @@ export function openMenu(items: Item[], label: string, anchor: HTMLElement, at?:
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
   // The pointer user gets no highlighted first item; the keyboard user starts on it.
-  (at ? menu : enabled()[0] ?? menu).focus({ preventScroll: true });
+  (at || touched ? menu : enabled()[0] ?? menu).focus({ preventScroll: true });
 }
 
 /** Keyboard requests arrive as the same `contextmenu` event, marked by having no button. */

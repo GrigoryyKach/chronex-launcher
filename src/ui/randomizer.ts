@@ -47,7 +47,10 @@ function tilt(el: HTMLElement, strength: number): void {
   el.addEventListener('pointerleave', () => { for (const p of ['--rx', '--ry', '--gx', '--gy']) el.style.removeProperty(p); });
 }
 
-export function openRandomizer(): void {
+/** The result's buttons after "Reroll"; the phone brings its own, the window has "Play" (the game's page). */
+export type ResultKeys = (game: () => GameView, leave: () => void) => HTMLElement[];
+
+export function openRandomizer(keys?: ResultKeys): void {
   const stage = h('div', { class: 'roll-stage' });
   const live = h('p', { class: 'sr', role: 'status' });
   let playing = false; // the game's page was chosen: focus goes there, not back to the dice
@@ -128,6 +131,8 @@ export function openRandomizer(): void {
     tilt(sealed, 24);
     stage.replaceChildren(scene);
     sealed.focus({ preventScroll: true });
+    // With reduced motion the phone shows the card at once: there is no pack to watch.
+    if (calm() && keys) return sealed.click();
     if (calm()) return;
     sfx.play('pack');
     // The sealed pack drops in turning and lands with a small bounce.
@@ -164,8 +169,9 @@ export function openRandomizer(): void {
     let holder = face(game, img);
     const info = h('div', { class: 'roll-info' }, ...about(game));
     const reroll = button('roll-reroll', t('roll.reroll'), () => void again(), { cls: 'big', icon: icons.refresh, disabled: size < 2 });
-    const play = button('roll-play', t('key.play'), () => { playing = true; dialog.close(); openGame(game.id); }, { cls: 'primary big', icon: icons.play });
-    const actions = h('div', { class: 'actions roll-actions' }, reroll, play);
+    const own = keys?.(() => game, () => { playing = true; dialog.close(); })
+      ?? [button('roll-play', t('key.play'), () => { playing = true; dialog.close(); openGame(game.id); }, { cls: 'primary big', icon: icons.play })];
+    const actions = h('div', { class: 'actions roll-actions' }, reroll, ...own);
     const slot = h('div', { class: 'roll-slot' }, holder);
     const flash = h('span', { class: 'roll-flash', 'aria-hidden': 'true' });
     const rays = h('span', { class: 'roll-rays', 'aria-hidden': 'true' });
@@ -174,7 +180,7 @@ export function openRandomizer(): void {
       size < 2 && h('p', { class: 'hint roll-single' }, t('roll.single')));
     tilt(slot, 18);
     const announce = () => (live.textContent = `${game.title}. ${statusText(game)}, ${duration(game.hours)}`);
-    const ready = () => { busy = false; packScene.remove(); announce(); play.focus({ preventScroll: true }); };
+    const ready = () => { busy = false; packScene.remove(); announce(); (own[0] as HTMLElement).focus({ preventScroll: true }); };
     stage.append(result);
 
     if (calm()) {

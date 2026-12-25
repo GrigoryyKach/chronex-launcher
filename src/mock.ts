@@ -423,7 +423,7 @@ const commands: Record<string, (a: any) => unknown> = {
   steam_block: ({ appid, name }: Blocked) => { if (!blocked.some(b => b.appid === appid)) blocked = [...blocked, { appid, name }]; },
   steam_unblock: ({ appid }) => { blocked = blocked.filter(b => b.appid !== appid); },
   clear_blocklist: () => { blocked = []; },
-  export_backup: () => `chronex-backup-${new Date(now()).toISOString().slice(0, 10)}.json`,
+  export_backup: () => params.has('cancel') ? '' : `chronex-backup-${new Date(now()).toISOString().slice(0, 10)}.json`,
   reveal_backup: () => {},
   share_recap: () => {},
   get_state: () => {
@@ -565,6 +565,7 @@ const commands: Record<string, (a: any) => unknown> = {
   discard_timer: () => { state.timer = null; },
   // Into an empty library: the games and their history arrive, and the levels are counted at once.
   import_file: async () => {
+    if (params.has('cancel')) return null; // the system's picker, left without a choice
     listeners.importing.forEach(cb => cb(undefined));
     await new Promise(ok => setTimeout(ok, 700));
     if (!state.games.length) { fill(); unlock(...achievements.filter(a => a.need <= 100 || a.theme === 'collector').slice(0, 15).map(a => a.id)); }

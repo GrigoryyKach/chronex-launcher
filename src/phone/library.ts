@@ -3,21 +3,23 @@
 import type { GameView } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
 import { match, narrow, platformsOf, type Price } from '../filters.ts';
-import { duration, t } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import { icons } from '../icons.ts';
-import { gameOf, go, live, openGame, render, ui, type Filter, type Sort } from '../store.ts';
+import { gameOf, go, live, openGame, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover, select, statusClass, statusText } from '../ui/bits.ts';
 import { addGameDialog, open } from '../ui/dialogs.ts';
 import { found, yearFilter } from '../ui/library.ts';
 import { gameMenu } from '../ui/menus.ts';
 import { emptyScreen } from './empty.ts';
-import { p } from './i18n.ts';
+import { cardHours, p } from './i18n.ts';
 import { phoneIcons } from './icons.ts';
+import { rollButton } from './roll.ts';
 
 // No "Ready to launch": nothing is launched from a phone.
 const STATUSES: Filter[] = ['all', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
-const STEP = 60;
-let limit = STEP, total = 0, shownFor = '';
+const STEP = 60, MORE = 12;
+let limit = STEP, shownFor = '';
+let shown: GameView[] = [];
 
 const narrowings = () => ui.platforms.length + Number(!!ui.price) + Number(ui.platinum) + Number(!!ui.year);
 const reset = () => go({ platforms: [], price: '', platinum: false, year: null });
@@ -28,7 +30,7 @@ function card(g: GameView): HTMLElement {
       cover(g),
       h('span', { class: 'card-title' }, g.title),
       h('span', { class: 'card-meta' },
-        h('span', {}, duration(g.hours)),
+        h('span', { class: 'num' }, cardHours(g.hours)),
         ui.state!.timer?.gameId === g.id
           ? h('span', { class: 'live' }, icon(icons.timer))
           : h('span', { class: statusClass(g) }, statusText(g)))));
@@ -36,7 +38,8 @@ function card(g: GameView): HTMLElement {
 
 function scrolled(e: Event): void {
   const box = e.currentTarget as HTMLElement;
-  if (limit < total && box.scrollTop + box.clientHeight > box.scrollHeight - 800) { limit += STEP; render(); }
+  if (limit >= shown.length || box.scrollTop + box.clientHeight <= box.scrollHeight - 1200) return;
+  box.querySelector('.ph-grid')?.append(...shown.slice(limit, limit += MORE).map(card));
 }
 
 export function libraryScreen(): HTMLElement {
@@ -44,7 +47,7 @@ export function libraryScreen(): HTMLElement {
   if (!games.length) return emptyScreen();
   const scoped = narrow(games, ui);
   const list = found(scoped);
-  total = list.length;
+  shown = list;
   // Another filter, order or search starts from the top with the first screenfuls.
   const key = JSON.stringify([ui.filter, ui.platforms, ui.price, ui.platinum, ui.year, ui.sort, ui.reversed, ui.query]);
   if (key !== shownFor) {
@@ -59,6 +62,7 @@ export function libraryScreen(): HTMLElement {
     h('header', { class: 'ph-bar ph-lib-head' },
       h('div', { class: 'ph-title' },
         h('h1', {}, t('nav.library')),
+        rollButton(),
         button('add', t('lib.add'), () => addGameDialog(false), { cls: 'primary', icon: icons.plus })),
       h('div', { class: 'ph-find' },
         h('label', { class: 'search' }, icon(icons.search), h('input', {

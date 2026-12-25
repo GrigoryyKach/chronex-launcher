@@ -7,6 +7,7 @@ import { clock, setLang, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { gameOf, go, goBack, invalidate, live, openGame, readHash, run, setRender, setToast, titleOf, ui, type View } from '../store.ts';
 import { achievementsView } from '../ui/achievements.ts';
+import { closeMenu } from '../ui/menu.ts';
 import { button } from '../ui/bits.ts';
 import { defineMedals } from '../ui/medal.ts';
 import { levelPanel } from '../ui/level.ts';
@@ -109,6 +110,7 @@ function guardBack(): void {
 }
 
 function stepBack(): void {
+  if (document.querySelector('.menu')) return closeMenu(true);
   const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
   if (dialog) {
     // Escape first: a window with something typed into it asks before it closes.
@@ -127,6 +129,11 @@ addEventListener('popstate', () => {
   guarded = false;
   stepBack();
   guardBack();
+});
+// The menu is a sheet here: a press on the shade above it, which reports the menu itself, closes it.
+document.addEventListener('click', e => {
+  const menu = e.target as HTMLElement;
+  if (menu.matches?.('.menu') && e.clientY < menu.getBoundingClientRect().top) closeMenu(true);
 });
 // Windows and sheets open and close without a redraw.
 new MutationObserver(guardBack).observe(document.body, { childList: true });
