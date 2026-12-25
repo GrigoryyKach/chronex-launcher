@@ -1,10 +1,10 @@
 import { api, type GameView } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { match, narrow, platformsOf, type Price } from '../filters.ts';
+import { match, narrow, platformsOf, yearsOf, type Price } from '../filters.ts';
 import { duration, lang, t } from '../i18n.ts';
 import { pageSlots, ROWS } from '../pages.ts';
-import { go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
+import { gameOf, go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover, select, statusClass, statusText } from './bits.ts';
 import { addGameDialog } from './dialogs.ts';
 import { emptyView } from './empty.ts';
@@ -13,7 +13,7 @@ import { gameMenu } from './menus.ts';
 const FILTERS: Filter[] = ['all', 'ready', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
 // Each in its usual direction: newest, most hours, A to Z. "Reversed" turns it round.
 const compare: Record<Sort, (a: GameView, b: GameView) => number> = {
-  last: (a, b) => b.lastPlayedAt! - a.lastPlayedAt!,
+  last: (a, b) => b.lastPlayedAt! - a.lastPlayedAt! || a.title.localeCompare(b.title, lang), // a past year has many equal dates
   hours: (a, b) => b.hours - a.hours,
   title: (a, b) => a.title.localeCompare(b.title, lang),
 };
@@ -24,8 +24,8 @@ function order(a: GameView, b: GameView): number {
   return (ui.reversed ? -1 : 1) * compare[ui.sort](a, b);
 }
 
-const NO_NARROWING = { platforms: [], price: '' as Price, platinum: false };
-/** The library as the platform, price and platinum filters have it; a card shows the status it is listed under. */
+const NO_NARROWING = { platforms: [], price: '' as Price, platinum: false, year: null };
+/** The library as the year, platform, price and platinum filters have it; a card shows the status it is listed under. */
 const narrowed = () => narrow(ui.state!.games, ui);
 
 export function found(games = narrowed()): GameView[] {
@@ -47,9 +47,9 @@ export function libraryView(): HTMLElement {
     h('div', { class: 'toolbar' },
       h('h1', { class: 'sr' }, t('nav.library')),
       // the counts keep the width of the whole library's, so choosing a filter moves nothing
-      h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter'), style: `--digits: ${String(games.length).length}ch` }, ...FILTERS.map(f => h('button', {
+      h('div', { class: 'tabs-row' }, h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter'), style: `--digits: ${String(games.length).length}ch` }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
-      }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))),
+      }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))), yearFilter(games)),
       narrowing(games),
       // sorting and "Add" wrap as one, so neither is left alone on a line
       h('div', { class: 'tools' }, h('div', { class: 'sorting' },
@@ -65,6 +65,16 @@ export function libraryView(): HTMLElement {
         : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
           button('reset', t('lib.reset'), () => go({ query: '', filter: 'all', ...NO_NARROWING })))),
     pages > 1 && pager(page, pages, size, list.length));
+}
+
+/** All years, or one of those the library has. */
+function yearFilter(games: GameView[]): HTMLElement {
+  const all = yearsOf(games);
+  // A year chosen before it left the library can still be unchosen.
+  const years = ui.year && !all.includes(ui.year) ? [ui.year, ...all] : all;
+  return select({ 'data-k': 'year', 'aria-label': t('lib.year'), class: ui.year ? 'on' : '', onchange: (e: Event) => go({ year: Number((e.target as HTMLSelectElement).value) || null }) },
+    h('option', { value: '', selected: !ui.year }, t('year.all')),
+    ...years.map(y => h('option', { value: y, selected: ui.year === y }, y)));
 }
 
 /** Platforms (several, any of them), price, platinum. */
@@ -91,7 +101,7 @@ function narrowing(games: GameView[]): HTMLElement {
     h('button', { type: 'button', class: 'filter platinum-filter', 'data-k': 'platinum', 'aria-pressed': String(ui.platinum), onclick: () => go({ platinum: !ui.platinum }) },
       icon(icons.trophy), h('span', {}, t('platinum'))),
     // always there, unseen while there is nothing to reset: its place is kept
-    button('clear-filters', t('lib.clearAll'), () => go({ ...NO_NARROWING }), { cls: 'link', disabled: !ui.platforms.length && !ui.price && !ui.platinum }));
+    button('clear-filters', t('lib.clearAll'), () => go({ ...NO_NARROWING }), { cls: 'link', disabled: !ui.platforms.length && !ui.price && !ui.platinum && !ui.year }));
 }
 
 // The panel closes on a press outside it and on Escape; choosing in it keeps it open.
@@ -132,7 +142,7 @@ function direction(): HTMLElement {
 
 function card(g: GameView): HTMLElement {
   const busy = !!ui.state!.timer;
-  return h('li', { class: 'card', oncontextmenu: gameMenu(g) },
+  return h('li', { class: 'card', oncontextmenu: gameMenu(gameOf(g.id)!) },
     h('button', { type: 'button', class: 'card-open', 'data-k': `card-${g.id}`, title: g.title, onclick: () => openGame(g.id) },
       cover(g),
       h('span', { class: 'card-title' }, g.title),

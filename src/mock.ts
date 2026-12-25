@@ -258,7 +258,7 @@ function unlock(...ids: string[]): void {
 function newer(): Update | null {
   const how = params.get('update');
   if (!how || how === 'updated' || how === 'off') return null;
-  const u: Update = { version: '0.9.9', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
+  const u: Update = { version: '0.9.11', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
   if (how === 'error') u.error = 'update_network';
@@ -271,18 +271,18 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.8', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.10', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
     account: ['nokeys', 'off', 'first'].includes(scene) ? null : { email: 'player@example.com', name: 'Demo Player' },
     phase: ['nokeys', 'off', 'first'].includes(scene) ? 'off' : scene === 'offline' || scene === 'error' || scene === 'expired' ? scene : 'idle',
     lastSyncAt: ['nokeys', 'off', 'first'].includes(scene) ? undefined : at(0, 19, 58),
-    pending: scene === 'offline' ? 2 : 0,
+    pending: Number(params.get('pending') ?? (scene === 'offline' ? 2 : 0)),
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, autostart: false, language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
+  settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, autostart: false, autoBackup: params.get('auto') !== 'off', language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 const listeners: Record<string, ((payload: any) => void)[]> = { state: [], notice: [], importing: [] };

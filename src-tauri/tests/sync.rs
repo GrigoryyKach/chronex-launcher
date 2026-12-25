@@ -2,7 +2,7 @@
 
 mod common;
 
-use chronex_launcher_lib::engine::Engine;
+use chronex_launcher_lib::engine::{Engine, Settings};
 use chronex_launcher_lib::sync::{sync, Drive, Report, SyncError, FILE_NAME};
 use common::{Fake, Request, Tmp};
 use serde_json::{json, Value};
@@ -1463,4 +1463,89 @@ fn an_imported_file_takes_the_currency_without_google() {
     // It is still there after a restart.
     let again = common::engine(rig.tmp.path(), &rig.fake);
     assert_eq!(chronex_launcher_lib::library::currency(&again.merged()), "UAH");
+}
+
+// ───────── auto backup off ─────────
+
+fn switch(rig: &Rig, auto_backup: bool) {
+    rig.engine().set_settings(Settings { auto_backup, ..Settings::default() }).unwrap();
+}
+
+#[test]
+fn with_auto_backup_off_only_sync_now_sends_and_newer_files_are_still_fetched() {
+    let rig = synced(site_file());
+    switch(&rig, false);
+    rig.play("g1");
+    rig.engine().edit_game("g1", rating(7.0)).unwrap();
+    rig.sync().unwrap();
+    assert_eq!((rig.writes(), rig.engine().pending_count()), ((0, 0), 2));
+
+    // The site writes meanwhile: fetched, and what waits is still there on top of it.
+    rig.cloud().write(site_with(|f| f["games"][0]["price"] = json!(5)).to_string());
+    assert!(rig.sync().unwrap().changed);
+    assert_eq!((rig.writes(), rig.engine().pending_count()), ((0, 0), 2));
+    let merged = rig.engine().merged();
+    assert_eq!((&merged["games"][0]["price"], &merged["games"][0]["personalRating"]), (&json!(5), &json!(7.0)));
+    assert_eq!(merged["sessions"].as_array().unwrap().len(), 2);
+    // Unchanged: not downloaded again, though something waits.
+    assert_eq!(rig.sync().unwrap(), Report::default());
+
+    rig.sync_now().unwrap();
+    assert_eq!((rig.writes(), rig.engine().pending_count()), ((1, 0), 0));
+    let out = rig.cloud().json();
+    assert_eq!((&out["games"][0]["price"], &out["games"][0]["personalRating"]), (&json!(5), &json!(7.0)));
+    assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_deletion_waits_with_auto_backup_off_and_turning_it_on_sends_at_once() {
+    let rig = synced(site_file());
+    switch(&rig, false);
+    rig.engine().delete_session("s0").unwrap();
+    rig.cloud().write(site_with(|f| f["blocklist"] = json!(["y"])).to_string());
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    assert!(rig.engine().merged()["sessions"].as_array().unwrap().is_empty());
+
+    rig.engine().dirty = false;
+    switch(&rig, true);
+    assert!(rig.engine().dirty);
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (1, 0));
+    assert!(rig.cloud().json()["sessions"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn with_auto_backup_off_a_missing_file_is_made_by_sync_now_only() {
+    let rig = Rig::new(None);
+    switch(&rig, false);
+    rig.engine().import(&site_file().to_string()).unwrap();
+    rig.play("g1");
+    rig.sync().unwrap();
+    assert_eq!((rig.writes(), rig.engine().pending_count()), ((0, 0), 1));
+    rig.sync_now().unwrap();
+    assert_eq!(rig.writes(), (0, 1));
+}
+
+#[test]
+fn times_to_beat_wait_too_with_auto_backup_off() {
+    let rig = synced(site_file());
+    switch(&rig, false);
+    let times = chronex_launcher_lib::igdb::Times { igdb_id: 7, name: "Hades".into(), year: Some(2020), main: Some(20.0), extra: None, full: None };
+    rig.engine().beat_store(vec![("g1".into(), Some(times))], false).unwrap();
+    rig.engine().beat_finish();
+    assert!(rig.engine().beat_waiting());
+    rig.sync().unwrap();
+    assert_eq!(rig.writes(), (0, 0));
+    rig.sync_now().unwrap();
+    assert_eq!(rig.writes(), (1, 0));
+    assert!(!rig.engine().beat_waiting());
+}
+
+#[test]
+fn a_settings_file_without_the_switch_has_auto_backup_on() {
+    let tmp = Tmp::new();
+    std::fs::write(tmp.path().join("settings.json"), r#"{"language":"ru","closeToTray":false}"#).unwrap();
+    let engine = common::engine(tmp.path(), &Fake::at(NOW));
+    assert!(engine.settings.auto_backup && engine.settings.language == "ru");
 }

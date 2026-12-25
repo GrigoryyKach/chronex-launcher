@@ -352,7 +352,11 @@ dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidde
 .library { flex: 1; min-height: 0; display: flex; flex-direction: column; --outer: calc(max(var(--space-5), (100% - 2 * var(--bar) - 1600px) / 2) + var(--bar)); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) var(--outer) var(--space-3); }
 /* the status tabs have the first line to themselves at every width: nothing chosen below can move them */
-.filters { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--space-1); }
+.tabs-row { display: flex; align-items: flex-start; justify-content: space-between; flex-basis: 100%; gap: var(--space-2); }
+.filters { display: flex; flex-wrap: wrap; min-width: 0; gap: var(--space-1); }
+/* the year keeps the right edge, in line with "Add" below */
+.tabs-row select { width: 142px; min-height: 32px; font-size: var(--text-s); }
+.tabs-row select.on { border-color: var(--action); background: var(--action-wash); }
 .filter { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink-2); font: var(--text-s)/1.25 var(--font-body); cursor: pointer; }
 .filter:hover { color: var(--ink); background: var(--panel-hi); }
 .filter:active { background: var(--panel); }

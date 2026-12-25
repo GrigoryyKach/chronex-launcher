@@ -47,13 +47,15 @@ pub struct Settings {
     pub note_prompt: bool,
     /// Start with the system. The system holds the truth: the state is read from there, see `autostart`.
     pub autostart: bool,
+    /// Send changes to Drive by itself. Off: only "Sync now" sends; newer files are still fetched.
+    pub auto_backup: bool,
     /// Where games are looked for. Changed by its own commands only, never sent anywhere.
     pub scan_folders: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false, scan_folders: Vec::new() }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false, auto_backup: true, scan_folders: Vec::new() }
     }
 }
 
@@ -617,6 +619,7 @@ impl Engine {
         let mut settings = settings.normalized();
         settings.scan_folders = self.settings.scan_folders.clone();
         data::write_json(&self.dir.join("settings.json"), &settings)?;
+        self.dirty |= settings.auto_backup && !self.settings.auto_backup; // what waited goes now
         self.settings = settings;
         Ok(())
     }

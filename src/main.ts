@@ -60,7 +60,7 @@ function syncChip(s: AppState): HTMLElement {
   const phase = !sync.configured ? 'local' : !sync.account && sync.phase !== 'expired' ? 'off' : sync.phase === 'off' ? 'off' : sync.phase;
   const text = phase === 'idle' ? (sync.lastSyncAt ? t('sync.idle', { time: time(sync.lastSyncAt) }) : t('sync.never')) : t(`sync.${phase}` as Key);
   const glyph = { local: icons.drive, off: icons.cloud, idle: icons.cloudCheck, syncing: icons.refresh, offline: icons.cloudOff, error: icons.cloudAlert, expired: icons.cloudAlert }[phase];
-  const label = sync.pending ? `${text}. ${t('sync.pending', { n: sync.pending })}` : text;
+  const label = sync.pending ? `${text}. ${t(s.settings.autoBackup ? 'sync.pending' : 'sync.unsent', { n: sync.pending })}` : text;
   return h('button', { type: 'button', class: `sync ${phase}`, 'data-k': 'sync', title: label, 'aria-label': label, onclick: () => go({ view: 'settings', tab: 'data', find: '' }) },
     // The bar has room for the state alone; what waits to be sent is in the tooltip.
     icon(glyph), h('span', { class: 'sync-text' }, text));
