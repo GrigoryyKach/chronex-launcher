@@ -3,9 +3,9 @@ export const REPO = 'GrigoryyKach/chronex-launcher';
 export const AUTHOR = 'https://donatello.to/MicsGame';
 
 // The files of a first install. Updates fetch their own `-update` copies, so these count first installs only.
-// The phone app: put the release file's name here (for example 'Chronex-Launcher-android.apk') and the site
-// gets its button, its link and its row on the counter. Until then the built site does not mention it.
-export const ANDROID = null;
+// The phone app, named as in release.yml and scripts/release-files.mjs: it gives the site its button, its
+// link and its row on the counter. With null the built site does not mention a phone.
+export const ANDROID = 'Chronex-Launcher-android-arm64.apk';
 
 export const FILES = {
   win: 'Chronex-Launcher-win-x64-setup.exe',

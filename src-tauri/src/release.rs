@@ -32,3 +32,11 @@ pub fn offer(json: &str, current: &str, plain: bool) -> Result<Option<Offer>, ()
     o.version = o.version.trim().trim_start_matches('v').into();
     Ok(newer(&o.version, current).then_some(o))
 }
+
+/// The text of `android.json`. `update_none`: the server answered, there is just no release to read
+/// (a 404 until the first one is published).
+pub async fn fetch(http: &reqwest::Client, url: &str) -> Result<String, &'static str> {
+    let answer = http.get(url).send().await.map_err(|_| "update_network")?;
+    let answer = answer.error_for_status().map_err(|_| "update_none")?;
+    answer.text().await.map_err(|_| "update_network")
+}

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ANDROID, FILES } from '../config.mjs';
 import { counts, home, LANGS } from '../pages.mjs';
 import { merge, summarize } from '../src/stats.js';
 
+test('the file is the one the release publishes', () => {
+  for (const file of ['../../.github/workflows/release.yml', '../../scripts/release-files.mjs']) assert.ok(readFileSync(new URL(file, import.meta.url), 'utf8').includes(ANDROID), file);
+  assert.equal(FILES.android, ANDROID);
+});
+
 test('without a phone app no page says a word about it', () => {
-  assert.equal(ANDROID, null);
-  for (const lang of Object.keys(LANGS)) assert.doesNotMatch(home(lang) + counts(lang), /android|data-phone|\bAPK\b/i, lang);
+  for (const lang of Object.keys(LANGS)) assert.doesNotMatch(home(lang, null) + counts(lang, null), /android|data-phone|\bAPK\b/i, lang);
 });
 
 test('with one there is a button, the link names it and the counter has its row', () => {
@@ -24,5 +29,6 @@ test('its downloads are counted as a system of their own', () => {
   const release = { tag_name: 'v1', published_at: '2027-01-01T00:00:00Z', draft: false, assets: [{ name: 'app.apk', download_count: 4 }, { name: FILES.win, download_count: 6 }] };
   const s = summarize(merge({}, [release], '2027-01-01', files), files);
   assert.deepEqual([s.total, s.win, s.linux, s.android, s.versions[0].total], [10, 6, 0, 4, 10]);
-  assert.equal(summarize(merge({}, [release], '2027-01-01')).android, undefined);
+  const { android, ...desktop } = FILES;
+  assert.equal(summarize(merge({}, [release], '2027-01-01', desktop), desktop).android, undefined);
 });

@@ -3,7 +3,7 @@
 //! commits; Android checks the signature. The interface is the one of `update.rs`, as far as the shell
 //! calls it.
 
-use crate::release::{offer, Offer};
+use crate::release::{fetch, offer, Offer};
 use crate::shell::{self, App};
 use crate::{data, phone};
 use serde::Serialize;
@@ -13,9 +13,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 pub const RELEASE_PAGE: &str = "https://github.com/GrigoryyKach/chronex-launcher/releases/latest";
-/// Empty while there is no public repository: updates are off (as `pubkey` is on the PC). Then:
-/// "https://github.com/GrigoryyKach/chronex-launcher/releases/latest/download/android.json"
-const FEED: &str = "";
+/// Published by `release.yml` next to the APK.
+const FEED: &str = "https://github.com/GrigoryyKach/chronex-launcher/releases/latest/download/android.json";
 const FIRST_CHECK: Duration = Duration::from_secs(3);
 const RECHECK: Duration = Duration::from_secs(6 * 3600);
 
@@ -80,19 +79,16 @@ pub fn view(handle: &AppHandle) -> Option<UpdateView> {
     })
 }
 
-async fn ask() -> Option<Result<Option<Offer>, ()>> {
-    let http = crate::sync::builder().timeout(Duration::from_secs(30)).user_agent("ChronexLauncher").build().ok()?;
-    let text = http.get(feed()).send().await.ok()?.error_for_status().ok()?.text().await.ok()?;
-    Some(offer(&text, env!("CARGO_PKG_VERSION"), cfg!(debug_assertions)))
+async fn ask() -> Result<Option<Offer>, &'static str> {
+    let http = crate::sync::builder().timeout(Duration::from_secs(30)).user_agent("ChronexLauncher").build().map_err(|_| "update_failed")?;
+    let text = fetch(&http, feed()).await?;
+    offer(&text, env!("CARGO_PKG_VERSION"), cfg!(debug_assertions)).map_err(|_| "update_failed")
 }
 
 /// Looks for a newer version; true if there is one. `asked`: by the button, which also ends "Later".
 pub async fn check(handle: &AppHandle, asked: bool) -> Result<bool, &'static str> {
-    if feed().is_empty() {
-        return Err("update_off");
-    }
     with(handle, |s| s.checked = Some(Instant::now()));
-    let found = ask().await.ok_or("update_network")?.map_err(|_| "update_failed")?;
+    let found = ask().await?;
     let newer = found.is_some();
     with(handle, |s| {
         if s.busy.is_none() {

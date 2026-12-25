@@ -4,19 +4,41 @@ A small desktop companion to the [Chronex](https://mychronex.vercel.app) website
 **Play** starts the game and its timer together, and closing the game stops the timer and records the session.
 It opens on a dashboard (games, hours, money, a map of the days), the streak sits in the top bar, and every game has its own page where the status,
 title, cover and rating can be changed.
-The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.10. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.12. Windows and Linux (x86_64), and a phone app for Android 8 or newer (arm64). Tauri 2: the
+logic is in Rust, the interface in TypeScript.
+
+The launcher stands on its own: the website is not needed. The two only share the backup file in your Google Drive.
 
 ## Updates
 
 When a newer release is on GitHub, a notice in the lower left corner offers it: **Update** downloads it, installs it and opens the launcher again; **Later** puts the notice away until the next launch. While a game or a timer runs, the update waits. A copy that cannot replace itself (not installed by the setup, say) offers **Download**, which opens the release's page. **Settings > About > Check for updates** asks at any time.
 
+## Phone app
+
+The same library on Android: dashboard, library with its filters, game pages with a timer (also in the notification), achievements, Year in review, the random pick. It does not start games.
+
+**Sign-in.** Google sign-in goes through Play services, so the phone needs them, and no secret is built into the APK. The Google Cloud project needs an OAuth client of type "Android": package `com.grigoryykach.chronex_launcher` and the SHA-1 of the key that signs the APK (one client per key: the debug key and the release key differ).
+
+**Updates.** At start and on return (at most every 6 hours) it reads `android.json` of the newest release. **Update** streams the APK straight into Android's installer, so no file is left on the phone, and checks its SHA-256 and signature. The first time Android asks to allow installing from this source. While the timer runs, the update waits.
+
+**Build.** Needs JDK 17, the Android SDK with NDK 28.2 and the Rust target `aarch64-linux-android`. `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` point at them (on Windows the folders under `C:\Android` are the default).
+
+```sh
+npm run android                        # debug APK for phones, into release/
+npm run android -- --release           # release; signed with the debug key unless keystore.properties exists
+npm run android -- --target x86_64     # for the emulator
+```
+
+A release key is described by `src-tauri/gen/android/keystore.properties` (never committed): `storeFile`, `keyAlias`, `password` (of the store and of the key, the same). An installed app can only be updated by an APK of the same key: keep it, and before moving from a test build to a release build save a backup file, because the old app has to be removed.
+
 ## Releasing a version
 
 Once: make a signing key with `npx tauri signer generate -w <file outside the repository>`. Put the public key into `plugins.updater.pubkey` of `src-tauri/tauri.conf.json`; put the private key and its password into the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep the private key: without it installed copies cannot be updated any more. While `pubkey` is empty, a build has updates switched off.
 
-Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage and the deb, and publishes them with `latest.json`. Updates download the `-update` copies, so the download counts of the other files are first installs.
+For the phone the repository needs three more secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file in Base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them a release has no APK.
+
+Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage, the deb and the APK, and publishes them with `latest.json` and `android.json`. Updates download the `-update` copies, so the download counts of the other files are first installs.
 
 ## Build
 
@@ -42,7 +64,7 @@ node site/build.mjs   # build only; OUT=<folder> builds elsewhere, PORT=<port> w
 node --test site/tests/*.test.mjs
 ```
 
-`site/config.mjs` holds the repository's address, the donation link, `ANDROID` (the phone app's file, `null` until there is one) and the names of the first-install files (the only ones counted). The texts are in `site/texts.mjs`. The screenshots are taken from the launcher's mock library by `site/tools/shots.mjs` (instructions at its top): real games and covers, listed in `site/tools/games.mjs`, over invented history. Only the finished pictures are in the repository.
+`site/config.mjs` holds the repository's address, the donation link, `ANDROID` (the phone app's file) and the names of the first-install files (the only ones counted). The texts are in `site/texts.mjs`. The screenshots are taken from the launcher's mock library by `site/tools/shots.mjs` (instructions at its top): real games and covers, listed in `site/tools/games.mjs`, over invented history. Only the finished pictures are in the repository.
 
 `downloads.html` reads `downloads.json` from the branch `stats`, which `.github/workflows/downloads.yml` writes once a day: GitHub keeps only a total per file, so this file is the history. Open `downloads.html?demo` to see the page with invented numbers. GitHub switches scheduled workflows off after 60 days without activity in the repository; enable it again on the Actions tab (the totals stay right, the days in between are missing).
 

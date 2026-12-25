@@ -112,7 +112,9 @@ fn installable(handle: &AppHandle) -> bool {
 fn code(error: &Error) -> &'static str {
     match error {
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) | Error::MissingSignedVersion | Error::SignedVersionMismatch { .. } => "update_signature",
-        Error::ReleaseNotFound | Error::Reqwest(_) | Error::Network(_) => "update_network",
+        // The server answered without a `latest.json`: a 404 until the first release is published.
+        Error::ReleaseNotFound => "update_none",
+        Error::Reqwest(_) | Error::Network(_) => "update_network",
         _ => "update_failed",
     }
 }
@@ -135,7 +137,7 @@ pub async fn check(handle: &AppHandle, asked: bool) -> Result<bool, &'static str
         return Err("update_off"); // it never looked: not the same as "nothing newer"
     }
     with(handle, |s| s.checked = Some(Instant::now()));
-    let found = ask(handle).await.map_err(|_| "update_network")?;
+    let found = ask(handle).await.map_err(|e| code(&e))?;
     let newer = found.is_some();
     with(handle, |s| {
         if s.busy.is_none() {

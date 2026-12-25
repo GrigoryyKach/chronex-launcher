@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Chronex Launcher",
   "mainBinaryName": "chronex-launcher",
-  "version": "0.9.11",
+  "version": "0.9.12",
   "identifier": "com.grigoryykach.chronex-launcher",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -48,7 +48,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY3NEJEM0M0NDBCMkQzMEEKUldRSzA3SkF4Tk5MWjdiQ01EbGxWTkFrQzFxTVFQbkRoNWpqczA4WGpmOStVNHFjbmg5eXR3ZHkK",
       "endpoints": ["https://github.com/GrigoryyKach/chronex-launcher/releases/latest/download/latest.json"],
       "windows": { "installMode": "quiet" }
     }

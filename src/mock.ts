@@ -260,7 +260,7 @@ function unlock(...ids: string[]): void {
 function newer(): Update | null {
   const how = params.get('update');
   if (!how || how === 'updated' || how === 'off') return null;
-  const u: Update = { version: '0.9.11', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
+  const u: Update = { version: '0.9.12', mode: how === 'page' ? 'page' : 'install', phase: 'ready', received: 0, total: 6_400_000, hidden: false };
   if (how === 'downloading') Object.assign(u, { phase: how, received: 3_355_443 });
   if (how === 'installing') Object.assign(u, { phase: how, received: u.total });
   if (how === 'error') u.error = 'update_network';
@@ -273,7 +273,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.11', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.12', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',
