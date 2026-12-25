@@ -51,7 +51,7 @@
 .phone .corner { top: calc(env(safe-area-inset-top) + var(--space-2)); bottom: auto; left: var(--space-3); right: var(--space-3); width: auto; }
 .phone .toast { box-shadow: 0 8px 24px var(--scrim); align-items: center; }
 .phone .unlock { max-width: none; }
-.phone .update-plate { position: static; width: auto; margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+.phone .update-plate, .phone .update-plate:has(.update-actions > :nth-child(3)) { position: static; width: auto; margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
 
 /* the dashboard */
 .ph-logo, .ph-logo svg { display: block; width: 126px; height: 30px; }
