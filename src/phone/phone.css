@@ -382,3 +382,6 @@
 /* see main.ts: webviews without popover */
 .no-popover :is(.level-panel, .streak-panel) { display: none; }
 .no-popover[data-panel='level-panel'] .level-panel, .no-popover[data-panel='streak-panel'] .streak-panel { display: block; }
+
+/* Webviews before 120 know neither `mask` with `exclude`: the card's rim would cover the cover. */
+.phone .card-front::after { -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }
