@@ -1,8 +1,10 @@
 //! Self-update through the official Tauri updater: `latest.json` of the newest GitHub release, a minisign
 //! signature that is always checked, then the quiet installer (Windows), the replaced AppImage or
 //! `pkexec dpkg -i` (Linux). A build without a public key in `tauri.conf.json` has updates switched off.
+//! A copy installed by NIMVORO only looks here: the update itself is handed to NIMVORO, see `nimvoro`.
 
 use crate::data;
+use crate::nimvoro;
 use crate::shell::{self, App};
 use serde::Serialize;
 use std::sync::Mutex;
@@ -53,7 +55,7 @@ pub fn view(handle: &AppHandle) -> Option<UpdateView> {
     let state = app.update.0.lock().unwrap();
     let version = state.found.as_ref()?.version.clone();
     Some(UpdateView {
-        mode: if installable(handle) { "install" } else { "page" },
+        mode: if nimvoro::managed().map_or_else(|| installable(handle), |_| nimvoro::installed_launcher().is_some()) { "install" } else { "page" },
         phase: state.busy.unwrap_or("ready"),
         received: state.received,
         total: state.total,
@@ -197,6 +199,9 @@ pub fn install(handle: &AppHandle) -> Result<(), &'static str> {
     if shell::playing(handle) {
         return Err("playing");
     }
+    if nimvoro::managed().is_some() {
+        return hand_over(handle);
+    }
     if !installable(handle) {
         return Err("update_failed");
     }
@@ -209,6 +214,15 @@ pub fn install(handle: &AppHandle) -> Result<(), &'static str> {
     };
     shell::refresh(handle);
     tauri::async_runtime::spawn(run(handle.clone(), update, file));
+    Ok(())
+}
+
+/// NIMVORO downloads the new version, replaces the files and starts it again; this copy only has to leave.
+fn hand_over(handle: &AppHandle) -> Result<(), &'static str> {
+    let launcher = nimvoro::installed_launcher().ok_or("update_failed")?;
+    nimvoro::update_command(&launcher).spawn().map_err(|_| "update_failed")?;
+    let _ = data::write_json(&data::data_dir().join("update.json"), &serde_json::json!({ "from": env!("CARGO_PKG_VERSION") }));
+    shell::quit(handle);
     Ok(())
 }
 

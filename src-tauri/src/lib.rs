@@ -7,6 +7,7 @@
 //! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
 //! - `scan`    - finding games in the user's folders;
 //! - `update`  - a newer release on GitHub: checked, downloaded, installed;
+//! - `nimvoro` - what differs in a copy that NIMVORO installed;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
 //! - `shell`   - commands, window and tray;
 //! - `phone`, `phone_auth`, `update_android` - what Android has instead: the bridge to the Kotlin plugin
@@ -25,6 +26,7 @@ pub mod igdb;
 pub mod launch;
 pub mod level;
 pub mod library;
+pub mod nimvoro;
 #[cfg(target_os = "android")]
 mod phone;
 pub mod phone_auth;
