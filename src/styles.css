@@ -364,6 +364,13 @@ dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidde
 .filter:hover { color: var(--ink); background: var(--panel-hi); }
 .filter:active { background: var(--panel); }
 .filter[aria-pressed='true'] { background: var(--action-wash); color: var(--ink); border-color: var(--action); }
+/* a status has its own colour: the dot, and the frame and wash of the chosen one */
+.filter[data-st]::before { content: ''; flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot); }
+.filter[data-st][aria-pressed='true'] { border-color: var(--dot); background: color-mix(in srgb, var(--dot) 14%, transparent); }
+.filter[data-st='PLAYING'] { --dot: var(--dot-playing); }
+.filter[data-st='PLANS'] { --dot: var(--dot-plans); }
+.filter[data-st='DONE'] { --dot: var(--dot-done); }
+.filter[data-st='DROPPED'] { --dot: var(--dot-dropped); }
 /* inline in the label's own line, so the figure sits on the word's baseline */
 .count { margin-left: var(--space-2); font-size: var(--text-xs); line-height: 1; color: var(--ink-2); }
 .narrowing { display: flex; align-items: center; gap: var(--space-1); }
@@ -399,6 +406,9 @@ dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidde
   .tools { gap: var(--space-2); }
   .tools > .btn { padding-inline: var(--space-3); }
   .filters { gap: 0; }
+  /* the dots' room, so the longest words and four-figure counts stay on one line */
+  .filters .filter[data-st] { padding: 0 5px; }
+  .filters .filter[data-st]::before { margin-right: 4px; }
   .sort > span:not(.select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .library-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }

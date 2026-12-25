@@ -74,7 +74,7 @@ export function libraryScreen(): HTMLElement {
         h('button', { type: 'button', class: `btn ph-filters ${n ? 'on' : ''}`, 'data-k': 'filters', 'aria-label': n ? p('filtersOn', { n }) : p('filters'), 'aria-haspopup': 'dialog', onclick: filterSheet },
           icon(phoneIcons.sliders), n > 0 && h('span', { class: 'ph-badge num', 'aria-hidden': 'true' }, n))),
       h('div', { class: 'ph-chips', role: 'group', 'aria-label': t('lib.filter') }, ...STATUSES.map(f => h('button', {
-        type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
+        type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'data-st': f === 'all' || f === 'ready' ? undefined : f, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
       }, label(f), h('span', { class: 'count num' }, scoped.filter(match[f]).length))))),
     h('div', { class: 'ph-scroll ph-lib-scroll', 'data-scroll': 'ph-grid', onscroll: scrolled },
       h('div', { class: 'ph-order' },

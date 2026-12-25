@@ -48,7 +48,7 @@ export function libraryView(): HTMLElement {
       h('h1', { class: 'sr' }, t('nav.library')),
       // the counts keep the width of the whole library's, so choosing a filter moves nothing
       h('div', { class: 'tabs-row' }, h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter'), style: `--digits: ${String(games.length).length}ch` }, ...FILTERS.map(f => h('button', {
-        type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
+        type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'data-st': f === 'all' || f === 'ready' ? undefined : f, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
       }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))), yearFilter(games)),
       narrowing(games),
       // sorting and "Add" wrap as one, so neither is left alone on a line

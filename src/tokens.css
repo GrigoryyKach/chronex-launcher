@@ -28,6 +28,11 @@
   --plate: #0d1117e6;
   --done: #3dd68c;
   --gold: #f5c518;
+  /* the statuses in the library's filter, the site's own colours; the same in every theme */
+  --dot-playing: #388bfd;
+  --dot-plans: #eab308;
+  --dot-done: #22c55e;
+  --dot-dropped: #ef4444;
   --dropped: #ff6b6b;
   --warn: #e3b341;
   --warn-wash: #2a2113;
