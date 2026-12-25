@@ -15,6 +15,7 @@ reword('en', {
     'set.backupText': 'Load a saved chronex-backup.json file.',
     'roll.click': 'Tap to open',
     'roll.reroll': 'Roll again',
+    'lib.add': 'Add',
   });
 reword('ru', {
     'clear.snapshot': 'Нынешняя библиотека сохранится в снимке внутри приложения.',
@@ -32,6 +33,7 @@ reword('ru', {
     'set.backupText': 'Загрузить сохранённый файл chronex-backup.json.',
     'roll.click': 'Коснитесь, чтобы открыть',
     'roll.reroll': 'Крутить ещё',
+    'lib.add': 'Добавить',
   });
 reword('uk', {
     'clear.snapshot': 'Нинішня бібліотека збережеться у знімку всередині застосунку.',
@@ -49,6 +51,7 @@ reword('uk', {
     'set.backupText': 'Завантажити збережений файл chronex-backup.json.',
     'roll.click': 'Торкніться, щоб відкрити',
     'roll.reroll': 'Крутити ще',
+    'lib.add': 'Додати',
   });
 
 const en = {
