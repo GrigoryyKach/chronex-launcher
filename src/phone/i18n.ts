@@ -2,6 +2,7 @@
 import { lang, reword, type Lang } from '../i18n.ts';
 
 reword('en', {
+    'clear.snapshot': 'The current library is saved as a snapshot inside the app.',
     'set.clear': 'Delete library from this phone', 'clear.title': 'Delete the library from this phone?', 'clear.drive': 'The copy on Google Drive stays. The app signs out of Google.',
     'clear.done': 'The library is deleted from this phone.', 'sync.local': 'This phone only',
     'missing.title.one': 'The site’s copy is missing {n} entry from this phone',
@@ -10,6 +11,7 @@ reword('en', {
     'notice.sync_failed': 'Sync failed. Your sessions are kept on this phone.', 'err.newer': 'This file comes from a newer Chronex. Update the app.', 'syncerr.newer': 'This file comes from a newer Chronex. Update the app.',
   });
 reword('ru', {
+    'clear.snapshot': 'Нынешняя библиотека сохранится в снимке внутри приложения.',
     'set.clear': 'Удалить библиотеку с этого телефона', 'clear.title': 'Удалить библиотеку с этого телефона?', 'clear.drive': 'Копия на Google Диске останется. Приложение выйдет из Google.',
     'clear.done': 'Библиотека удалена с этого телефона.', 'sync.local': 'Только этот телефон',
     'missing.title.one': 'В копии сайта нет {n} записи с этого телефона',
@@ -20,6 +22,7 @@ reword('ru', {
     'notice.sync_failed': 'Синхронизация не удалась. Сессии сохранены на этом телефоне.', 'err.newer': 'Файл создан более новым Chronex. Обновите приложение.', 'syncerr.newer': 'Файл на Диске создан более новым Chronex. Обновите приложение.',
   });
 reword('uk', {
+    'clear.snapshot': 'Нинішня бібліотека збережеться у знімку всередині застосунку.',
     'set.clear': 'Видалити бібліотеку з цього телефону', 'clear.title': 'Видалити бібліотеку з цього телефону?', 'clear.drive': 'Копія на Google Диску залишиться. Застосунок вийде з Google.',
     'clear.done': 'Бібліотеку видалено з цього телефону.', 'sync.local': 'Лише цей телефон',
     'missing.title.one': 'У копії сайту бракує {n} запису з цього телефону',

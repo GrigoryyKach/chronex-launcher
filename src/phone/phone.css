@@ -143,7 +143,7 @@
 
 /* windows: a sheet from below, or the whole screen for the long ones */
 .phone dialog { width: calc(100% - 24px); max-height: calc(100% - 48px); padding: var(--space-5); scrollbar-gutter: auto; overscroll-behavior: contain; }
-.phone dialog > .actions.end > .btn { flex: 1 1 0; }
+.phone dialog .actions.end > .btn, .phone dialog form > .actions > .btn { flex: 1 1 0; }
 .phone dialog.sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 640px; max-height: 88%; margin: 0 auto; padding: var(--space-5) var(--space-4) 0; border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
 .phone dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in 240ms var(--ease); }
 @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
@@ -292,3 +292,16 @@
   .phone .fin-seal { width: 72px; }
 }
 .phone .ach-total .filters { margin: 0; width: 100%; }
+.phone .ph-home .sync { width: 44px; }
+.ph-recent .card-meta, .ph-recent .card-title { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 380px) { .phone .ph-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ph-title h1 { min-width: 0; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-title > .btn { flex: 0 1 auto; }
+.ph-lib-head .ph-title { flex-wrap: wrap; }
+.phone .ach-chip :is(span, strong), .phone .ach-near :is(h3, p, strong, span) { white-space: normal; text-overflow: clip; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
+.phone .ach-chips { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.phone .actions > .btn { flex-basis: 160px; }
+.phone .ach-chips { grid-template-columns: repeat(auto-fit, minmax(10.5em, 1fr)); }
+.phone .editor-acts > div > .btn { flex: none; min-height: 52px; height: 52px; }
+.phone .act-year-head > .btn:not(.square) { padding: 0 var(--space-2); font-size: var(--text-s); }
+.phone .act-year-head > .muted { display: none; }
