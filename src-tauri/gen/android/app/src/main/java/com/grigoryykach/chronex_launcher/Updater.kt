@@ -89,16 +89,19 @@ object Updater {
         val digest = MessageDigest.getInstance("SHA-256")
         out.use {
           val buffer = ByteArray(64 * 1024)
+          var count = 0L // this thread's own: a cancelled one must not count into the next download
           while (true) {
             if (mine != run) return
             val n = try { input.read(buffer) } catch (e: IOException) { throw Stop("network") }
+            if (mine != run) return // cancelled while the read was waiting
             if (n < 0) break
-            if (received + n > args.size) throw Stop("signature")
+            if (count + n > args.size) throw Stop("signature")
             try { it.write(buffer, 0, n) } catch (e: IOException) { throw Stop("space") }
             digest.update(buffer, 0, n)
-            received += n
+            count += n
+            synchronized(this) { if (mine == run) received = count }
           }
-          if (received < args.size) throw Stop("network")
+          if (count < args.size) throw Stop("network")
           session.fsync(it)
         }
         if (!digest.digest().joinToString("") { "%02x".format(it) }.equals(args.sha256, ignoreCase = true)) throw Stop("signature")
