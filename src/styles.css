@@ -777,6 +777,12 @@ dialog.sessions-window[open] { display: flex; flex-direction: column; }
 .sess-scroll li { border-bottom: 1px solid var(--line); padding: 2px 0; }
 .sess-line { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 32px minmax(76px, auto) 32px; gap: var(--space-2); align-items: center; min-height: 36px; font-size: var(--text-s); }
 .sess-line > .num { text-align: right; }
+.sess-line.of-all { grid-template-columns: minmax(0, 1fr) 72px 84px 20px 32px minmax(76px, auto) 32px; }
+.sess-when { display: contents; }
+.sess-game { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--space-2); align-items: center; min-width: 0; padding: 2px 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--ink); font: var(--text-s)/1.35 var(--font-body); text-align: left; cursor: pointer; }
+.sess-game:hover { background: var(--panel-hi); }
+.sess-game > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess-line.of-all + button.note-text { padding-left: 38px; }
 .sess-line .note-btn { color: var(--ink-2); }
 .sess-line .note-btn.has { color: var(--action-hi); background: var(--action-wash); }
 .sess-scroll button.note-text { font-family: var(--font-body); width: 100%; margin: 0 0 var(--space-2); padding: 0 0 0 80px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }

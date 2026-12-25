@@ -103,6 +103,12 @@ if (scene === 'empty') games = games.map(g => ({ ...g, status: 'PLANS', hasPlati
 let history = scene === 'first' || scene === 'blank' || scene === 'empty' ? [] : sessions.filter(s => games.some(g => g.id === s.gameId));
 
 const newest = (a: SessionView, b: SessionView) => b.day - a.day || (b.endedAt ?? 0) - (a.endedAt ?? 0);
+// ?sess=N: a history of exactly N sessions; past the demo's own, a few a day going back.
+if (params.has('sess')) history = history.sort(newest).slice(0, Number(params.get('sess')));
+for (let i = history.length; i < Number(params.get('sess') ?? 0); i++) {
+  const startedAt = at(2 + Math.floor(i / 3), 9 + (i % 3) * 4, 10), endedAt = startedAt + (20 + (i % 7) * 15) * 60_000;
+  history.push({ id: `x${i}`, gameId: games[i % games.length].id, hours: (endedAt - startedAt) / 3_600_000, day: midnight(endedAt), startedAt, endedAt, pending: false });
+}
 function recount(): void {
   for (const g of games) {
     const own = history.filter(s => s.gameId === g.id);
@@ -175,7 +181,7 @@ function dashboard(): Dashboard {
     hours, spent, perHour: hours.total >= 1 && spent > 0 ? spent / hours.total : null,
     done: count(g => g.doneCount > 0), dropped: count(g => g.status === 'DROPPED'), platinum: count(g => g.hasPlatinum),
     mostPlayed: { all: sumBy(history).slice(0, 5), year: sumBy(history.filter(s => s.day >= january)).slice(0, 5) },
-    recent: [...history].sort(newest).slice(0, 5),
+    recent: [...history].sort(newest).slice(0, 6),
     hoursOfDay,
     onThisDay: anniversaries(year),
   };
@@ -475,6 +481,7 @@ const commands: Record<string, (a: any) => unknown> = {
     delete state.askNote;
   },
   note_asked: () => { delete state.askNote; },
+  all_sessions: () => [...history].sort(newest),
   game_sessions: ({ gameId }) => history.filter(s => s.gameId === gameId).sort(newest),
   dashboard,
   day_games: ({ day }) => sumBy(history.filter(s => s.day === day)),
@@ -608,7 +615,7 @@ function found(): Scan {
   return { found: many, bound: 0, missing };
 }
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

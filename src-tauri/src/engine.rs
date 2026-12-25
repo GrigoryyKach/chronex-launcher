@@ -765,7 +765,7 @@ impl Engine {
     pub fn dashboard(&self) -> Dashboard {
         let merged = self.merged();
         let mut recent = self.sessions(&merged, |_| true);
-        recent.truncate(5);
+        recent.truncate(6); // the page shows five; the sixth says there are more
         stats::dashboard(&merged, self.watcher.now(), recent)
     }
 
@@ -815,6 +815,12 @@ impl Engine {
 
     pub fn day_games(&self, day: i64) -> Vec<GameHours> {
         stats::day_games(&self.merged(), day)
+    }
+
+    /// Every session of the library, newest first; asked for only when the window with them opens.
+    pub fn all_sessions(&self) -> Vec<SessionView> {
+        let merged = self.merged();
+        self.sessions(&merged, |_| true)
     }
 
     pub fn game_sessions(&self, game_id: &str) -> Vec<SessionView> {

@@ -189,3 +189,24 @@ fn settings_of_an_older_version_are_read_and_hiding_stays_off() {
     let engine = common::engine(tmp.path(), &Fake::at(NOW));
     assert_eq!((engine.settings.theme.as_str(), engine.settings.hide_on_play), ("chronex", true));
 }
+
+#[test]
+fn the_dashboard_knows_of_a_sixth_session_and_the_window_gets_all() {
+    let tmp = Tmp::new();
+    let fake = Fake::at(NOW);
+    let mut engine = common::engine(tmp.path(), &fake);
+    let day = |back: i64| midnight(NOW - back * 24 * HOUR);
+    let session = |i: i64| json!({ "id": format!("s{i}"), "gameId": if i % 2 == 0 { "g1" } else { "g2" }, "date": day(i), "durationDecimal": 1 });
+    let games = json!([{ "id": "g1", "title": "A", "createdAt": 1 }, { "id": "g2", "title": "B", "createdAt": 2 }]);
+    let text = |n: i64| json!({ "games": games, "activities": [], "sessions": (0..n).rev().map(session).collect::<Vec<_>>() }).to_string();
+    for (n, told) in [(0, 0), (5, 5), (7, 6)] {
+        engine.import(&text(n)).unwrap();
+        assert_eq!(engine.dashboard().recent.len(), told, "{n}");
+        assert_eq!(engine.all_sessions().len(), n as usize);
+    }
+    let ids: Vec<String> = engine.all_sessions().into_iter().map(|s| s.id).collect();
+    assert_eq!(ids, ["s0", "s1", "s2", "s3", "s4", "s5", "s6"]); // newest first, of every game
+    engine.delete_session("s3").unwrap();
+    assert_eq!(engine.all_sessions().len(), 6);
+    assert!(engine.all_sessions().iter().all(|s| s.id != "s3"));
+}

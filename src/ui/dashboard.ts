@@ -11,6 +11,7 @@ import { art, button, cover, gameRow, statusText } from './bits.ts';
 import { open } from './dialogs.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
+import { sessionsWindow } from './sessions.ts';
 import { playMap } from './map.ts';
 import { hideTip, showTip } from './tip.ts';
 
@@ -97,10 +98,19 @@ export function mostPlayed(data: Dashboard): HTMLElement {
       : h('p', { class: 'hint' }, t('top.empty')));
 }
 
+const RECENT = 5;
+
+/** "View all" of one of the lists; `of` tells them apart for a screen reader. */
+function viewAll(k: string, of: string, press: () => void): HTMLElement {
+  const b = button(k, t('otd.all'), press);
+  b.setAttribute('aria-label', `${t('otd.all')}: ${of}`);
+  return b;
+}
+
 export function recentSessions(data: Dashboard): HTMLElement {
-  return block('latest', t('sessions.title'), false,
+  return block('latest', t('sessions.title'), data.recent.length > RECENT && viewAll('sessions-all', t('sessions.title'), () => sessionsWindow()),
     data.recent.length
-      ? h('ul', { class: 'rows' }, ...data.recent.map(s => {
+      ? h('ul', { class: 'rows' }, ...data.recent.slice(0, RECENT).map(s => {
         const g = gameOf(s.gameId);
         const when = s.startedAt !== undefined && s.endedAt !== undefined ? `${date(s.day)}, ${time(s.startedAt)}–${time(s.endedAt)}` : date(s.day);
         return g ? gameRow(`recent-${s.id}`, g, when, duration(s.hours), () => openGame(g.id), sessionMenu(s, true)) : null;
@@ -152,7 +162,7 @@ const SHOWN = 3;
 
 export function onThisDay(data: Dashboard): HTMLElement {
   const all = anniversaries(data.onThisDay);
-  return block('memories', t('otd.title'), all.length > SHOWN && button('otd-all', t('otd.all', { n: all.length }), () => allOfToday(data.onThisDay)),
+  return block('memories', t('otd.title'), all.length > SHOWN && viewAll('otd-all', t('otd.title'), () => allOfToday(data.onThisDay)),
     h('ul', { class: 'rows' }, ...all.slice(0, SHOWN).map(({ m, g }) => anniversaryRow('otd', m, g, () => openGame(g.id)))));
 }
 

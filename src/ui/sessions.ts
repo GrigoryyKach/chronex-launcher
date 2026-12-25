@@ -1,10 +1,10 @@
-// A game's sessions: the four cards on its page, the last note, the window with all of them, and notes.
+// Sessions: the four cards on a game's page, the last note, the window with a list of them, and notes.
 import { api, now, type GameStats, type GameView, type SessionView } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, monthYear, t, time, tn } from '../i18n.ts';
-import { cached, errorText, live, titleOf, ui } from '../store.ts';
-import { button, toggle } from './bits.ts';
+import { cached, errorText, gameOf, live, openGame, titleOf, ui } from '../store.ts';
+import { button, cover, toggle } from './bits.ts';
 import { guard, open } from './dialogs.ts';
 import { sessionMenu, sessionMore } from './menus.ts';
 
@@ -85,8 +85,9 @@ export function noteDialog(s: { id?: string; gameId: string; day: number; hours:
 
 const STEP = 100;
 
-/** Every session of a game, by month; rows are added as the list is scrolled. */
-export function sessionsWindow(g: GameView): void {
+/** Every session of a game, or of the whole library, by month; rows are added as the list is scrolled. */
+export function sessionsWindow(g?: GameView): void {
+  const ask = () => (g ? list(g.id) : cached<SessionView[]>('sessions-all', api.allSessions));
   let limit = STEP, onlyNotes = false;
   const opened = new Set<string>();
   const total = h('p', { class: 'muted', role: 'status' });
@@ -94,24 +95,37 @@ export function sessionsWindow(g: GameView): void {
   const filter = filterRow.querySelector('input')!;
   const box = h('div', { class: 'sess-scroll' });
 
-  const row = (s: SessionView) => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, false) },
-    h('div', { class: 'sess-line' },
-      h('span', {}, date(s.day)),
-      h('span', { class: 'muted' }, span(s)),
+  // In the library's window a row says whose it is, and that opens the game.
+  const when = (s: SessionView) => {
+    const parts = [h('span', {}, date(s.day)), h('span', { class: 'muted' }, span(s))];
+    const of = g ? undefined : gameOf(s.gameId);
+    return !of ? parts : [
+      h('button', { type: 'button', class: 'sess-game', 'data-k': `sess-game-${s.id}`, title: of.title, onclick: () => { dialog.close(); openGame(of.id); } },
+        cover(of), h('span', {}, of.title)),
+      h('span', { class: 'sess-when' }, ...parts),
+    ];
+  };
+
+  const row = (s: SessionView) => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, !g) },
+    h('div', { class: g ? 'sess-line' : 'sess-line of-all' },
+      ...when(s),
       s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
       h('button', {
         type: 'button', class: `btn square ghost note-btn ${s.note ? 'has' : ''}`, 'data-k': `note-${s.id}`, onclick: () => noteDialog(s),
         'aria-label': `${t(s.note ? 'note.edit' : 'note.add')}: ${date(s.day)} ${span(s)}`, title: t(s.note ? 'note.edit' : 'note.add'),
       }, icon(s.note ? icons.note : icons.notePlus)),
       h('span', { class: 'num' }, duration(s.hours)),
-      h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s) }, icon(icons.more))),
+      h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s, !g) }, icon(icons.more))),
     !!s.note && h('button', {
       type: 'button', class: `note-text ${opened.has(s.id) ? '' : 'clamp-2'}`, 'data-k': `note-more-${s.id}`, 'aria-expanded': String(opened.has(s.id)),
       onclick: () => { if (!opened.delete(s.id)) opened.add(s.id); draw(); },
     }, s.note));
 
   const draw = () => {
-    const all = list(g.id);
+    // Leaving the dashboard (a row's "Open") closes the library's window.
+    if (!g && ui.view !== 'dashboard') return dialog.close();
+    let all = ask();
+    if (!g && Array.isArray(all)) all = all.filter(s => gameOf(s.gameId));
     if (!Array.isArray(all)) {
       total.textContent = t(all === 'error' ? 'sessions.error' : 'sessions.loading');
       return;
@@ -139,12 +153,12 @@ export function sessionsWindow(g: GameView): void {
     morph(box, h('div', {}, ...(groups.length ? groups : [h('p', { class: 'hint' }, t('sessions.empty'))])));
   };
   box.addEventListener('scroll', () => {
-    const all = list(g.id);
+    const all = ask();
     if (Array.isArray(all) && limit < all.length && box.scrollTop + box.clientHeight > box.scrollHeight - 400) { limit += STEP; draw(); }
   });
 
   const dialog: HTMLDialogElement = open(t('game.sessions'),
-    h('div', { class: 'sess-head' }, h('p', {}, h('strong', {}, g.title)), total, filterRow), box,
+    h('div', { class: 'sess-head' }, g && h('p', {}, h('strong', {}, g.title)), total, filterRow), box,
     h('div', { class: 'actions end' }, button('sessions-close', t('win.close'), () => dialog.close())));
   dialog.classList.add('sessions-window');
   live.add(draw);

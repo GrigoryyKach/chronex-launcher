@@ -1024,6 +1024,11 @@ async fn game_sessions(app: State<'_, App>, game_id: String) -> CmdResult<Vec<Se
     Ok(app.engine.lock().unwrap().game_sessions(&game_id))
 }
 
+#[tauri::command]
+async fn all_sessions(app: State<'_, App>) -> CmdResult<Vec<SessionView>> {
+    Ok(app.engine.lock().unwrap().all_sessions())
+}
+
 /// The phone's own document picker; what was chosen arrives as a copy in the cache.
 #[cfg(mobile)]
 async fn choose(_: &AppHandle, _: &'static str, _: &'static [&'static str]) -> Option<std::path::PathBuf> {
@@ -1627,7 +1632,7 @@ pub fn run() {
     });
     builder
         .invoke_handler(tauri::generate_handler![
-            get_state, game_sessions, add_game, start_timer, stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now,
+            get_state, game_sessions, all_sessions, add_game, start_timer, stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now,
             resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
             delete_game, level_seen, achievements, achievements_seen, streak_days, set_currency, export_backup, game_detail, set_note, note_asked,
             game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,

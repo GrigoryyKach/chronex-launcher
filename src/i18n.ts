@@ -160,7 +160,7 @@ const en = {
   'tod.peak': 'Most often around {time}',
   'tod.empty': 'Appears after sessions with a known start time.',
   'otd.title': 'On this day',
-  'otd.all': 'View all ({n})',
+  'otd.all': 'View all',
   'otd.firstLaunch': 'First launch',
   'otd.firstFinish': 'First finish',
   'otd.lastPlayed': 'Last played',
@@ -547,7 +547,7 @@ const ru: Dict = {
   'tod.peak': 'Чаще всего около {time}',
   'tod.empty': 'Появится после сессий с известным временем начала.',
   'otd.title': 'В этот день',
-  'otd.all': 'Показать все ({n})',
+  'otd.all': 'Показать все',
   'otd.firstLaunch': 'Первый запуск',
   'otd.firstFinish': 'Первое прохождение',
   'otd.lastPlayed': 'Последний запуск',
@@ -945,7 +945,7 @@ const uk: Dict = {
   'tod.peak': 'Найчастіше близько {time}',
   'tod.empty': 'З’явиться після сесій із відомим часом початку.',
   'otd.title': 'Цього дня',
-  'otd.all': 'Показати всі ({n})',
+  'otd.all': 'Показати всі',
   'otd.firstLaunch': 'Перший запуск',
   'otd.firstFinish': 'Перше проходження',
   'otd.lastPlayed': 'Останній запуск',
@@ -1201,8 +1201,16 @@ export function clock(ms: number): string {
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
 }
 
-export const time = (ts: number) => new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ts);
-export const date = (ts: number) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).format(ts);
+// Kept, not made anew for each call: a long list of sessions asks for thousands.
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(ts: number, options: Intl.DateTimeFormatOptions): string {
+  const key = lang + JSON.stringify(options);
+  let made = formats.get(key);
+  if (!made) formats.set(key, made = new Intl.DateTimeFormat(lang, options));
+  return made.format(ts);
+}
+export const time = (ts: number) => format(ts, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const date = (ts: number) => format(ts, { day: 'numeric', month: 'short', year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 /** With the year always, without the "г." the short Slavic forms add. */
 export const dayOf = (ts: number) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(ts).replace(/\s?[гр]\.$/, '');
 export const fullDate = (ts: number) => new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(ts);

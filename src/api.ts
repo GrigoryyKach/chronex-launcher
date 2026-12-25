@@ -206,6 +206,7 @@ export const api = {
   installUpdate: () => call('install_update'),
   laterUpdate: () => call('later_update'),
   openRelease: () => call('open_release'),
+  allSessions: () => call<SessionView[]>('all_sessions'),
   gameSessions: (gameId: string) => call<SessionView[]>('game_sessions', { gameId }),
   pickFile: () => call<Picked | null>('pick_file'),
   addScanFolder: () => call<boolean>('add_scan_folder'),
