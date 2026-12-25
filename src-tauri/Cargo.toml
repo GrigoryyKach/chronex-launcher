@@ -1,6 +1,6 @@
 [package]
 name = "chronex-launcher"
-version = "0.9.13"
+version = "0.9.14"
 description = "Chronex Launcher: start a game and its Chronex timer at once"
 edition = "2021"
 
