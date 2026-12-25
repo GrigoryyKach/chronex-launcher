@@ -273,7 +273,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
-  version: '0.9.10', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
+  version: '0.9.11', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
     configured: scene !== 'nokeys',

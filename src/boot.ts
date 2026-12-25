@@ -4,4 +4,7 @@
 const phone = /Android/i.test(navigator.userAgent)
   || (import.meta.env.DEV && new URLSearchParams(location.search).get('platform') === 'android');
 
-void (phone ? import('./phone/main.ts') : import('./main.ts'));
+// Two statements on purpose: from one `a ? import() : import()` Vite preloads one list of styles for both,
+// and the phone's stylesheet is not in it.
+if (phone) void import('./phone/main.ts');
+if (!phone) void import('./main.ts');

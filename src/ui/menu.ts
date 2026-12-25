@@ -58,7 +58,7 @@ export function openMenu(items: Item[], label: string, anchor: HTMLElement, at?:
   // A modal dialog makes everything outside it inert, so the menu goes inside; a popover is never clipped.
   menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label, popover: 'manual', tabindex: '-1', onkeydown: keys }, ...items.map(entry));
   (anchor.closest('dialog') ?? document.body).append(menu);
-  menu.showPopover();
+  menu.showPopover?.(); // Android webviews before 114 have no popover
   const box = menu.getBoundingClientRect();
   const r = anchor.getBoundingClientRect();
   let { x, y } = at ?? { x: r.left, y: r.bottom + 4 };

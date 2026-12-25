@@ -101,7 +101,7 @@ function render(): void {
  * press leaves the app.
  */
 let guarded = false;
-const canBack = () => !!document.querySelector('dialog[open], [popover]:popover-open') || ui.view !== 'dashboard';
+const canBack = () => !!document.querySelector('dialog[open], .menu') || ui.view !== 'dashboard';
 
 function guardBack(): void {
   if (guarded === canBack()) return;
@@ -110,6 +110,7 @@ function guardBack(): void {
 }
 
 function stepBack(): void {
+  // A menu lies over its dialog, so it goes first.
   if (document.querySelector('.menu')) return closeMenu(true);
   const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
   if (dialog) {
@@ -118,8 +119,6 @@ function stepBack(): void {
     if (dialog.dispatchEvent(escape)) dialog.close();
     return;
   }
-  const popover = document.querySelector<HTMLElement>('[popover]:popover-open');
-  if (popover) return popover.hidePopover();
   if (ui.view === 'game') goBack();
   else if (ui.view !== 'dashboard') go({ view: 'dashboard', query: '', back: [] });
 }
