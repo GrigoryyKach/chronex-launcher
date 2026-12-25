@@ -68,6 +68,13 @@ node --test site/tests/*.test.mjs
 
 `downloads.html` reads `downloads.json` from the branch `stats`, which `.github/workflows/downloads.yml` writes once a day: GitHub keeps only a total per file, so this file is the history. Open `downloads.html?demo` to see the page with invented numbers. GitHub switches scheduled workflows off after 60 days without activity in the repository; enable it again on the Actions tab (the totals stay right, the days in between are missing).
 
+The site is published at `https://grigoryykach.github.io/chronex/`, inside the author's site repository: there `python tools/chronex.py` builds it from this checkout and replaces the `chronex/` folder.
+
+- The address is one constant, `SITE` in `site/config.mjs`: canonical links, language alternates, social previews, structured data and `sitemap.xml` are built from it.
+- `GOOGLE_VERIFY` in the same file takes the token of Google Search Console; while empty, no tag is written.
+- The guides are in `site/guides.mjs`. Facts about other programs come from their official pages; update `CHECKED` when you read them again.
+- The preview pictures of shared links (`site/public/og/`) are made by `node site/tools/og.mjs` (needs ffmpeg and Edge); run it after new screenshots.
+
 ## Google keys
 
 Sync needs an OAuth client of type "Desktop app" with the Drive API enabled (the same Google Cloud project as

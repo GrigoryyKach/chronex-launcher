@@ -24,6 +24,9 @@ const system = /Linux/.test(navigator.userAgent) && (/X11/.test(navigator.userAg
 if (get && system && get.dataset[system]) {
   get.href = get.dataset[system];
   get.querySelector('span').textContent = get.dataset[`${system}Label`];
+  // the link below names the other systems
+  const other = document.querySelector('[data-k=hero-other]');
+  if (other.dataset[`${system}Label`]) other.textContent = other.dataset[`${system}Label`];
 }
 
 background();

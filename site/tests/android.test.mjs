@@ -10,8 +10,9 @@ test('the file is the one the release publishes', () => {
   assert.equal(FILES.android, ANDROID);
 });
 
-test('without a phone app no page says a word about it', () => {
-  for (const lang of Object.keys(LANGS)) assert.doesNotMatch(home(lang, null) + counts(lang, null), /android|data-phone|\bAPK\b/i, lang);
+// the words of the site speak of the phone app now; with the switch off nothing offers it
+test('without a phone app there is no button, link or row for it', () => {
+  for (const lang of Object.keys(LANGS)) assert.doesNotMatch(home(lang, null) + counts(lang, null), /get-android|data-phone|id="android"|\.apk/, lang);
 });
 
 test('with one there is a button, the link names it and the counter has its row', () => {
@@ -19,7 +20,7 @@ test('with one there is a button, the link names it and the counter has its row'
     const page = home(lang, 'app.apk');
     assert.match(page, /data-k="get-android" href="[^"]+\/app\.apk"/);
     assert.match(page, /data-phone="[^"]+\/app\.apk" data-phone-label="[^"]*Android/);
-    assert.match(page, /data-k="hero-other" href="#download">[^<]*Android/);
+    assert.match(page, /data-k="hero-other" href="#download"[^>]*>[^<]*Android/);
     assert.match(counts(lang, 'app.apk'), /id="android"/);
   }
 });

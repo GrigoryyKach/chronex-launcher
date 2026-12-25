@@ -1,9 +1,17 @@
 // The two pages as HTML, for one language. Called by build.mjs.
 import { readFileSync } from 'node:fs';
-import { ANDROID, AUTHOR, FILES, REPO } from './config.mjs';
+import { ANDROID, AUTHOR, FILES, GOOGLE_VERIFY, REPO, SITE } from './config.mjs';
+import { CHECKED, GUIDES, UI } from './guides.mjs';
 import { TEXTS } from './texts.mjs';
 
 export const LANGS = { en: '', ru: 'ru/', uk: 'uk/' };
+/** Every page of the site, the same names in each language. */
+export const PAGES = ['', 'downloads.html', ...GUIDES.map(g => g.slug)];
+export const address = (lang, rel) => SITE + LANGS[lang] + rel;
+const LOCALES = { en: 'en_US', ru: 'ru_RU', uk: 'uk_UA' };
+const esc = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// for JSON inside <script>: a "<" in a text must not close the element
+const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const NAMES = { en: 'English', ru: 'Русский', uk: 'Українська' };
 const RELEASES = `https://github.com/${REPO}/releases`;
 const file = name => `${RELEASES}/latest/download/${name}`;
@@ -29,7 +37,7 @@ function size(path) {
 }
 const shot = (name, lang, alt, cls = '') => {
   const path = `shots/${name}-${lang}.webp`, [w, h] = size(path);
-  return `<img class="shot ${cls}" src="/${path}" width="${w}" height="${h}" alt="${alt}" loading="lazy" decoding="async">`;
+  return `<img class="shot ${cls}" src="/${path}" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 };
 
 let seed = 11;
@@ -45,22 +53,46 @@ function map() {
 const langs = (lang, page, t) => `<ul class="langs" aria-label="${t.nav.lang}">${Object.entries(LANGS).map(([code, dir]) =>
   `<li><a data-k="lang-${code}" lang="${code}" hreflang="${code}" title="${NAMES[code]}" href="${lang === 'en' ? '' : '../'}${dir}${page}"${code === lang ? ' aria-current="true"' : ''}>${code.toUpperCase()}</a></li>`).join('')}</ul>`;
 
-const page = (lang, t, title, body) => `<!doctype html>
+// `rel` is the page's name, the same in every language; `ld` is what search engines read besides the text
+function page(lang, t, { rel, title, description }, body, ld = []) {
+  const up = lang === 'en' ? '' : '../';
+  const image = `${SITE}og/${lang}.jpg`;
+  const meta = ([key, name, content]) => `<meta ${key}="${name}" content="${esc(content)}">`;
+  const alternates = [...Object.keys(LANGS), 'x-default'].map(code =>
+    `<link rel="alternate" hreflang="${code}" href="${address(code === 'x-default' ? 'en' : code, rel)}">`);
+  return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>${title}</title>
-<meta name="description" content="${t.description}">
+<title>${esc(title)}</title>
+${meta(['name', 'description', description])}
+<link rel="canonical" href="${address(lang, rel)}">
+${alternates.join('\n')}
+${[
+    ['property', 'og:type', 'website'], ['property', 'og:site_name', 'Chronex Launcher'], ['property', 'og:locale', LOCALES[lang]],
+    ['property', 'og:title', title], ['property', 'og:description', description], ['property', 'og:url', address(lang, rel)],
+    ['property', 'og:image', image], ['property', 'og:image:width', 1200], ['property', 'og:image:height', 630], ['property', 'og:image:alt', t.title],
+    ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', title], ['name', 'twitter:description', description], ['name', 'twitter:image', image],
+    ...(GOOGLE_VERIFY ? [['name', 'google-site-verification', GOOGLE_VERIFY]] : []),
+  ].map(meta).join('\n')}
 <link rel="icon" href="${favicon}">
-<script type="module" src="${lang === 'en' ? '' : '../'}../src/main.js"></script>
+<script type="module" src="${up}../src/main.js"></script>
+${ld.map(data => `<script type="application/ld+json">${json({ '@context': 'https://schema.org', ...data })}</script>`).join('\n')}
 </head>
 <body>
 ${body}
 </body>
 </html>
 `;
+}
+
+const crumbs = (lang, rel, name) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [['Chronex Launcher', address(lang, '')], [name, address(lang, rel)]]
+    .map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
+});
 
 const footer = (lang, t) => `<footer class="foot" id="support">
 <div class="wrap foot-in">
@@ -68,6 +100,9 @@ const footer = (lang, t) => `<footer class="foot" id="support">
     <h2>${t.footer.support}</h2>
     <p>${t.footer.text}</p>
     <a class="btn primary" data-k="donate" href="${AUTHOR}" rel="noopener">${icon('heart')}<span>${t.footer.button}</span></a>
+    <ul class="foot-links">
+      ${GUIDES.map(g => `<li><a data-k="foot-${g.slug.replace('.html', '')}" href="${g.slug}">${g[lang].h1}</a></li>`).join('')}
+    </ul>
     <ul class="foot-links">
       <li><a data-k="source" href="https://github.com/${REPO}">${t.footer.source}</a></li>
       <li><a data-k="licences" href="${lang === 'en' ? '' : '../'}licenses.txt">${t.footer.icons}</a></li>
@@ -77,12 +112,23 @@ const footer = (lang, t) => `<footer class="foot" id="support">
 </div>
 </footer>`;
 
+const guideList = (lang, key, except) => `<ul class="guides">${GUIDES.filter(g => g.slug !== except).map(g =>
+  `<li><a data-k="${key}-${g.slug.replace('.html', '')}" href="${g.slug}">${g[lang].h1}</a><p>${g[lang].description}</p></li>`).join('')}</ul>`;
+
 export function home(lang, android = ANDROID) {
   const t = TEXTS[lang];
   const downloads = 'downloads.html';
   const card = (r, i) => `<li class="tilt" style="--i:${i}">${shot(`card-${r}`, lang, t.ach.card[i])}</li>`;
   const themes = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'];
-  return page(lang, t, t.title, `<main>
+  const app = {
+    '@type': 'SoftwareApplication', name: 'Chronex Launcher', description: t.description, url: address(lang, ''), inLanguage: lang,
+    applicationCategory: 'UtilitiesApplication', operatingSystem: `Windows 10, Windows 11, Linux${android ? ', Android 8' : ''}`,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, downloadUrl: `${RELEASES}/latest`,
+    image: `${SITE}og/${lang}.jpg`, screenshot: `${SITE}shots/dashboard-${lang}.webp`,
+    author: { '@type': 'Person', name: 'GrigoryyKach', url: `https://github.com/${REPO.split('/')[0]}` },
+  };
+  const website = { '@type': 'WebSite', name: 'Chronex Launcher', url: SITE, inLanguage: Object.keys(LANGS) };
+  return page(lang, t, { rel: '', title: t.title, description: t.description }, `<main>
 <section class="hero" id="top">
   ${map()}
   <div class="hero-head" id="hero-head">
@@ -91,7 +137,7 @@ export function home(lang, android = ANDROID) {
     <p>${t.hero.text}</p>
     <div class="hero-act">
       <a class="btn primary big" data-k="hero-get" data-get href="${file(FILES.win)}" data-linux="${file(FILES.appimage)}" data-linux-label="${t.hero.linux}"${android ? ` data-phone="${file(android)}" data-phone-label="${t.hero.android}"` : ''}>${icon('download')}<span>${t.hero.win}</span></a>
-      <a class="plain" data-k="hero-other" href="#download">${android ? t.hero.otherAndroid : t.hero.other}</a>
+      <a class="plain" data-k="hero-other" href="#download"${android ? ` data-phone-label="${t.hero.otherPhone}" data-linux-label="${t.hero.otherLinux}"` : ''}>${android ? t.hero.otherAndroid : t.hero.other}</a>
     </div>
   </div>
   <a class="hero-more" data-k="hero-more" href="#play"><span>${t.hero.more}</span>${icon('chevron-down')}</a>
@@ -195,6 +241,13 @@ export function home(lang, android = ANDROID) {
   </div>
 </section>
 
+<section class="sec" id="guides">
+  <div class="wrap">
+    <h2>${UI[lang].guides}</h2>
+    ${guideList(lang, 'guide')}
+  </div>
+</section>
+
 <section class="sec get" id="download">
   <div class="wrap">
     <h2>${t.download.title}</h2>
@@ -222,13 +275,13 @@ export function home(lang, android = ANDROID) {
 </section>
 </main>
 ${footer(lang, t)}
-<script type="application/json" id="game-texts">${JSON.stringify(t.game)}</script>`);
+<script type="application/json" id="game-texts">${json(t.game)}</script>`, [website, app]);
 }
 
 export function counts(lang, android = ANDROID) {
   const t = TEXTS[lang], d = t.downloads;
-  const words = JSON.stringify({ ...d, stats: `https://raw.githubusercontent.com/${REPO}/stats/downloads.json` });
-  return page(lang, t, d.title, `<header class="bar">
+  const words = json({ ...d, stats: `https://raw.githubusercontent.com/${REPO}/stats/downloads.json` });
+  return page(lang, t, { rel: 'downloads.html', title: d.title, description: d.description }, `<header class="bar">
   <div class="wrap bar-in">
     <a class="bar-logo" data-k="bar-top" href="./" aria-label="${d.back}">${logo()}</a>
     <nav><a data-k="bar-home" href="./">${d.back}</a></nav>
@@ -259,5 +312,33 @@ export function counts(lang, android = ANDROID) {
   </div>
 </main>
 ${footer(lang, t)}
-<script type="application/json" id="stats-texts">${words}</script>`);
+<script type="application/json" id="stats-texts">${words}</script>`, [crumbs(lang, 'downloads.html', d.title)]);
+}
+
+export function guide(lang, slug) {
+  const t = TEXTS[lang], ui = UI[lang], g = GUIDES.find(g => g.slug === slug)[lang];
+  const date = new Date(`${CHECKED}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const text = g.body.replace('{date}', date).replace(/\{\{([\w-]+)\|([^}]+)\}\}/g, (_, name, alt) => `<figure class="wide-shot">${shot(name, lang, alt)}</figure>`);
+  return page(lang, t, { rel: slug, title: g.title, description: g.description }, `<header class="bar">
+  <div class="wrap bar-in">
+    <a class="bar-logo" data-k="bar-top" href="./" aria-label="${ui.home}">${logo()}</a>
+    <nav><a data-k="bar-home" href="./">${ui.home}</a><a data-k="bar-downloads" href="downloads.html">${t.nav.downloads}</a></nav>
+    ${langs(lang, slug, t)}
+    <a class="btn primary" data-k="bar-get" href="./#download">${t.nav.get}</a>
+  </div>
+</header>
+<main class="guide">
+  <article class="wrap">
+    <h1>${g.h1}</h1>
+    ${text}
+    <aside class="try">
+      <h2>${ui.get}</h2>
+      <p>${ui.getText}</p>
+      <a class="btn primary big" data-k="guide-get" href="./#download">${icon('download')}<span>${ui.button}</span></a>
+    </aside>
+    <h2>${ui.more}</h2>
+    ${guideList(lang, 'more', slug)}
+  </article>
+</main>
+${footer(lang, t)}`, [crumbs(lang, slug, g.h1)]);
 }

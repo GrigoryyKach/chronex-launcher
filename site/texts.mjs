@@ -1,20 +1,20 @@
 // Every word of the site, in three languages. `game` is what the mini game shows (site/src/game/texts.ts).
 export const TEXTS = {
   en: {
-    title: 'Chronex Launcher: start a game and its timer at once',
-    description: 'A small program for Windows and Linux that launches your PC games, times every session and keeps the history.',
+    title: 'Chronex Launcher: game launcher and playtime tracker',
+    description: 'A free game launcher and playtime tracker for Windows and Linux, with an Android app. Press Play: the game starts, the time is counted and kept.',
     nav: { play: 'Features', downloads: 'Downloads', support: 'Support', get: 'Download', lang: 'Language', home: 'Chronex Launcher, to the top' },
-    hero: { title: 'Press Play. The clock runs itself.', text: 'Chronex Launcher times your PC games and keeps the history.', win: 'Download for Windows', linux: 'Download for Linux', android: 'Download for Android', otherAndroid: 'Linux and Android', other: 'Other systems', more: 'What it does' },
+    hero: { title: 'Press Play. The clock runs itself.', text: 'A free game launcher and playtime tracker for Windows and Linux, plus an Android app.', win: 'Download for Windows', linux: 'Download for Linux', android: 'Download for Android', otherAndroid: 'Linux and Android', otherPhone: 'Windows and Linux', otherLinux: 'Windows and Android', other: 'Other systems', more: 'What it does' },
     play: {
       title: 'One button: the game and its timer',
       steps: [['Link a file', 'Point a game at its exe or shortcut, once.'], ['Press Play', 'The game starts and the clock starts with it.'], ['Close the game', 'The clock stops and the session is in your history.']],
       alt: 'A game page with the timer running at 1:14:34, the status switch, sessions and a note',
     },
     folders: { title: 'Point the launcher at your game folders', text: 'It finds the launch files you have not linked yet. Link each to a game in your library, or add it as a new one. Uninstallers and tools stay hidden until you ask.', alt: 'The window listing launch files found in game folders' },
-    overview: { title: 'Your hours, on a map of days', text: 'Games, time and money on one screen: the map of the days, your most played, the best week and what you did on this day in earlier years.', alt: 'The overview screen with recent games, totals and a map of playtime by day' },
+    overview: { title: 'Your playtime, on a map of days', text: 'Games, time and money on one screen: the map of the days, your most played, the best week and what you did on this day in earlier years.', alt: 'The overview screen with recent games, totals and a map of playtime by day' },
     filters: { title: 'Find the game, or let chance pick', text: 'Filter by status, platform, free or paid, and platinum. Each game page shows what an hour of it cost you. Cannot choose? Open a pack and take what falls out.', alt: 'The library with status tabs, filters and game covers', roll: 'A card pulled from the random game pack' },
     ach: { title: '96 achievements and a level', text: 'Five rarities, earned from your own history. Longer sessions give more XP. Once earned, an achievement stays.', alt: 'The achievements screen', card: ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] },
-    year: { title: 'Your year, played back', text: 'Year in review turns your sessions into a run of screens with your totals and your games, one year at a time.', alt: ['Year in review: the opening slide', 'Year in review: hours played', 'Year in review: sessions of the year', 'Year in review: the best month', 'Year in review: the time of day'], slide: 'Slide {n} of 5', stop: 'Stop the slides' },
+    year: { title: 'Your year in games, played back', text: 'Year in review turns your sessions into a run of screens with your totals and your games, one year at a time.', alt: ['Year in review: the opening slide', 'Year in review: hours played', 'Year in review: sessions of the year', 'Year in review: the best month', 'Year in review: the time of day'], slide: 'Slide {n} of 5', stop: 'Stop the slides' },
     themes: { title: 'Six dark themes', text: 'Try one: this part of the page changes with it.', pick: 'Theme', alt: 'The overview screen in the chosen theme' },
     extras: {
       title: 'Also in the box',
@@ -45,7 +45,7 @@ export const TEXTS = {
       ],
     },
     download: {
-      title: 'Download',
+      title: 'Download Chronex Launcher',
       win: { name: 'Windows', needs: 'Windows 10 or 11, 64-bit. Installs for your user, no administrator rights.', button: 'Windows installer' },
       linux: { name: 'Linux', needs: 'x86_64, Ubuntu 22.04 or a distribution as new.', appimage: 'AppImage', deb: 'deb package' },
       android: { name: 'Android', needs: 'An APK file; Android will ask you to allow installing it.', button: 'Android app (APK)' },
@@ -55,7 +55,7 @@ export const TEXTS = {
     },
     footer: { support: 'Support the author', text: 'The launcher is free. If it is useful to you, you can send a few coins.', button: 'Donate on Donatello', qr: 'QR code for donatello.to/MicsGame', source: 'Source on GitHub', icons: 'Licences of icons and fonts' },
     downloads: {
-      title: 'Downloads of Chronex Launcher', h1: 'How many times the launcher was downloaded',
+      title: 'Downloads of Chronex Launcher', description: 'How many times Chronex Launcher, the game launcher with a playtime tracker, was downloaded: all time, the last 30 days, by system and version.', h1: 'How many times the launcher was downloaded',
       note: 'Downloads, not people. Updates are not counted.',
       total: 'All time', month: 'Last 30 days', since: 'since {date}', updated: 'Counted on {date}',
       chart: 'By day', systems: 'By system', versions: 'By version', version: 'Version', released: 'Released', count: 'Downloads',
@@ -75,20 +75,20 @@ export const TEXTS = {
     },
   },
   ru: {
-    title: 'Chronex Launcher: игра и таймер запускаются вместе',
-    description: 'Небольшая программа для Windows и Linux: запускает ваши игры на ПК, засекает каждую сессию и хранит историю.',
+    title: 'Chronex Launcher: игровой лаунчер и учёт времени в играх',
+    description: 'Бесплатный игровой лаунчер с учётом времени в играх для Windows и Linux и приложение для Android. Нажали «Играть» — игра запущена, время записано.',
     nav: { play: 'Возможности', downloads: 'Скачивания', support: 'Поддержать', get: 'Скачать', lang: 'Язык', home: 'Chronex Launcher, наверх' },
-    hero: { title: 'Нажмите «Играть». Время пойдёт само.', text: 'Chronex Launcher засекает ваши игры на ПК и хранит историю.', win: 'Скачать для Windows', linux: 'Скачать для Linux', android: 'Скачать для Android', otherAndroid: 'Linux и Android', other: 'Другие системы', more: 'Что он умеет' },
+    hero: { title: 'Нажмите «Играть». Время пойдёт само.', text: 'Бесплатный игровой лаунчер с учётом времени для Windows и Linux и приложение для Android.', win: 'Скачать для Windows', linux: 'Скачать для Linux', android: 'Скачать для Android', otherAndroid: 'Linux и Android', otherPhone: 'Windows и Linux', otherLinux: 'Windows и Android', other: 'Другие системы', more: 'Что он умеет' },
     play: {
       title: 'Одна кнопка: игра и её таймер',
       steps: [['Привяжите файл', 'Один раз укажите игре её exe или ярлык.'], ['Нажмите «Играть»', 'Запустится игра, а вместе с ней и таймер.'], ['Закройте игру', 'Часы остановятся, а сессия сохранится в истории.']],
       alt: 'Страница игры с идущим таймером 1:14:34, переключателем статуса, сессиями и заметкой',
     },
     folders: { title: 'Покажите лаунчеру папки с играми', text: 'Он найдёт файлы запуска, которые ещё не привязаны. Каждый можно привязать к игре из библиотеки или добавить как новую игру. Деинсталляторы и служебные программы скрыты, пока вы сами не включите их показ.', alt: 'Окно со списком файлов запуска, найденных в папках с играми' },
-    overview: { title: 'Ваши часы на карте дней', text: 'Игры, время и деньги на одном экране: карта дней, самые долгие игры, лучшая неделя и что было в этот день в прошлые годы.', alt: 'Обзор: недавние игры, итоги и карта игрового времени по дням' },
+    overview: { title: 'Ваше время в играх на карте дней', text: 'Игры, время и деньги на одном экране: карта дней, самые долгие игры, лучшая неделя и что было в этот день в прошлые годы.', alt: 'Обзор: недавние игры, итоги и карта игрового времени по дням' },
     filters: { title: 'Найдите игру или доверьтесь случаю', text: 'Фильтры по статусу, платформе, цене (бесплатные или платные) и платине. На странице игры видно, сколько вам стоил час в ней. Не выбрать? Откройте пак и играйте в то, что выпадет.', alt: 'Библиотека со статусами, фильтрами и обложками', roll: 'Карточка из пака случайной игры' },
     ach: { title: '96 достижений и уровень', text: 'Пять редкостей, всё считается по вашей истории. Долгие сессии дают больше опыта. Полученное достижение не пропадает.', alt: 'Экран достижений', card: ['Обычное', 'Необычное', 'Редкое', 'Эпическое', 'Легендарное'] },
-    year: { title: 'Ваш год в цифрах', text: '«Итоги года» собирают ваши сессии в слайды: сколько играли, во что и когда. Можно открыть любой год.', alt: ['Итоги года: первый слайд', 'Итоги года: сыгранные часы', 'Итоги года: сессии за год', 'Итоги года: лучший месяц', 'Итоги года: время суток'], slide: 'Слайд {n} из 5', stop: 'Остановить слайды' },
+    year: { title: 'Ваш игровой год в цифрах', text: '«Итоги года» собирают ваши сессии в слайды: сколько играли, во что и когда. Можно открыть любой год.', alt: ['Итоги года: первый слайд', 'Итоги года: сыгранные часы', 'Итоги года: сессии за год', 'Итоги года: лучший месяц', 'Итоги года: время суток'], slide: 'Слайд {n} из 5', stop: 'Остановить слайды' },
     themes: { title: 'Шесть тёмных тем', text: 'Попробуйте: вместе с темой перекрасится этот раздел.', pick: 'Тема', alt: 'Обзор в выбранной теме' },
     extras: {
       title: 'Что ещё внутри',
@@ -119,7 +119,7 @@ export const TEXTS = {
       ],
     },
     download: {
-      title: 'Скачать',
+      title: 'Скачать Chronex Launcher',
       win: { name: 'Windows', needs: 'Windows 10 или 11, 64 бита. Ставится для вашего пользователя, без прав администратора.', button: 'Установщик для Windows' },
       linux: { name: 'Linux', needs: 'x86_64, Ubuntu 22.04 или дистрибутив не старее.', appimage: 'AppImage', deb: 'Пакет deb' },
       android: { name: 'Android', needs: 'Файл APK: Android попросит разрешить установку.', button: 'Приложение для Android (APK)' },
@@ -129,7 +129,7 @@ export const TEXTS = {
     },
     footer: { support: 'Поддержать автора', text: 'Лаунчер бесплатный. Если он вам пригодился, можно поддержать автора.', button: 'Поддержать на Donatello', qr: 'QR-код на donatello.to/MicsGame', source: 'Исходный код на GitHub', icons: 'Лицензии иконок и шрифтов' },
     downloads: {
-      title: 'Скачивания Chronex Launcher', h1: 'Сколько раз скачали лаунчер',
+      title: 'Скачивания Chronex Launcher', description: 'Сколько раз скачали Chronex Launcher, игровой лаунчер с учётом времени: за всё время, за 30 дней, по системам и версиям.', h1: 'Сколько раз скачали лаунчер',
       note: 'Скачивания, а не люди; обновления не считаются.',
       total: 'За всё время', month: 'За последние 30 дней', since: 'с {date}', updated: 'Подсчитано {date}',
       chart: 'По дням', systems: 'По системам', versions: 'По версиям', version: 'Версия', released: 'Вышла', count: 'Скачивания',
@@ -149,20 +149,20 @@ export const TEXTS = {
     },
   },
   uk: {
-    title: 'Chronex Launcher: гра й таймер запускаються разом',
-    description: 'Невелика програма для Windows і Linux: запускає ваші ігри на ПК, засікає кожну сесію та зберігає історію.',
+    title: 'Chronex Launcher: ігровий лаунчер і облік часу в іграх',
+    description: 'Безкоштовний ігровий лаунчер з обліком часу в іграх для Windows і Linux та застосунок для Android. Натиснули «Грати» — гра запущена, час записано.',
     nav: { play: 'Можливості', downloads: 'Завантаження', support: 'Підтримати', get: 'Завантажити', lang: 'Мова', home: 'Chronex Launcher, угору' },
-    hero: { title: 'Натисніть «Грати». Час піде сам.', text: 'Chronex Launcher засікає ваші ігри на ПК і зберігає історію.', win: 'Завантажити для Windows', linux: 'Завантажити для Linux', android: 'Завантажити для Android', otherAndroid: 'Linux і Android', other: 'Інші системи', more: 'Що він уміє' },
+    hero: { title: 'Натисніть «Грати». Час піде сам.', text: 'Безкоштовний ігровий лаунчер з обліком часу для Windows і Linux та застосунок для Android.', win: 'Завантажити для Windows', linux: 'Завантажити для Linux', android: 'Завантажити для Android', otherAndroid: 'Linux і Android', otherPhone: 'Windows і Linux', otherLinux: 'Windows і Android', other: 'Інші системи', more: 'Що він уміє' },
     play: {
       title: 'Одна кнопка: гра та її таймер',
       steps: [['Прив’яжіть файл', 'Один раз укажіть грі її exe або ярлик.'], ['Натисніть «Грати»', 'Запуститься гра, а разом із нею й таймер.'], ['Закрийте гру', 'Годинник зупиниться, а сесія збережеться в історії.']],
       alt: 'Сторінка гри з таймером 1:14:34, перемикачем статусу, сесіями та нотаткою',
     },
     folders: { title: 'Покажіть лаунчеру теки з іграми', text: 'Він знайде файли запуску, які ще не прив’язані. Кожен можна прив’язати до гри з бібліотеки або додати як нову гру. Деінсталятори та службові програми приховані, доки ви самі не ввімкнете їх показ.', alt: 'Вікно зі списком файлів запуску, знайдених у теках з іграми' },
-    overview: { title: 'Ваші години на карті днів', text: 'Ігри, час і гроші на одному екрані: карта днів, найдовші ігри, найкращий тиждень і що було цього дня в минулі роки.', alt: 'Огляд: нещодавні ігри, підсумки та карта ігрового часу за днями' },
+    overview: { title: 'Ваш час в іграх на карті днів', text: 'Ігри, час і гроші на одному екрані: карта днів, найдовші ігри, найкращий тиждень і що було цього дня в минулі роки.', alt: 'Огляд: нещодавні ігри, підсумки та карта ігрового часу за днями' },
     filters: { title: 'Знайдіть гру або довіртеся випадку', text: 'Фільтри за статусом, платформою, ціною (безкоштовні чи платні) та платиною. На сторінці гри видно, скільки вам коштувала година в ній. Не можете обрати? Відкрийте пак і грайте в те, що випаде.', alt: 'Бібліотека зі статусами, фільтрами та обкладинками', roll: 'Картка з пака випадкової гри' },
     ach: { title: '96 досягнень і рівень', text: 'П’ять рідкостей, усе рахується з вашої історії. Довгі сесії дають більше досвіду. Отримане досягнення не зникає.', alt: 'Екран досягнень', card: ['Звичайне', 'Незвичайне', 'Рідкісне', 'Епічне', 'Легендарне'] },
-    year: { title: 'Ваш рік у цифрах', text: '«Підсумки року» збирають ваші сесії у слайди: скільки грали, у що й коли. Можна відкрити будь-який рік.', alt: ['Підсумки року: перший слайд', 'Підсумки року: зіграні години', 'Підсумки року: сесії за рік', 'Підсумки року: найкращий місяць', 'Підсумки року: час доби'], slide: 'Слайд {n} із 5', stop: 'Зупинити слайди' },
+    year: { title: 'Ваш ігровий рік у цифрах', text: '«Підсумки року» збирають ваші сесії у слайди: скільки грали, у що й коли. Можна відкрити будь-який рік.', alt: ['Підсумки року: перший слайд', 'Підсумки року: зіграні години', 'Підсумки року: сесії за рік', 'Підсумки року: найкращий місяць', 'Підсумки року: час доби'], slide: 'Слайд {n} із 5', stop: 'Зупинити слайди' },
     themes: { title: 'Шість темних тем', text: 'Спробуйте: разом із темою перефарбується цей розділ.', pick: 'Тема', alt: 'Огляд у вибраній темі' },
     extras: {
       title: 'Що ще всередині',
@@ -193,7 +193,7 @@ export const TEXTS = {
       ],
     },
     download: {
-      title: 'Завантажити',
+      title: 'Завантажити Chronex Launcher',
       win: { name: 'Windows', needs: 'Windows 10 або 11, 64 біти. Встановлюється для вашого користувача, без прав адміністратора.', button: 'Інсталятор для Windows' },
       linux: { name: 'Linux', needs: 'x86_64, Ubuntu 22.04 або дистрибутив не старіший.', appimage: 'AppImage', deb: 'Пакунок deb' },
       android: { name: 'Android', needs: 'Файл APK: Android попросить дозволити встановлення.', button: 'Застосунок для Android (APK)' },
@@ -203,7 +203,7 @@ export const TEXTS = {
     },
     footer: { support: 'Підтримати автора', text: 'Лаунчер безкоштовний. Якщо він вам став у пригоді, можна підтримати автора.', button: 'Підтримати на Donatello', qr: 'QR-код на donatello.to/MicsGame', source: 'Вихідний код на GitHub', icons: 'Ліцензії іконок і шрифтів' },
     downloads: {
-      title: 'Завантаження Chronex Launcher', h1: 'Скільки разів завантажили лаунчер',
+      title: 'Завантаження Chronex Launcher', description: 'Скільки разів завантажили Chronex Launcher, ігровий лаунчер з обліком часу: за весь час, за 30 днів, за системами й версіями.', h1: 'Скільки разів завантажили лаунчер',
       note: 'Завантаження, а не люди; оновлення не рахуються.',
       total: 'За весь час', month: 'За останні 30 днів', since: 'з {date}', updated: 'Пораховано {date}',
       chart: 'За днями', systems: 'За системами', versions: 'За версіями', version: 'Версія', released: 'Вийшла', count: 'Завантаження',
