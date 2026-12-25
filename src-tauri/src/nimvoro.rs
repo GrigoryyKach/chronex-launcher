@@ -24,6 +24,13 @@ pub fn managed() -> Option<Value> {
     marker(std::env::current_exe().ok()?.parent()?)
 }
 
+/// After an update made without NIMVORO: the marker names the version that is there now.
+pub fn set_version(dir: Option<&Path>, version: &str) {
+    let Some((dir, mut marker)) = dir.and_then(|d| Some((d, marker(d)?))) else { return };
+    marker["version"] = version.into();
+    let _ = crate::data::write_json(&dir.join(".nimvoro.json"), &marker);
+}
+
 /// NIMVORO, as it records itself in `<config>/NIMVORO/launcher.json`, if it is still there.
 pub fn launcher(config: &Path) -> Option<PathBuf> {
     let path = PathBuf::from(json(&config.join("NIMVORO").join("launcher.json"))?["path"].as_str()?);

@@ -1,10 +1,12 @@
 //! Self-update through the official Tauri updater: `latest.json` of the newest GitHub release, a minisign
 //! signature that is always checked, then the quiet installer (Windows), the replaced AppImage or
 //! `pkexec dpkg -i` (Linux). A build without a public key in `tauri.conf.json` has updates switched off.
-//! A copy installed by NIMVORO only looks here: the update itself is handed to NIMVORO, see `nimvoro`.
+//! Any other copy replaces its own program, see `portable`; one that NIMVORO installed is updated by
+//! NIMVORO while that is there, see `nimvoro`.
 
 use crate::data;
 use crate::nimvoro;
+use crate::portable::{self, Way};
 use crate::shell::{self, App};
 use serde::Serialize;
 use std::sync::Mutex;
@@ -55,7 +57,7 @@ pub fn view(handle: &AppHandle) -> Option<UpdateView> {
     let state = app.update.0.lock().unwrap();
     let version = state.found.as_ref()?.version.clone();
     Some(UpdateView {
-        mode: if nimvoro::managed().map_or_else(|| installable(handle), |_| nimvoro::installed_launcher().is_some()) { "install" } else { "page" },
+        mode: if way(handle) == Way::Page { "page" } else { "install" },
         phase: state.busy.unwrap_or("ready"),
         received: state.received,
         total: state.total,
@@ -72,6 +74,17 @@ fn with<R>(handle: &AppHandle, f: impl FnOnce(&mut State) -> R) -> R {
 fn enabled(handle: &AppHandle) -> bool {
     let key = handle.config().plugins.0.get("updater").and_then(|u| u.get("pubkey")).and_then(|k| k.as_str());
     key.is_some_and(|k| !k.is_empty())
+}
+
+/// The program file and, if it may be replaced, its folder. An AppImage and a deb keep theirs read-only.
+fn replaceable() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    portable::writable(exe.parent()?).then_some(exe)
+}
+
+fn way(handle: &AppHandle) -> Way {
+    let marked = nimvoro::managed().is_some();
+    portable::way(marked, marked && nimvoro::installed_launcher().is_some(), !marked && installable(handle), replaceable().is_some())
 }
 
 /// A copy made by our setup: the folder it names as installed is the one this exe runs from.
@@ -107,7 +120,8 @@ fn installable(handle: &AppHandle) -> bool {
             let _ = std::fs::remove_file(probe);
             writable
         }
-        None => matches!(bundle_type(), Some(BundleType::Deb)) && std::path::Path::new("/usr/bin/pkexec").exists(),
+        // The program of the tar.gz may carry the mark of the deb it was built beside: a deb lives in /usr.
+        None => matches!(bundle_type(), Some(BundleType::Deb)) && std::env::current_exe().is_ok_and(|p| p.starts_with("/usr")) && std::path::Path::new("/usr/bin/pkexec").exists(),
     }
 }
 
@@ -121,7 +135,8 @@ fn code(error: &Error) -> &'static str {
     }
 }
 
-async fn ask(handle: &AppHandle) -> Result<Option<Update>, Error> {
+/// `target`: the entry of `latest.json` to take; None: the bundle this program came in.
+async fn ask(handle: &AppHandle, target: Option<String>) -> Result<Option<Update>, Error> {
     let mut builder = handle
         .updater_builder()
         .timeout(Duration::from_secs(30))
@@ -129,6 +144,9 @@ async fn ask(handle: &AppHandle) -> Result<Option<Update>, Error> {
         .configure_client(|client| client.read_timeout(Duration::from_secs(60)));
     if let Some(url) = std::env::var(URL_ENV).ok().and_then(|u| u.parse().ok()) {
         builder = builder.endpoints(vec![url])?;
+    }
+    if let Some(target) = target {
+        builder = builder.target(target);
     }
     builder.build()?.check().await
 }
@@ -139,7 +157,7 @@ pub async fn check(handle: &AppHandle, asked: bool) -> Result<bool, &'static str
         return Err("update_off"); // it never looked: not the same as "nothing newer"
     }
     with(handle, |s| s.checked = Some(Instant::now()));
-    let found = ask(handle).await.map_err(|e| code(&e))?;
+    let found = ask(handle, None).await.map_err(|e| code(&e))?;
     let newer = found.is_some();
     with(handle, |s| {
         if s.busy.is_none() {
@@ -169,6 +187,10 @@ pub fn start(handle: &AppHandle) -> bool {
     let handle = handle.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK).await;
+        // by now the copy that updated itself has quit
+        if let Ok(exe) = std::env::current_exe() {
+            portable::clean_up(&exe);
+        }
         let _ = check(&handle, false).await;
     });
     after_update
@@ -199,12 +221,15 @@ pub fn install(handle: &AppHandle) -> Result<(), &'static str> {
     if shell::playing(handle) {
         return Err("playing");
     }
-    if nimvoro::managed().is_some() {
-        return hand_over(handle);
+    let way = way(handle);
+    if way == Way::Nimvoro && hand_over(handle).is_ok() {
+        return Ok(());
     }
-    if !installable(handle) {
-        return Err("update_failed");
-    }
+    // NIMVORO that does not start: the program replaces itself after all.
+    let in_place = match way {
+        Way::Setup => None,
+        _ => Some(replaceable().ok_or("update_failed")?),
+    };
     let Some((update, file)) = with(handle, |s| {
         let update = s.found.clone().filter(|_| s.busy.is_none())?;
         (s.busy, s.error, s.later, s.received) = (Some("downloading"), None, None, 0);
@@ -213,7 +238,7 @@ pub fn install(handle: &AppHandle) -> Result<(), &'static str> {
         return Ok(());
     };
     shell::refresh(handle);
-    tauri::async_runtime::spawn(run(handle.clone(), update, file));
+    tauri::async_runtime::spawn(run(handle.clone(), update, file, in_place));
     Ok(())
 }
 
@@ -226,7 +251,8 @@ fn hand_over(handle: &AppHandle) -> Result<(), &'static str> {
     Ok(())
 }
 
-async fn run(handle: AppHandle, update: Update, file: Option<Vec<u8>>) {
+/// `in_place`: the program file to replace, instead of installing a bundle.
+async fn run(handle: AppHandle, mut update: Update, file: Option<Vec<u8>>, in_place: Option<std::path::PathBuf>) {
     let bytes = match file {
         Some(bytes) => Ok(bytes),
         None => {
@@ -239,7 +265,18 @@ async fn run(handle: AppHandle, update: Update, file: Option<Vec<u8>>) {
                     shell::refresh(&handle);
                 }
             };
-            update.download(progress, || {}).await
+            // The same release, its bare program this time.
+            match &in_place {
+                Some(_) => match ask(&handle, tauri_plugin_updater::target().map(|t| format!("{t}-portable"))).await {
+                    Ok(Some(found)) => {
+                        update = found;
+                        update.download(progress, || {}).await
+                    }
+                    Ok(None) => Err(Error::ReleaseNotFound),
+                    Err(e) => Err(e),
+                },
+                None => update.download(progress, || {}).await,
+            }
         }
     };
     let bytes = match bytes {
@@ -260,7 +297,14 @@ async fn run(handle: AppHandle, update: Update, file: Option<Vec<u8>>) {
     let marker = data::data_dir().join("update.json");
     let _ = data::write_json(&marker, &serde_json::json!({ "from": env!("CARGO_PKG_VERSION") }));
     // On Windows this does not come back: the setup takes over and starts the new version.
-    let installed = tauri::async_runtime::spawn_blocking(move || (update.install(&bytes), bytes)).await;
+    let installed = tauri::async_runtime::spawn_blocking(move || {
+        let done = match &in_place {
+            Some(exe) => portable::replace(exe, &bytes).map(|_| nimvoro::set_version(exe.parent(), &update.version)).map_err(Error::Io),
+            None => update.install(&bytes),
+        };
+        (done, bytes)
+    })
+    .await;
     match installed {
         Ok((Ok(()), _)) => handle.request_restart(),
         Ok((Err(e), bytes)) => {

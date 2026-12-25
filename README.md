@@ -12,7 +12,15 @@ The launcher stands on its own: the website is not needed. The two only share th
 
 ## Updates
 
-When a newer release is on GitHub, a notice in the lower left corner offers it: **Update** downloads it, installs it and opens the launcher again; **Later** puts the notice away until the next launch. While a game or a timer runs, the update waits. A copy that cannot replace itself (not installed by the setup, say) offers **Download**, which opens the release's page. **Settings > About > Check for updates** asks at any time.
+The launcher updates itself, however it was installed. When a newer release is on GitHub, a notice in the lower left corner offers it: **Update** downloads it, checks its signature, installs it and opens the launcher again; **Later** puts the notice away until the next launch. While a game or a timer runs, the update waits. **Settings > About > Check for updates** asks at any time.
+
+| Installed by | What Update does |
+|---|---|
+| Windows setup, AppImage, deb | installs the new setup or package (the deb asks for the administrator password) |
+| zip or tar.gz unpacked by hand | replaces the program file where it is |
+| NIMVORO | hands the update to NIMVORO; if NIMVORO is gone, replaces the program file where it is |
+
+Only a copy in a folder that cannot be written to offers **Download** instead, which opens the release's page. Phones: see below.
 
 ## Phone app
 
@@ -34,7 +42,7 @@ A release key is described by `src-tauri/gen/android/keystore.properties` (never
 
 ## Installed through NIMVORO
 
-[NIMVORO](https://github.com/GrigoryyKach/nimvoro) lists the launcher from `nimvoro.json` and installs `Chronex-Launcher-win-x64.zip` or `Chronex-Launcher-linux-x64.tar.gz` of the newest release. Such a copy has `.nimvoro.json` next to the program: it starts in NIMVORO's language (until another is chosen), and **Update** hands the update to NIMVORO instead of running the setup, so there are never two installations. Without NIMVORO it opens the release page.
+[NIMVORO](https://github.com/GrigoryyKach/nimvoro) lists the launcher from `nimvoro.json` and installs `Chronex-Launcher-win-x64.zip` or `Chronex-Launcher-linux-x64.tar.gz` of the newest release. Such a copy has `.nimvoro.json` next to the program: it starts in NIMVORO's language (until another is chosen), and **Update** hands the update to NIMVORO instead of running the setup, so there are never two installations. When NIMVORO has been removed, the copy updates itself (see [Updates](#updates)).
 
 ## Releasing a version
 
@@ -42,7 +50,7 @@ Once: make a signing key with `npx tauri signer generate -w <file outside the re
 
 For the phone the repository needs three more secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file in Base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them a release has no APK.
 
-Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage, the deb and the APK, and publishes them with `latest.json` and `android.json`. Self-updates (PC and phone) download the `-update` copies, which the site's download counter leaves out.
+Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage, the deb and the APK, and publishes them with `latest.json` and `android.json`. Self-updates (PC and phone) download the `-update` copies, which the site's download counter leaves out; a copy that replaces its own program takes `-update-portable`, the bare program, signed by the workflow with the same key.
 
 ## Build
 

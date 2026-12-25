@@ -1,6 +1,7 @@
 // Release helpers of .github/workflows/release.yml.
 //   node scripts/release-files.mjs check [vX.Y.Z]   the three version numbers agree (and match the tag)
 //   node scripts/release-files.mjs collect <out>    bundles under fixed names, plus their `-update` copies
+//                                                   and the bare program, `-update-portable` (to be signed)
 //   node scripts/release-files.mjs latest <dir> <download url of the release>   writes <dir>/latest.json
 //   node scripts/release-files.mjs android <dir> <download url of the release>  writes <dir>/android.json for the APK there
 import { createHash } from 'node:crypto';
@@ -16,6 +17,11 @@ const BUNDLES = [
   ['nsis', '-setup.exe', 'Chronex-Launcher-win-x64', '-setup.exe', '.exe', ['windows-x86_64-nsis', 'windows-x86_64']],
   ['appimage', '.AppImage', 'Chronex-Launcher-linux-x64', '.AppImage', '.AppImage', ['linux-x86_64-appimage', 'linux-x86_64']],
   ['deb', '.deb', 'Chronex-Launcher-linux-x64', '.deb', '.deb', ['linux-x86_64-deb']],
+];
+// The bare program, for copies that replace themselves (src-tauri/src/portable.rs): built file, release name, key.
+const PORTABLE = [
+  ['chronex-launcher.exe', 'Chronex-Launcher-win-x64-update-portable.exe', 'windows-x86_64-portable'],
+  ['chronex-launcher', 'Chronex-Launcher-linux-x64-update-portable', 'linux-x86_64-portable'],
 ];
 
 if (command === 'check') {
@@ -41,6 +47,10 @@ if (command === 'check') {
       copyFileSync(join(from, `${file}.sig`), join(a, `${name}-update${update}.sig`));
     }
   }
+  for (const [built, name] of PORTABLE) {
+    const from = `src-tauri/target/release/${built}`;
+    if (existsSync(from)) copyFileSync(from, join(a, name));
+  }
 } else if (command === 'android') {
   // android.json: what the phone reads to update itself (src-tauri/src/release.rs).
   const name = 'Chronex-Launcher-android-arm64.apk';
@@ -57,6 +67,10 @@ if (command === 'check') {
     if (!existsSync(join(a, `${file}.sig`))) fail(`Missing ${file}.sig`);
     const entry = { signature: readFileSync(join(a, `${file}.sig`), 'utf8').trim(), url: `${b}/${file}` };
     for (const key of keys) platforms[key] = entry;
+  }
+  for (const [, file, key] of PORTABLE) {
+    if (!existsSync(join(a, `${file}.sig`))) fail(`Missing ${file}.sig`);
+    platforms[key] = { signature: readFileSync(join(a, `${file}.sig`), 'utf8').trim(), url: `${b}/${file}` };
   }
   writeFileSync(join(a, 'latest.json'), JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2));
 } else {

@@ -72,6 +72,10 @@ jobs:
             npx tauri build
           fi
           node scripts/release-files.mjs collect out
+          # The bare programs are not bundles: signed here, with the same key.
+          if [ -n "$signed" ]; then
+            for file in out/*-update-portable*; do npx tauri signer sign "$file"; done
+          fi
 
       # What NIMVORO installs (nimvoro.json): the program alone, unpacked into a folder. The site's counter counts these
       # archives too, so an update made by NIMVORO is counted.
