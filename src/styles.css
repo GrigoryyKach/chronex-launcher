@@ -158,7 +158,10 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .plate-title { font: 600 var(--text-xl)/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plate-note { font-size: var(--text-s); color: var(--ink-2); }
 .plate-note.live { color: var(--time-ink); }
-.feature:hover .art img, .recent-item:hover .cover { filter: brightness(1.15); }
+.feature-stage > .cover { position: absolute; top: var(--space-2); right: var(--space-2); width: auto; height: calc(100% - var(--space-4)); box-shadow: 0 4px 16px var(--scrim); }
+.feature-stage:not(:has(img.dim)) > .cover { display: none; }
+.feature-stage:has(img.dim) > .plate { max-width: calc(100% - (var(--h) - var(--space-4)) * 2 / 3 - var(--space-2) * 3); }
+.feature:hover .art img, .feature:hover .cover, .recent-item:hover .cover { filter: brightness(1.15); }
 .feature:hover .art img.dim { filter: brightness(0.65); }
 .feature:active, .recent-item:active { transform: translateY(1px); }
 

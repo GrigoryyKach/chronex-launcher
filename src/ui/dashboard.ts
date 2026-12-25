@@ -41,6 +41,7 @@ function recentGames(): HTMLElement {
     h('button', { type: 'button', class: 'feature', 'data-k': `last-${first.id}`, title: first.title, onclick: () => openGame(first.id), oncontextmenu: gameMenu(first) },
       h('span', { class: 'feature-stage' },
         art(first),
+        cover(first), // shown only over the dimmed cover, where there is no wide picture
         h('span', { class: 'plate' },
           h('span', { class: live(first) ? 'plate-note live' : 'plate-note' }, live(first) ? t('key.running')
             : first.lastPlayedAt ? t('dash.last', { date: date(first.lastPlayedAt) }) : label),
