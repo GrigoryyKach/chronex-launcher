@@ -222,7 +222,7 @@ class ChronexPlugin(private val activity: Activity) : Plugin(activity) {
         put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Chronex")
       }
       val uri = activity.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
-      write(file, uri)
+      try { write(file, uri) } catch (e: Exception) { activity.contentResolver.delete(uri, null, null); throw e } // no empty picture left behind
       invoke.resolve(named(file.name))
     } catch (e: Exception) {
       invoke.reject(e.message, "failed")
