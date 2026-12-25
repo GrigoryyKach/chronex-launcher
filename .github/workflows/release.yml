@@ -73,7 +73,8 @@ jobs:
           fi
           node scripts/release-files.mjs collect out
 
-      # What NIMVORO installs (nimvoro.json): the program alone, unpacked into a folder. Not counted as a download.
+      # What NIMVORO installs (nimvoro.json): the program alone, unpacked into a folder. The site's counter counts these
+      # archives too, so an update made by NIMVORO is counted.
       - name: Archives for NIMVORO
         shell: bash
         run: |

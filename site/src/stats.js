@@ -2,6 +2,8 @@
 import { FILES } from '../config.mjs';
 
 const DAY = 86_400_000;
+// the files of one system are one number
+const SYSTEMS = { appimage: 'linux', deb: 'linux', tar: 'linux', zip: 'win' };
 const sum = r => Object.values(r).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0);
 
 /**
@@ -39,9 +41,9 @@ export function summarize(data, files = FILES) {
   const month = young ? last.total : last.total - (base ?? history[0]).total;
   return {
     total: last.total, month, since: young ? first : base ? null : history[0].date, updated: last.date,
-    // one number for each system; the two Linux files are one system
+    // one number for each system
     ...Object.keys(files).reduce((by, key) => {
-      const system = key === 'appimage' || key === 'deb' ? 'linux' : key;
+      const system = SYSTEMS[key] ?? key;
       return { ...by, [system]: (by[system] ?? 0) + releases.reduce((n, r) => n + (r[key] ?? 0), 0) };
     }, {}),
     versions: releases.sort((a, b) => b.published.localeCompare(a.published) || b.tag.localeCompare(a.tag, 'en', { numeric: true })),

@@ -56,7 +56,7 @@ export const TEXTS = {
     footer: { support: 'Support the author', text: 'The launcher is free. If it is useful to you, you can send a few coins.', button: 'Donate on Donatello', qr: 'QR code for donatello.to/MicsGame', source: 'Source on GitHub', icons: 'Licences of icons and fonts' },
     downloads: {
       title: 'Downloads of Chronex Launcher', description: 'How many times Chronex Launcher, the game launcher with a playtime tracker, was downloaded: all time, the last 30 days, by system and version.', h1: 'How many times the launcher was downloaded',
-      note: 'Downloads, not people. Updates are not counted.',
+      note: 'Downloads, not people. Some updates may be counted too.',
       total: 'All time', month: 'Last 30 days', since: 'since {date}', updated: 'Counted on {date}',
       chart: 'By day', systems: 'By system', versions: 'By version', version: 'Version', released: 'Released', count: 'Downloads',
       demo: 'Sample data. These numbers are invented to show the page.',
@@ -130,7 +130,7 @@ export const TEXTS = {
     footer: { support: 'Поддержать автора', text: 'Лаунчер бесплатный. Если он вам пригодился, можно поддержать автора.', button: 'Поддержать на Donatello', qr: 'QR-код на donatello.to/MicsGame', source: 'Исходный код на GitHub', icons: 'Лицензии иконок и шрифтов' },
     downloads: {
       title: 'Скачивания Chronex Launcher', description: 'Сколько раз скачали Chronex Launcher, игровой лаунчер с учётом времени: за всё время, за 30 дней, по системам и версиям.', h1: 'Сколько раз скачали лаунчер',
-      note: 'Скачивания, а не люди; обновления не считаются.',
+      note: 'Скачивания, а не люди; часть обновлений тоже может попасть в счёт.',
       total: 'За всё время', month: 'За последние 30 дней', since: 'с {date}', updated: 'Подсчитано {date}',
       chart: 'По дням', systems: 'По системам', versions: 'По версиям', version: 'Версия', released: 'Вышла', count: 'Скачивания',
       demo: 'Пример данных. Эти числа выдуманы, чтобы показать страницу.',
@@ -204,7 +204,7 @@ export const TEXTS = {
     footer: { support: 'Підтримати автора', text: 'Лаунчер безкоштовний. Якщо він вам став у пригоді, можна підтримати автора.', button: 'Підтримати на Donatello', qr: 'QR-код на donatello.to/MicsGame', source: 'Вихідний код на GitHub', icons: 'Ліцензії іконок і шрифтів' },
     downloads: {
       title: 'Завантаження Chronex Launcher', description: 'Скільки разів завантажили Chronex Launcher, ігровий лаунчер з обліком часу: за весь час, за 30 днів, за системами й версіями.', h1: 'Скільки разів завантажили лаунчер',
-      note: 'Завантаження, а не люди; оновлення не рахуються.',
+      note: 'Завантаження, а не люди; частина оновлень теж може потрапити в підрахунок.',
       total: 'За весь час', month: 'За останні 30 днів', since: 'з {date}', updated: 'Пораховано {date}',
       chart: 'За днями', systems: 'За системами', versions: 'За версіями', version: 'Версія', released: 'Вийшла', count: 'Завантаження',
       demo: 'Приклад даних. Ці числа вигадані, щоб показати сторінку.',

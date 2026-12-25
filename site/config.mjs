@@ -6,7 +6,7 @@ export const SITE = 'https://grigoryykach.github.io/chronex/';
 export const GOOGLE_VERIFY = '';
 export const AUTHOR = 'https://donatello.to/MicsGame';
 
-// The files of a first install. Updates fetch their own `-update` copies, so these count first installs only.
+// The files whose downloads are counted. The self-updates fetch their own `-update` copies, which are not.
 // The phone app, named as in release.yml and scripts/release-files.mjs: it gives the site its button, its
 // link and its row on the counter. With null the built site does not mention a phone.
 export const ANDROID = 'Chronex-Launcher-android-arm64.apk';
@@ -16,4 +16,7 @@ export const FILES = {
   appimage: 'Chronex-Launcher-linux-x64.AppImage',
   deb: 'Chronex-Launcher-linux-x64.deb',
   ...(ANDROID && { android: ANDROID }),
+  // NIMVORO's archives: counted, but the site has no button for them
+  zip: 'Chronex-Launcher-win-x64.zip',
+  tar: 'Chronex-Launcher-linux-x64.tar.gz',
 };

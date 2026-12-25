@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ANDROID, FILES } from '../config.mjs';
@@ -23,6 +28,19 @@ test('with one there is a button, the link names it and the counter has its row'
     assert.match(page, /data-k="hero-other" href="#download"[^>]*>[^<]*Android/);
     assert.match(counts(lang, 'app.apk'), /id="android"/);
   }
+});
+
+test('phones update from a copy of the APK, which is not counted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chronex-apk-'));
+  writeFileSync(join(dir, ANDROID), 'apk');
+  execFileSync(process.execPath, ['scripts/release-files.mjs', 'android', dir, 'https://host/v1'], { cwd: new URL('../../', import.meta.url) });
+  const feed = JSON.parse(readFileSync(join(dir, 'android.json'), 'utf8'));
+  const update = feed.url.split('/').pop();
+  assert.equal(update, ANDROID.replace('.apk', '-update.apk'));
+  assert.deepEqual(readFileSync(join(dir, update)), readFileSync(join(dir, ANDROID)));
+  assert.deepEqual([feed.size, feed.sha256], [3, createHash('sha256').update('apk').digest('hex')]);
+  assert.ok(!Object.values(FILES).includes(update));
+  rmSync(dir, { recursive: true });
 });
 
 test('its downloads are counted as a system of their own', () => {

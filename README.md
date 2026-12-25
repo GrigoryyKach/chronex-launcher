@@ -42,7 +42,7 @@ Once: make a signing key with `npx tauri signer generate -w <file outside the re
 
 For the phone the repository needs three more secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file in Base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them a release has no APK.
 
-Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage, the deb and the APK, and publishes them with `latest.json` and `android.json`. Updates download the `-update` copies, so the download counts of the other files are first installs.
+Each release: set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, commit, push, then push the tag `vX.Y.Z`. The Release workflow builds the Windows setup, the AppImage, the deb and the APK, and publishes them with `latest.json` and `android.json`. Self-updates (PC and phone) download the `-update` copies, which the site's download counter leaves out.
 
 ## Build
 
@@ -68,7 +68,7 @@ node site/build.mjs   # build only; OUT=<folder> builds elsewhere, PORT=<port> w
 node --test site/tests/*.test.mjs
 ```
 
-`site/config.mjs` holds the repository's address, the donation link, `ANDROID` (the phone app's file) and the names of the first-install files (the only ones counted). The texts are in `site/texts.mjs`. The screenshots are taken from the launcher's mock library by `site/tools/shots.mjs` (instructions at its top): real games and covers, listed in `site/tools/games.mjs`, over invented history. Only the finished pictures are in the repository.
+`site/config.mjs` holds the repository's address, the donation link, `ANDROID` (the phone app's file) and the names of the files whose downloads are counted: the installers, the APK and NIMVORO's two archives (an update made by NIMVORO downloads an archive, so it is counted too). The texts are in `site/texts.mjs`. The screenshots are taken from the launcher's mock library by `site/tools/shots.mjs` (instructions at its top): real games and covers, listed in `site/tools/games.mjs`, over invented history. Only the finished pictures are in the repository.
 
 `downloads.html` reads `downloads.json` from the branch `stats`, which `.github/workflows/downloads.yml` writes once a day: GitHub keeps only a total per file, so this file is the history. Open `downloads.html?demo` to see the page with invented numbers. GitHub switches scheduled workflows off after 60 days without activity in the repository; enable it again on the Actions tab (the totals stay right, the days in between are missing).
 

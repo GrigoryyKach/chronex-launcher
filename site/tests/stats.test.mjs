@@ -14,11 +14,20 @@ const release = (tag, published, counts, extra = {}) => ({
   ...extra,
 });
 
-test('only first-install files count, drafts do not', () => {
+test('the -update copies and other files do not count, drafts neither', () => {
   const data = merge({}, [release('v1', '2027-01-01', { win: 5, appimage: 2, deb: 1 }), release('v2', '2027-01-02', { win: 100 }, { draft: true })], '2027-01-02');
   assert.deepEqual(data.history, [{ date: '2027-01-02', total: 8 }]);
   const s = summarize(data);
   assert.deepEqual([s.total, s.month, s.since, s.win, s.linux], [8, 8, '2027-01-01', 5, 3]);
+});
+
+test("NIMVORO's archives count for their systems; a record from before them still reads and never shrinks", () => {
+  const before = { releases: { v1: { published: '2027-01-01', win: 5, appimage: 2, deb: 1 } }, history: [{ date: '2027-01-01', total: 8 }] };
+  assert.equal(summarize(before).total, 8);
+  const data = merge(before, [release('v1', '2027-01-01', { win: 5, appimage: 2, deb: 1, zip: 4, tar: 3 })], '2027-01-02');
+  const s = summarize(data);
+  assert.deepEqual([s.total, s.win, s.linux, s.versions[0].total], [15, 9, 6, 15]);
+  assert.deepEqual(data.history.map(h => h.total), [8, 15]);
 });
 
 test('a deleted release keeps its downloads, the same day is written once', () => {

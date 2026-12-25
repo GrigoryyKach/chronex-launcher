@@ -35,7 +35,7 @@ if (command === 'check') {
     const file = readdirSync(from).find(f => f.endsWith(ending) && f.includes(`_${version}_`));
     if (!file) fail(`No ${ending} of ${version} in ${from}`);
     copyFileSync(join(from, file), join(a, name + first));
-    // Updates download copies: the download counter of the site then counts first installs only.
+    // Updates download copies, which the site's download counter leaves out.
     if (existsSync(join(from, `${file}.sig`))) {
       copyFileSync(join(from, file), join(a, `${name}-update${update}`));
       copyFileSync(join(from, `${file}.sig`), join(a, `${name}-update${update}.sig`));
@@ -45,8 +45,11 @@ if (command === 'check') {
   // android.json: what the phone reads to update itself (src-tauri/src/release.rs).
   const name = 'Chronex-Launcher-android-arm64.apk';
   const apk = readFileSync(join(a, name));
+  // as on the PC, updates fetch a copy of their own: the site's counter leaves it out
+  const update = name.replace('.apk', '-update.apk');
+  copyFileSync(join(a, name), join(a, update));
   const [major, minor, patch] = version.split('.').map(Number);
-  writeFileSync(join(a, 'android.json'), JSON.stringify({ version, versionCode: major * 1000000 + minor * 1000 + patch, url: `${b}/${name}`, size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') }, null, 2));
+  writeFileSync(join(a, 'android.json'), JSON.stringify({ version, versionCode: major * 1000000 + minor * 1000 + patch, url: `${b}/${update}`, size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') }, null, 2));
 } else if (command === 'latest') {
   const platforms = {};
   for (const [, , name, , update, keys] of BUNDLES) {
