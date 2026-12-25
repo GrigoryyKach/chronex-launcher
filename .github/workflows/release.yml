@@ -54,7 +54,7 @@ jobs:
         run: npm run build
 
       - name: Tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast
 
       - name: Build and sign
         shell: bash

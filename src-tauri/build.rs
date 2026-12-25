@@ -28,10 +28,11 @@ fn google_keys() {
     }
 }
 
-/// tauri-build puts the Windows manifest (Common Controls v6) into binaries only.
-/// Without it a test exe does not start (STATUS_ENTRYPOINT_NOT_FOUND), so tests get the same resource.
+/// A test exe without the Windows manifest (Common Controls v6) does not start (STATUS_ENTRYPOINT_NOT_FOUND).
+/// tauri-build links its resource into every target; with MinGW the tests are given it once more. MSVC must
+/// not be: the same resource twice stops the link (CVT1100: duplicate resource, type VERSION).
 fn tests_get_manifest() {
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("gnu") {
         return;
     }
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());

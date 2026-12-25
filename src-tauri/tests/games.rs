@@ -513,7 +513,8 @@ fn play_starts_only_the_stored_file_and_refusals_leave_no_timer() {
     assert!(r.engine.prepare_play(&id, &common::env()).is_ok());
     assert_eq!(r.engine.finish_play(&id, Ok(())), Ok(()));
     let timer = r.engine.timer().unwrap();
-    assert_eq!((timer.watching, timer.phase), (cfg!(windows), if cfg!(windows) { "waiting" } else { "running" }));
+    // Watched on Linux too: the game may be a native program or an .exe under Wine.
+    assert_eq!((timer.watching, timer.phase), (true, "waiting"));
     assert_eq!(r.engine.prepare_play(&id, &common::env()), Err("busy"));
     r.engine.discard_timer();
     assert!(r.engine.timer().is_none());
