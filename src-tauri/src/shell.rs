@@ -533,7 +533,7 @@ pub(crate) fn before_exit(handle: &AppHandle) {
 }
 
 #[cfg(desktop)]
-fn quit(handle: &AppHandle) {
+pub(crate) fn quit(handle: &AppHandle) {
     before_exit(handle);
     handle.exit(0);
 }
@@ -1709,6 +1709,10 @@ pub fn run() {
             #[cfg(mobile)]
             let mut running = phone::RUNNING.lock().unwrap();
             let mut engine = Engine::open(dir, Box::new(watch::System))?;
+            #[cfg(desktop)]
+            if let Some(marker) = crate::nimvoro::managed() {
+                crate::nimvoro::adopt_language(&mut engine, &data::data_dir(), &marker);
+            }
             let notices = engine.resume();
             tauri_app.manage(App {
                 engine: Mutex::new(engine),

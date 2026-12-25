@@ -1,0 +1,4 @@
+# Linux runs gradlew: with CRLF its first line is "sh\r" and it is not found.
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf

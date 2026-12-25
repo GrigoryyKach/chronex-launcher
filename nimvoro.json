@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "id": "chronex-launcher",
+  "name": "Chronex Launcher",
+  "tagline": "Press Play: the game and its timer start together",
+  "description": "A launcher that times your PC games and keeps the history. Link a launch file to a game: Play starts both, and closing the game saves the session. It has a dashboard, a library with filters, achievements and Year in review, and can keep a backup file in your own Google Drive. There is also an Android app, without game launching: get it at https://grigoryykach.github.io/chronex/",
+  "features": [
+    {
+      "title": "Play and the clock",
+      "text": "The timer stops by itself when the game closes."
+    },
+    {
+      "title": "Games from your folders",
+      "text": "Finds launch files and links them to your library."
+    },
+    {
+      "title": "Dashboard and history",
+      "text": "Hours, money, a map of the days, streaks and achievements."
+    },
+    {
+      "title": "Your own Google Drive",
+      "text": "Optional sync between computers and the Android app."
+    }
+  ],
+  "category": "Games",
+  "accent": [
+    "#4f8ef7",
+    "#1f65d1"
+  ],
+  "icon": "assets/icon.png",
+  "screenshots": [
+    "assets/screenshots/1.png",
+    "assets/screenshots/2.png",
+    "assets/screenshots/3.png",
+    "assets/screenshots/4.png",
+    "assets/screenshots/5.png"
+  ],
+  "exe": "chronex-launcher.exe",
+  "asset": "Chronex-Launcher-win-x64.zip",
+  "requirements": [
+    "Windows 10/11 x64",
+    "Microsoft Edge WebView2 (part of Windows 11)"
+  ],
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "linux": {
+    "asset": "Chronex-Launcher-linux-x64.tar.gz",
+    "exe": "chronex-launcher",
+    "requirements": [
+      "Linux x86_64, Ubuntu 22.04 or newer",
+      "libwebkit2gtk-4.1 and libayatana-appindicator3"
+    ]
+  },
+  "settingsDir": "%APPDATA%\\ChronexLauncher",
+  "i18n": {
+    "ru": {
+      "tagline": "Нажмите «Играть»: игра и таймер запустятся вместе",
+      "description": "Лаунчер, который засекает ваши игры на ПК и хранит историю. Привяжите к игре файл запуска: «Играть» запускает и то и другое, а после закрытия игры сессия сохраняется. Есть дашборд, библиотека с фильтрами, достижения и итоги года; копию можно хранить в своём Google Диске. Есть и приложение для Android, без запуска игр: https://grigoryykach.github.io/chronex/",
+      "features": [
+        {
+          "title": "Играть и засекать",
+          "text": "Таймер сам останавливается, когда игра закрыта."
+        },
+        {
+          "title": "Игры из ваших папок",
+          "text": "Находит файлы запуска и привязывает их к библиотеке."
+        },
+        {
+          "title": "Дашборд и история",
+          "text": "Часы, деньги, карта дней, серии и достижения."
+        },
+        {
+          "title": "Свой Google Диск",
+          "text": "По желанию: синхронизация между компьютерами и приложением для Android."
+        }
+      ],
+      "category": "Игры",
+      "requirements": [
+        "Windows 10/11 x64",
+        "Microsoft Edge WebView2 (есть в Windows 11)"
+      ],
+      "linux": {
+        "requirements": [
+          "Linux x86_64, Ubuntu 22.04 или новее",
+          "libwebkit2gtk-4.1 и libayatana-appindicator3"
+        ]
+      }
+    },
+    "uk": {
+      "tagline": "Натисніть «Грати»: гра й таймер запустяться разом",
+      "description": "Лаунчер, який засікає ваші ігри на ПК і зберігає історію. Прив’яжіть до гри файл запуску: «Грати» запускає і те, і те, а після закриття гри сесія зберігається. Є дашборд, бібліотека з фільтрами, досягнення та підсумки року; копію можна зберігати у своєму Google Диску. Є й застосунок для Android, без запуску ігор: https://grigoryykach.github.io/chronex/",
+      "features": [
+        {
+          "title": "Грати й засікати",
+          "text": "Таймер сам зупиняється, коли гру закрито."
+        },
+        {
+          "title": "Ігри з ваших тек",
+          "text": "Знаходить файли запуску та прив’язує їх до бібліотеки."
+        },
+        {
+          "title": "Дашборд та історія",
+          "text": "Години, гроші, карта днів, серії та досягнення."
+        },
+        {
+          "title": "Свій Google Диск",
+          "text": "За бажанням: синхронізація між комп’ютерами та застосунком для Android."
+        }
+      ],
+      "category": "Ігри",
+      "requirements": [
+        "Windows 10/11 x64",
+        "Microsoft Edge WebView2 (є у Windows 11)"
+      ],
+      "linux": {
+        "requirements": [
+          "Linux x86_64, Ubuntu 22.04 або новіше",
+          "libwebkit2gtk-4.1 і libayatana-appindicator3"
+        ]
+      }
+    }
+  }
+}

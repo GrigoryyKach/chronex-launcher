@@ -32,6 +32,10 @@ npm run android -- --target x86_64     # for the emulator
 
 A release key is described by `src-tauri/gen/android/keystore.properties` (never committed): `storeFile`, `keyAlias`, `password` (of the store and of the key, the same). An installed app can only be updated by an APK of the same key: keep it, and before moving from a test build to a release build save a backup file, because the old app has to be removed.
 
+## Installed through NIMVORO
+
+[NIMVORO](https://github.com/GrigoryyKach/nimvoro) lists the launcher from `nimvoro.json` and installs `Chronex-Launcher-win-x64.zip` or `Chronex-Launcher-linux-x64.tar.gz` of the newest release. Such a copy has `.nimvoro.json` next to the program: it starts in NIMVORO's language (until another is chosen), and **Update** hands the update to NIMVORO instead of running the setup, so there are never two installations. Without NIMVORO it opens the release page.
+
 ## Releasing a version
 
 Once: make a signing key with `npx tauri signer generate -w <file outside the repository>`. Put the public key into `plugins.updater.pubkey` of `src-tauri/tauri.conf.json`; put the private key and its password into the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep the private key: without it installed copies cannot be updated any more. While `pubkey` is empty, a build has updates switched off.

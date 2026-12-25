@@ -73,6 +73,20 @@ jobs:
           fi
           node scripts/release-files.mjs collect out
 
+      # What NIMVORO installs (nimvoro.json): the program alone, unpacked into a folder. Not counted as a download.
+      - name: Archives for NIMVORO
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            cd src-tauri/target/release
+            7z a -tzip ../../../out/Chronex-Launcher-win-x64.zip chronex-launcher.exe
+          else
+            mkdir nimvoro
+            install -m 755 src-tauri/target/release/chronex-launcher nimvoro/chronex-launcher
+            cp src-tauri/icons/icon.png nimvoro/icon.png
+            tar -czf out/Chronex-Launcher-linux-x64.tar.gz -C nimvoro chronex-launcher icon.png
+          fi
+
       - uses: actions/upload-artifact@v7
         with:
           name: bundles-${{ runner.os }}
