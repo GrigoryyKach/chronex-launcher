@@ -317,7 +317,7 @@ ${footer(lang, t)}
 
 export function guide(lang, slug) {
   const t = TEXTS[lang], ui = UI[lang], g = GUIDES.find(g => g.slug === slug)[lang];
-  const date = new Date(`${CHECKED}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const date = new Date(`${CHECKED}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/\.$/, ''); // ru and uk end it with "г.", and the sentence has its own dot
   const text = g.body.replace('{date}', date).replace(/\{\{([\w-]+)\|([^}]+)\}\}/g, (_, name, alt) => `<figure class="wide-shot">${shot(name, lang, alt)}</figure>`);
   return page(lang, t, { rel: slug, title: g.title, description: g.description }, `<header class="bar">
   <div class="wrap bar-in">

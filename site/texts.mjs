@@ -30,8 +30,8 @@ export const TEXTS = {
     },
     light: {
       title: 'Small on purpose',
-      facts: [['3.6 MB', 'the installer'], ['9.4 MB', 'the program'], ['7.7 MB', 'memory in the tray']],
-      note: 'Measured on version 0.9.7, Windows 11. The memory is the launcher’s own, without the processes of its window (WebView2).',
+      facts: [['<small>under</small> 4 MB', 'the installer'], ['9.4 MB', 'the program'], ['7.7 MB', 'memory in the tray']],
+      note: 'The program and memory figures were measured on version 0.9.7, Windows 11. The memory is the launcher’s own, without the processes of its window (WebView2).',
     },
     data: {
       title: 'Your data stays yours',
@@ -104,8 +104,8 @@ export const TEXTS = {
     },
     light: {
       title: 'Лёгкий, и это не случайно',
-      facts: [['3,6 МБ', 'установщик'], ['9,4 МБ', 'программа'], ['7,7 МБ', 'оперативной памяти в трее']],
-      note: 'Измерено на версии 0.9.7, Windows 11. Это память самого лаунчера, без процессов окна (WebView2).',
+      facts: [['<small>меньше</small> 4 МБ', 'установщик'], ['9,4 МБ', 'программа'], ['7,7 МБ', 'оперативной памяти в трее']],
+      note: 'Размер программы и память измерены на версии 0.9.7, Windows 11. Это память самого лаунчера, без процессов окна (WebView2).',
     },
     data: {
       title: 'Ваши данные остаются у вас',
@@ -178,8 +178,8 @@ export const TEXTS = {
     },
     light: {
       title: 'Легкий, і це не випадково',
-      facts: [['3,6 МБ', 'інсталятор'], ['9,4 МБ', 'програма'], ['7,7 МБ', 'оперативної пам’яті в треї']],
-      note: 'Виміряно на версії 0.9.7, Windows 11. Це пам’ять самого лаунчера, без процесів вікна (WebView2).',
+      facts: [['<small>менше</small> 4 МБ', 'інсталятор'], ['9,4 МБ', 'програма'], ['7,7 МБ', 'оперативної пам’яті в треї']],
+      note: 'Розмір програми та пам’ять виміряно на версії 0.9.7, Windows 11. Це пам’ять самого лаунчера, без процесів вікна (WebView2).',
     },
     data: {
       title: 'Ваші дані лишаються у вас',

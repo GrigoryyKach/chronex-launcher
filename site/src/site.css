@@ -158,9 +158,10 @@ img { max-width: 100%; height: auto; }
 .seg-stop .icon:last-child, .seg-stop[aria-pressed='true'] .icon:first-child { display: none; }
 .seg-stop[aria-pressed='true'] .icon:last-child { display: block; }
 
-.facts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-6) var(--space-9); margin-top: var(--space-7); }
+.facts { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: var(--space-6) var(--space-9); margin-top: var(--space-7); }
 .facts li { display: flex; flex-direction: column; }
 .facts b { font: 700 clamp(3rem, 7vw, 6rem)/1 var(--font-display); color: var(--time-ink); font-variant-numeric: tabular-nums; }
+.facts small { display: block; font-size: 0.3em; line-height: 1; }
 .facts span { color: var(--ink-soft); }
 
 table { width: 100%; border-collapse: collapse; text-align: left; }
