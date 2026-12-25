@@ -1,0 +1,165 @@
+// The phone's frame: the screen, the running timer above four tabs, and the system's Back.
+import './phone.css';
+import { api, now, onImporting, onNotice, onState, type AppState } from '../api.ts';
+import { midnight } from '../days.ts';
+import { h, icon, morph } from '../dom.ts';
+import { clock, setLang, t } from '../i18n.ts';
+import { icons } from '../icons.ts';
+import { gameOf, go, goBack, invalidate, live, openGame, readHash, run, setRender, setToast, titleOf, ui, type View } from '../store.ts';
+import { achievementsView } from '../ui/achievements.ts';
+import { button } from '../ui/bits.ts';
+import { defineMedals } from '../ui/medal.ts';
+import { levelPanel } from '../ui/level.ts';
+import { interrupts, loading, missingBanner, notice, toaster } from '../ui/shared.ts';
+import { streakPanel } from '../ui/streak.ts';
+import { unlocks } from '../ui/unlock.ts';
+import { updatePlate } from '../ui/update.ts';
+import { p } from './i18n.ts';
+import { phoneIcons } from './icons.ts';
+import { dashboardScreen } from './dashboard.ts';
+import { gameScreen } from './game.ts';
+import { libraryScreen } from './library.ts';
+import { settingsScreen } from './settings.ts';
+
+const app = document.getElementById('app')!;
+document.documentElement.classList.add('phone');
+const root = h('div', { class: 'shell' });
+const toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
+const corner = unlocks();
+app.replaceChildren(root, h('div', { class: 'corner' }, corner, toasts));
+defineMedals();
+
+const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.achievements' | 'nav.settings'][] = [
+  ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'],
+  ['achievements', icons.trophy, 'nav.achievements'], ['settings', icons.settings, 'nav.settings'],
+];
+
+const toTop = () => root.querySelector('main [data-scroll]')?.scrollTo({ top: 0, behavior: 'smooth' });
+
+function nav(): HTMLElement {
+  return h('nav', { class: 'ph-nav', 'aria-label': t('nav.label') }, ...TABS.map(([view, glyph, key]) => h('button', {
+    type: 'button', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined,
+    onclick: () => (ui.view === view ? toTop() : go({ view, query: '', back: [] })),
+  }, icon(glyph), h('span', {}, t(key)))));
+}
+
+/** The running timer, on every screen but that game's own page, which is the clock itself. */
+function timerBar(s: AppState): HTMLElement | null {
+  const timer = s.timer;
+  if (!timer || (ui.view === 'game' && ui.selected === timer.gameId)) return null;
+  const title = titleOf(timer.gameId);
+  return h('div', { class: 'ph-timer', 'data-k': 'timer-bar' },
+    h('button', { type: 'button', class: 'ph-timer-open', 'data-k': 'running', 'aria-label': `${p('running')}: ${title}`, onclick: () => openGame(timer.gameId) },
+      icon(icons.timer),
+      h('span', { class: 'ph-timer-title' }, title),
+      h('span', { class: 'num ph-timer-clock', 'data-clock': timer.startedAt }, clock(now() - timer.startedAt))),
+    button('timer-stop', p('stopShort'), () => void run(api.stopTimer()), { cls: 'primary', icon: icons.square }));
+}
+
+let loadError = false;
+
+function screen(): HTMLElement {
+  if (!ui.state) {
+    return loadError
+      ? h('div', { class: 'first' }, h('h1', {}, t('load.error')), button('retry', t('load.retry'), () => void load(), { cls: 'primary big', icon: icons.refresh }))
+      : h('div', { class: 'page', role: 'status', 'aria-label': t('load.label') }, h('div', { class: 'page-col' },
+        h('div', { class: 'skeleton mid' }), h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton tall' })));
+  }
+  if (ui.view === 'settings') return settingsScreen();
+  if (ui.view === 'library') return libraryScreen();
+  if (ui.view === 'achievements') return achievementsView();
+  const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
+  return game ? gameScreen(game) : dashboardScreen();
+}
+
+let told = false; // "updated to …" is said once
+
+function render(): void {
+  const s = ui.state;
+  if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
+  const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
+  const busy = loading();
+  const main = h('main', {}, screen());
+  const bottom = h('div', { class: 'ph-bottom' }, s && timerBar(s), nav());
+  if (busy) main.inert = bottom.inert = true;
+  morph(root, h('div', {}, s && missingBanner(s), main, s && updatePlate(s), bottom, s && streakPanel(s.streak), s && levelPanel(s.level),
+    busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library')))));
+  if (s?.updatedFrom && !told) { told = true; toaster(toasts)(t('update.done', { version: s.version }), false); }
+  if (focused && !document.querySelector('dialog')) {
+    const again = app.querySelector<HTMLElement>(`[data-k="${CSS.escape(focused)}"]`);
+    if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+  }
+  interrupts(s, corner, busy);
+  for (const draw of live) draw();
+  guardBack();
+}
+
+/*
+ * The system's Back walks the webview's history. While there is something to close, one extra entry waits
+ * there: the press takes it, closes one thing, and it is put back if more remains. With nothing left the
+ * press leaves the app.
+ */
+let guarded = false;
+const canBack = () => !!document.querySelector('dialog[open], [popover]:popover-open') || ui.view !== 'dashboard';
+
+function guardBack(): void {
+  if (guarded === canBack()) return;
+  if ((guarded = !guarded)) history.pushState(null, '');
+  else history.back(); // closed by hand: the entry goes, so the next press is not wasted
+}
+
+function stepBack(): void {
+  const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
+  if (dialog) {
+    // Escape first: a window with something typed into it asks before it closes.
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    if (dialog.dispatchEvent(escape)) dialog.close();
+    return;
+  }
+  const popover = document.querySelector<HTMLElement>('[popover]:popover-open');
+  if (popover) return popover.hidePopover();
+  if (ui.view === 'game') goBack();
+  else if (ui.view !== 'dashboard') go({ view: 'dashboard', query: '', back: [] });
+}
+
+addEventListener('popstate', () => {
+  if (!guarded) return; // our own `history.back()`
+  guarded = false;
+  stepBack();
+  guardBack();
+});
+// Windows and sheets open and close without a redraw.
+new MutationObserver(guardBack).observe(document.body, { childList: true });
+document.addEventListener('toggle', guardBack, true);
+document.addEventListener('close', () => setTimeout(render), true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog') && ui.view === 'game') goBack(); });
+
+setRender(render);
+setToast(toaster(toasts));
+
+async function load(): Promise<void> {
+  loadError = false;
+  render();
+  try {
+    const state = await api.getState();
+    if (ui.state) ui.state.updatedFrom ??= state.updatedFrom;
+    else ui.state = state;
+  } catch {
+    loadError = true;
+  }
+  render();
+}
+
+let today = midnight(now());
+setInterval(() => {
+  if (!ui.state) return;
+  for (const el of app.querySelectorAll<HTMLElement>('[data-clock]')) el.textContent = clock(now() - Number(el.dataset.clock));
+  if (midnight(now()) !== today) { today = midnight(now()); invalidate(); render(); }
+}, 1000);
+
+readHash();
+void onState(state => { state.updatedFrom ??= ui.state?.updatedFrom; ui.state = state; invalidate(); render(); });
+void onNotice(notice);
+void onImporting(() => { ui.importing = true; render(); });
+void load();

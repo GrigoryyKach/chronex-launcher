@@ -93,7 +93,7 @@ export interface Update {
 }
 
 export interface AppState {
-  version: string; platform: 'windows' | 'linux';
+  version: string; platform: 'windows' | 'linux' | 'android';
   games: GameView[];
   timer: TimerView | null; sync: SyncView; settings: Settings;
   update: Update | null;
@@ -263,6 +263,7 @@ export const api = {
   recapYears: () => call<RecapYear[]>('recap_years'),
   recap: (year: number) => call<Recap>('recap', { year }),
   saveRecap: (year: number, png: string) => call<string>('save_recap', { year, png }),
+  shareRecap: (year: number, png: string) => call('share_recap', { year, png }), // the phone's share sheet
   coverImage: (gameId: string) => call<string | null>('cover_image', { gameId }),
   gameDetail: (gameId: string) => call<GameDetail>('game_detail', { gameId }),
   gameStats: (gameId: string) => call<GameStats>('game_stats', { gameId }),

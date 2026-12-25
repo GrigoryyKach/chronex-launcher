@@ -9,8 +9,8 @@ import { open } from './dialogs.ts';
 
 const redraw = () => go({});
 const focusOn = (k: string) => document.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus({ preventScroll: true });
-const MARKS = [['main', 'beat.main'], ['extra', 'beat.extra'], ['full', 'beat.full']] as const;
-const value = (n: number | undefined) => (n ? hoursShort(n) : '—');
+export const MARKS = [['main', 'beat.main'], ['extra', 'beat.extra'], ['full', 'beat.full']] as const;
+export const value = (n: number | undefined) => (n ? hoursShort(n) : '—');
 
 const finding = new Set<string>();
 async function find(gameId: string): Promise<void> {
@@ -23,7 +23,7 @@ async function find(gameId: string): Promise<void> {
 }
 
 /** How far the played hours are on the way to the marks; past the last one the bar is simply full. */
-function scale(g: GameView): HTMLElement | false {
+export function scale(g: GameView): HTMLElement | false {
   const top = Math.max(0, ...MARKS.map(([k]) => g.beat?.[k] ?? 0));
   if (!top) return false;
   const percent = (n: number) => `${Math.min(100, (n / top) * 100)}%`;

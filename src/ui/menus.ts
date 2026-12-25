@@ -14,8 +14,12 @@ function gameItems(g: GameView): Item[] {
   const timer = ui.state!.timer;
   const mine = timer?.gameId === g.id;
   const onPage = ui.view === 'game' && ui.selected === g.id;
+  // A phone only times: nothing to launch and no file to choose.
+  const phone = ui.state!.platform === 'android';
   const play: Item = mine
     ? { k: 'menu-play', label: t('key.stop'), icon: icons.square, run: () => void run(api.stopTimer()) }
+    : phone
+      ? { k: 'menu-play', label: t('key.timerOnly'), icon: icons.timer, disabled: !!timer, run: () => void run(api.startTimer(g.id)) }
     : g.launch?.exists
       ? { k: 'menu-play', label: t('key.play'), icon: icons.play, disabled: !!timer, run: () => void run(api.play(g.id)) }
       : { k: 'menu-play', label: t('key.choose'), icon: icons.file, run: () => void chooseFile(g.id) };
@@ -100,6 +104,8 @@ function fieldItems(field: Field): Item[] {
 
 // The webview's menu never shows. Elements with their own menu have handled the event already.
 document.addEventListener('contextmenu', e => {
+  // On a phone a long press in a field keeps Android's own selection and paste.
+  if (ui.state?.platform === 'android' && textField(e.target as Element)) return;
   const handled = e.defaultPrevented;
   e.preventDefault();
   if (handled) return;

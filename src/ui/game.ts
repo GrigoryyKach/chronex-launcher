@@ -12,7 +12,7 @@ import { editGame } from './editor.ts';
 import { gameMore } from './menus.ts';
 import { lastNote, statCards } from './sessions.ts';
 
-const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
+export const STATUSES: Status[] = ['PLANS', 'PLAYING', 'DONE', 'DROPPED'];
 
 export function gameView(g: GameView): HTMLElement {
   const gone = g.launch && !g.launch.exists;
@@ -63,6 +63,12 @@ function status(g: GameView): HTMLElement {
       h('div', { class: 'actions' },
         button('edit', t('game.edit'), () => editGame(g), { icon: icons.pencil }),
         h('button', { type: 'button', class: 'btn icon-btn', 'data-k': 'more', 'aria-label': t('menu.more'), title: t('menu.more'), 'aria-haspopup': 'menu', onclick: gameMore(g) }, icon(icons.more)))),
+    ...statusChoice(g));
+}
+
+/** The four statuses and what a replay has to say. */
+export function statusChoice(g: GameView): (Node | false)[] {
+  return [
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('game.status') }, ...STATUSES.map(s => h('button', {
       type: 'button', class: `seg s-${s}`, 'data-k': `status-${s}`, 'aria-pressed': String(g.current === s),
       disabled: g.doneBefore && s === 'PLANS', title: g.doneBefore && s === 'PLANS' ? t('game.noPlans') : undefined,
@@ -71,10 +77,11 @@ function status(g: GameView): HTMLElement {
     g.doneBefore && h('div', { class: 'replay' },
       g.replaying && h('p', { class: 'replay-now' }, t('status.replaying')),
       h('p', { class: 'hint' }, t('game.finishedBefore', { date: g.finishedAt ? date(g.finishedAt) : '—' })),
-      g.replaying && h('p', { class: 'hint' }, t('game.pressDone', { year: new Date(now()).getFullYear() }))));
+      g.replaying && h('p', { class: 'hint' }, t('game.pressDone', { year: new Date(now()).getFullYear() }))),
+  ];
 }
 
-function facts(g: GameView): HTMLElement {
+export function facts(g: GameView): HTMLElement {
   const cash = (n: number) => money(n, lang, ui.state!.currency);
   const pair = (label: string, value: string | Node, cls = '') => h('div', {}, h('dt', {}, label), h('dd', { class: cls }, value));
   return h('dl', { class: 'facts' },
@@ -108,7 +115,7 @@ function fileRow(g: GameView): HTMLElement {
 // What was opened or closed by hand; the newest year starts open.
 const toggled = new Set<string>();
 
-function history(g: GameView): HTMLElement {
+export function history(g: GameView): HTMLElement {
   const detail = cached<GameDetail>(`detail-${g.id}`, () => api.gameDetail(g.id));
   const all = typeof detail === 'object' ? detail.activities : [];
   const years = [...new Set(all.map(a => a.year))];

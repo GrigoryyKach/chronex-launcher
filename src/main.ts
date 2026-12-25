@@ -1,27 +1,26 @@
 // The window: top bar and the current screen. Everything redraws from `AppState`.
-import { api, now, onImporting, onNotice, onState, windowAction, type AppState, type Notice } from './api.ts';
+import { api, now, onImporting, onNotice, onState, windowAction, type AppState } from './api.ts';
 import { midnight } from './days.ts';
 import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
-import { clock, date, duration, setLang, t, tn, time, type Key } from './i18n.ts';
+import { clock, setLang, t, time, type Key } from './i18n.ts';
 import { achievementsView } from './ui/achievements.ts';
-import { gameOf, go, goBack, invalidate, openGame, readHash, run, setRender, setToast, toast, titleOf, ui, live } from './store.ts';
+import { gameOf, go, goBack, invalidate, openGame, readHash, setRender, setToast, toast, titleOf, ui, live } from './store.ts';
 import { button, LOGO } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
 import { levelChip, levelPanel } from './ui/level.ts';
 import { streakChip, streakPanel } from './ui/streak.ts';
-import { celebrate } from './ui/levelup.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
 import { hideTip } from './ui/tip.ts';
 import { scanPressed, scanning } from './ui/scan.ts';
 import { currentService, forgetTypedKeys } from './ui/integrations.ts';
-import { noteDialog } from './ui/sessions.ts';
 import { settingsView } from './ui/settings.ts';
+import { interrupts, loading, missingBanner, notice, toaster } from './ui/shared.ts';
 import { updatePlate } from './ui/update.ts';
 import { defineMedals } from './ui/medal.ts';
-import { offer, unlocks } from './ui/unlock.ts';
+import { unlocks } from './ui/unlock.ts';
 
 const app = document.getElementById('app')!;
 const toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
@@ -101,22 +100,6 @@ function topbar(s: AppState | null): HTMLElement {
       button('win-close', t('win.close'), () => windowAction('close'), { cls: 'win close', icon: icons.close, iconOnly: true }))));
 }
 
-function missingBanner(s: AppState): HTMLElement | null {
-  const list = s.sync.missing;
-  if (!list.length) return null;
-  return h('section', { class: 'missing', 'aria-label': tn('missing.title', list.length) },
-    h('div', { class: 'missing-head' },
-      icon(icons.alert),
-      h('p', {}, tn('missing.title', list.length)),
-      button('missing-show', t(ui.missingOpen ? 'missing.hide' : 'missing.show'), () => { ui.missingOpen = !ui.missingOpen; go({}); }, { cls: 'link' }),
-      button('missing-add', t('missing.add'), () => void run(api.resolveMissing(true)), { cls: 'primary' }),
-      button('missing-leave', t('missing.leave'), () => void run(api.resolveMissing(false)))),
-    ui.missingOpen && h('ul', {}, ...list.map(m => h('li', {},
-      h('span', { class: 'missing-title', title: m.title }, m.title),
-      h('span', { class: 'muted' }, `${date(m.endedAt)}, ${time(m.endedAt)}`),
-      h('span', { class: 'num' }, m.kind === 'game' ? t('missing.game') : duration(m.hours))))));
-}
-
 let loadError = false;
 
 function screen(): HTMLElement {
@@ -133,7 +116,6 @@ function screen(): HTMLElement {
   return game ? gameView(game) : dashboardView();
 }
 
-const asked = new Set<string>(); // sessions whose note has been asked for
 let told = false; // "updated to …" is said once
 
 function render(): void {
@@ -177,24 +159,8 @@ function render(): void {
   const grid = app.querySelector('.grid');
   const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : ui.columns;
   if (columns !== ui.columns) { ui.columns = columns; render(); }
-  // The new level waits for another dialog, a starting game and a loading library.
-  if (s && !busy && !ui.finishing) celebrate(s.level, s.timer?.phase === 'waiting' || ui.signingIn);
-  // An achievement waits for all of that, and for the level window that is still to come.
-  // Then the note of the session that just ended, when the window is there to be seen; achievements after it.
-  const ask = s?.askNote;
-  if (ask && !asked.has(ask.sessionId) && !busy && !ui.finishing && !document.hidden && !s.level.celebrate && !document.querySelector('dialog')) {
-    asked.add(ask.sessionId);
-    noteDialog({ id: ask.sessionId, gameId: ask.gameId, day: ask.day, hours: ask.hours }, true);
-    void run(api.noteAsked());
-  }
-  offer(corner, busy || ui.finishing || ui.signingIn || !s || s.timer?.phase === 'waiting' || !!s.level.celebrate || !!s.askNote || !!document.querySelector('dialog.note'));
+  interrupts(s, corner, busy);
   for (const draw of live) draw();
-}
-
-/** An import is being read, or an empty library is being filled from Drive. */
-function loading(): boolean {
-  const s = ui.state;
-  return ui.importing || (!!s && !s.games.length && s.sync.phase === 'syncing' && !s.sync.lastSyncAt);
 }
 
 // A dialog that was in the way has closed: draw again, so a waiting level window can open.
@@ -207,20 +173,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 addEventListener('resize', () => { if (ui.state && ui.view === 'library') render(); });
 
 setRender(render);
-setToast((text, error, action) => {
-  const box = h('div', { class: `toast ${error ? 'error' : ''}` }, h('p', {}, text));
-  if (action) box.append(button(`toast-act-${Math.random().toString(36).slice(2)}`, action.label, () => { box.remove(); action.run(); }, { cls: 'link' }));
-  box.append(button(`toast-${Math.random().toString(36).slice(2)}`, t('notice.close'), () => box.remove(), { cls: 'ghost square', icon: icons.close, iconOnly: true }));
-  toasts.append(box);
-  while (toasts.children.length > 3) toasts.firstChild!.remove();
-  if (!error) setTimeout(() => box.remove(), action ? 10_000 : 5000); // errors stay until dismissed
-});
-
-function notice({ code, params = {} }: Notice): void {
-  const shown = typeof params.hours === 'number' ? { ...params, hours: duration(params.hours) } : params;
-  const xp = typeof params.xp === 'number' ? ` · +${Math.round(params.xp)} XP` : '';
-  toast(t(`notice.${code}` as Key, shown) + xp, code === 'sync_failed' || code === 'not_detected' || code === 'delete_kept');
-}
+setToast(toaster(toasts));
 
 async function load(): Promise<void> {
   loadError = false;

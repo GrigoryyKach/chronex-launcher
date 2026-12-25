@@ -57,7 +57,7 @@ export function confirmClear(): void {
   const { games, sync } = ui.state!;
   const lines = [
     sync.account ? t('clear.drive') : '',
-    t('clear.files'),
+    ui.state!.platform !== 'android' && t('clear.files'),
     t('clear.snapshot'),
     sync.pending ? tn('clear.pending', sync.pending) : '',
   ].filter(Boolean);
@@ -106,7 +106,7 @@ export async function confirmDeleteGame(g: GameView): Promise<void> {
   const sessions = await run(api.gameSessions(g.id));
   if (!sessions) return;
   confirmDelete(t('delGame.title'), g.title,
-    [t('delGame.lost', { hours: duration(g.hours), sessions: tn('sessions', sessions.length) }), t('delete.site'), t('delGame.files')],
+    [t('delGame.lost', { hours: duration(g.hours), sessions: tn('sessions', sessions.length) }), t('delete.site'), ...(ui.state!.platform === 'android' ? [] : [t('delGame.files')])],
     t('delGame.yes'), async () => {
       await api.deleteGame(g.id);
       // Nowhere is left to go back to on this game's account.
@@ -221,7 +221,8 @@ export function coverField(initial: string): { el: HTMLElement; value: () => str
   };
 }
 
-export function addGameDialog(): void {
+/** `withFile`: the desktop's launch file; a phone launches nothing. */
+export function addGameDialog(withFile = true): void {
   let picked: Picked | null = null;
   const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off' });
   const steamRow = toggle('add-via-steam', true, () => {}, t('file.steam'));
@@ -258,7 +259,7 @@ export function addGameDialog(): void {
 
   const dialog: HTMLDialogElement = open(t('add.title'),
     h('form', { onsubmit: submit, novalidate: true },
-      h('div', { class: 'field' }, choose, fileName),
+      withFile && h('div', { class: 'field' }, choose, fileName),
       h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
       steamRow, picture.el, error,
       h('div', { class: 'actions end' }, button('add-cancel', t('add.cancel'), () => dialog.close()), save)));

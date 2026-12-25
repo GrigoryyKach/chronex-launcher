@@ -1,0 +1,100 @@
+/* The story's frame, and in portrait every scene recomposed for a tall screen. Sideways the window's own
+   design (../recap.css) is already the right shape. */
+.phone dialog.recap { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border: 0; border-radius: 0; touch-action: none; -webkit-touch-callout: none; }
+.ph-recap .rc-top { flex-direction: column; align-items: stretch; gap: var(--space-1); padding: var(--space-3) var(--space-3) 0; }
+.ph-recap .rc-steps { flex: none; margin: 0; gap: 3px; }
+.ph-recap .rc-steps span { flex: 1; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.ph-recap .rc-steps i { display: block; width: 100%; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+.ph-rc-tools { display: flex; align-items: center; gap: var(--space-1); }
+.ph-rc-gap { flex: 1; }
+.phone .ph-recap .rc-top .btn { border-color: transparent; }
+.ph-recap .rc-stage { cursor: default; }
+.ph-rc-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ph-rc-keys:focus-within { position: relative; width: auto; height: auto; clip-path: none; display: flex; justify-content: space-between; padding: var(--space-2); }
+.ph-recap .rc-scene { padding: var(--space-2) var(--space-5) var(--space-4); }
+.phone .ph-outro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); width: 100%; max-width: 480px; }
+.ph-outro-actions > .btn { flex: 1 1 40%; }
+.ph-outro-actions > .btn.primary { flex-basis: 100%; }
+.ph-story { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
+.ph-story canvas { height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16; border-radius: var(--radius-l); box-shadow: 0 20px 50px var(--scrim); }
+.ph-recap .rc-status { min-height: 0; align-items: center; }
+.ph-recap .rc-status:empty { display: none; }
+
+@media (orientation: portrait) {
+  /* --u: a hundredth of the width, held back on a short screen */
+  .ph-recap .rc-scene { --u: min(1vw, 0.5vh); gap: calc(var(--u) * 4); }
+  .ph-recap .rc-eyebrow { font-size: calc(var(--u) * 5.8); }
+  .ph-recap .rc-big { font-size: calc(var(--u) * 24); }
+  .ph-recap .rc-label { font-size: calc(var(--u) * 4.4); }
+  .ph-recap .rc-text { font-size: calc(var(--u) * 4.6); }
+  .ph-recap :is(.rc-note, .rc-hint) { font-size: calc(var(--u) * 3.6); }
+  .ph-recap .rc-value { font-size: calc(var(--u) * 5); }
+  .ph-recap .rc-name { font-size: calc(var(--u) * 4.4); }
+
+  /* the year as tall as it can be, its games in two rows under it */
+  .ph-recap .rc-year { font-size: calc(var(--u) * 37); }
+  .ph-recap .rc-on-intro .rc-text { font-size: calc(var(--u) * 5); }
+  .ph-recap .rc-strip { flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 3); width: 100%; margin: calc(var(--u) * 4) 0; }
+  .ph-recap .rc-strip .rc-cover { width: calc(var(--u) * 26); }
+
+  .ph-recap .rc-pulse { width: 100%; }
+  .ph-recap .rc-chart { height: calc(var(--u) * 40); margin-top: 44px; }
+  .ph-recap .rc-axis { font-size: 10px; }
+  .ph-recap .rc-facts { flex-direction: column; align-self: stretch; gap: calc(var(--u) * 3); }
+  .ph-recap .rc-fact { width: 100%; }
+  .ph-recap .rc-fact .rc-cover { width: calc(var(--u) * 17); }
+
+  .ph-recap .rc-squares { width: 100%; height: calc(var(--u) * 115); }
+
+  /* first place large, the other four in a list under it */
+  .ph-recap .rc-top-games { grid-template-columns: minmax(0, 1fr); row-gap: calc(var(--u) * 3); align-self: stretch; }
+  .ph-recap .rc-top-games li { grid-column: 1; grid-template-columns: 1.6em auto minmax(0, 1fr) auto; }
+  .ph-recap .rc-top-games li > .rc-cover { width: calc(var(--u) * 12); }
+  .ph-recap .rc-top-games li.rc-first { grid-column: 1; grid-row: auto; margin-bottom: calc(var(--u) * 2); }
+  .ph-recap .rc-top-games li.rc-first > .rc-cover { width: calc(var(--u) * 42); align-self: center; }
+  .ph-recap .rc-top-games li.rc-first > .rc-rank { font-size: calc(var(--u) * 9); }
+  .ph-recap .rc-top-games li.rc-first > .rc-name { font-size: calc(var(--u) * 6); }
+  .ph-recap .rc-top-games li > .rc-name { font-size: calc(var(--u) * 4); }
+  .ph-recap .rc-top-games li > .rc-value { font-size: calc(var(--u) * 4); }
+  .ph-recap .rc-rank { font-size: calc(var(--u) * 6); }
+
+  .ph-recap .rc-platforms { --row: 1; width: 100%; gap: calc(var(--u) * 8); }
+  .ph-recap .rc-platforms.few { --row: 1.2; }
+  .ph-recap .rc-platforms li { column-gap: var(--space-3); }
+  .ph-recap .rc-platform { width: calc(var(--u) * 14 * var(--row)); }
+  .ph-recap .rc-platforms .rc-name { font-size: calc(var(--u) * 4.6 * var(--row)); }
+  .ph-recap .rc-platforms .rc-value { font-size: calc(var(--u) * 4 * var(--row)); }
+  .ph-recap .rc-platforms .rc-bar { height: calc(var(--u) * 2.6 * var(--row)); }
+
+  /* one stamp a line, its word beside it */
+  .ph-recap .rc-seals { flex-direction: column; gap: calc(var(--u) * 5); width: 100%; max-width: 360px; }
+  .ph-recap .rc-seals li { flex-direction: row; gap: var(--space-4); width: 100%; text-align: left; }
+  .ph-recap .rc-seal-at { flex: none; width: calc(var(--u) * 29); }
+  .ph-recap .rc-seal .ico svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+  .ph-recap .rc-seal .rc-value { font-size: calc(var(--u) * 8); }
+  .ph-recap .rc-seals .rc-label { font-size: calc(var(--u) * 5); }
+
+  .ph-recap .rc-month { font-size: calc(var(--u) * 16); }
+  .ph-recap .rc-total { font-size: calc(var(--u) * 9); margin-top: calc(var(--u) * -3) !important; }
+  .ph-recap .rc-months { width: 100%; height: calc(var(--u) * 75); gap: 4px; }
+  .ph-recap .rc-months small { font-size: 10px; }
+  .ph-recap .rc-on-month .rc-row .rc-cover { width: calc(var(--u) * 20); }
+
+  /* two leaves of the calendar, one under the other, each with its words beside it */
+  .ph-recap .rc-days { flex-direction: column; gap: calc(var(--u) * 10); align-self: stretch; }
+  .ph-recap .rc-day { flex-direction: row; align-items: center; gap: var(--space-4); max-width: none; text-align: left; }
+  .ph-recap .rc-day > :last-child { flex: 1; min-width: 0; }
+  .ph-recap .rc-leaf { flex: none; width: calc(var(--u) * 38); }
+  .ph-recap .rc-leaf-month { font-size: calc(var(--u) * 5); text-align: center; }
+  .ph-recap .rc-leaf-day { font-size: calc(var(--u) * 19); }
+  .ph-recap .rc-leaf-week { font-size: calc(var(--u) * 3.6); }
+  .ph-recap .rc-days:has(> :only-child) .rc-day { flex-direction: column; text-align: center; }
+  .ph-recap .rc-days:has(> :only-child) .rc-leaf { width: calc(var(--u) * 62); }
+  .ph-recap .rc-days:has(> :only-child) .rc-leaf-day { font-size: calc(var(--u) * 34); }
+
+  .ph-recap .rc-clock { flex-direction: column; gap: calc(var(--u) * 6); align-self: stretch; }
+  .ph-recap .rc-dial { width: calc(var(--u) * 68); }
+  .ph-recap .rc-legend { align-self: stretch; min-width: 0; font-size: calc(var(--u) * 4.2); gap: calc(var(--u) * 3); }
+
+  .ph-recap .rc-wrap { font-size: calc(var(--u) * 10); }
+}
