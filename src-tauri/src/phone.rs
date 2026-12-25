@@ -32,7 +32,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
 }
 
 /// The answer of the plugin, or the code it rejected with.
-fn call(command: &str, payload: Value) -> Result<Value, String> {
+pub(crate) fn call(command: &str, payload: Value) -> Result<Value, String> {
     use tauri::plugin::mobile::PluginInvokeError::InvokeRejected;
     PLUGIN.get().ok_or("failed")?.run_mobile_plugin::<Value>(command, payload).map_err(|e| match e {
         InvokeRejected(r) => r.code.unwrap_or_else(|| "failed".into()),
@@ -123,7 +123,10 @@ pub fn show_timer(handle: &AppHandle) {
 pub fn run_event(handle: &AppHandle, event: &RunEvent) {
     let RunEvent::WindowEvent { event, .. } = event else { return };
     match event {
-        WindowEvent::Resumed => shell::sync_on(handle, true),
+        WindowEvent::Resumed => {
+            shell::sync_on(handle, true);
+            crate::update::check_if_stale(handle);
+        }
         WindowEvent::Suspended => shell::sync_on(handle, false),
         _ => {}
     }

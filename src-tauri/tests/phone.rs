@@ -5,7 +5,7 @@ mod common;
 
 use chronex_launcher_lib::auth::TokenError;
 use chronex_launcher_lib::phone_auth::{Gis, PhoneAuth};
-use chronex_launcher_lib::release::newer;
+use chronex_launcher_lib::release::{newer, offer};
 use common::Tmp;
 use std::sync::{Arc, Mutex};
 
@@ -102,4 +102,21 @@ fn a_release_is_newer_by_numbers() {
     assert!(!newer("v0.9.9", "0.9.10"));
     assert!(!newer("desktop-v2.0.0", "0.9.10"));
     assert!(!newer("v0.9", "0.9.10"));
+}
+
+#[test]
+fn an_update_is_offered_only_when_it_is_newer_and_can_be_checked() {
+    let json = |version: &str, url: &str, size: u64, sha: &str| format!(r#"{{"version":"{version}","versionCode":1,"url":"{url}","size":{size},"sha256":"{sha}"}}"#);
+    let sum = "a".repeat(64);
+    let good = json("0.9.12", "https://example.test/a.apk", 5, &sum);
+    assert_eq!(offer(&good, "0.9.11", false).unwrap().unwrap().version, "0.9.12");
+    assert_eq!(offer(&good, "0.9.12", false), Ok(None));
+    assert_eq!(offer(&good, "0.9.13", false), Ok(None));
+    let plain = json("0.9.12", "http://10.0.2.2/a.apk", 5, &sum);
+    assert_eq!(offer(&plain, "0.9.11", false), Err(()));
+    assert!(offer(&plain, "0.9.11", true).unwrap().is_some());
+    assert_eq!(offer(&json("0.9.12", "file:///a.apk", 5, &sum), "0.9.11", true), Err(()));
+    assert_eq!(offer(&json("0.9.12", "https://x/a.apk", 0, &sum), "0.9.11", false), Err(()));
+    assert_eq!(offer(&json("0.9.12", "https://x/a.apk", 5, "abc"), "0.9.11", false), Err(()));
+    assert_eq!(offer("<html>", "0.9.11", false), Err(()));
 }

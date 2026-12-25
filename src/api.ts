@@ -91,6 +91,8 @@ export interface Update {
   total: number; // bytes; 0: not known
   error?: string; // 'update_network' | 'update_signature' | 'update_failed'
   hidden: boolean; // "Later": the notice stays away until the next start or a newer version
+  cancel?: boolean; // the phone: it installs itself, and the download can be stopped
+  permission?: boolean; // the phone: Android is about to ask for "install unknown apps"
 }
 
 export interface AppState {

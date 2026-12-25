@@ -79,9 +79,58 @@ jobs:
           path: out
           if-no-files-found: error
 
+  # The phone's APK, signed with the release key (secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+  # ANDROID_KEY_ALIAS). Without them nothing is built: an APK with a debug key must never be published.
+  android:
+    runs-on: ubuntu-22.04
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+
+      - uses: actions/setup-node@v7
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build and sign the APK
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\npassword=%s\nkeyAlias=%s\n' "$RUNNER_TEMP/release.jks" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" > src-tauri/gen/android/keystore.properties
+          chmod +x src-tauri/gen/android/gradlew
+          npm ci
+          npm run android -- --release
+          mkdir out
+          cp release/*-arm64-v8a.apk out/Chronex-Launcher-android-arm64.apk
+
+      - uses: actions/upload-artifact@v7
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        with:
+          name: bundles-Android
+          path: out
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -102,5 +151,8 @@ jobs:
       - name: Draft, then publish
         run: |
           rm out/*.sig
+          if [ -f out/Chronex-Launcher-android-arm64.apk ]; then
+            node scripts/release-files.mjs android out "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          fi
           gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag --title "Chronex Launcher ${GITHUB_REF_NAME#v}" --generate-notes
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

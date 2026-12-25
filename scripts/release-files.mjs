@@ -2,6 +2,8 @@
 //   node scripts/release-files.mjs check [vX.Y.Z]   the three version numbers agree (and match the tag)
 //   node scripts/release-files.mjs collect <out>    bundles under fixed names, plus their `-update` copies
 //   node scripts/release-files.mjs latest <dir> <download url of the release>   writes <dir>/latest.json
+//   node scripts/release-files.mjs android <dir> <download url of the release>  writes <dir>/android.json for the APK there
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -39,6 +41,12 @@ if (command === 'check') {
       copyFileSync(join(from, `${file}.sig`), join(a, `${name}-update${update}.sig`));
     }
   }
+} else if (command === 'android') {
+  // android.json: what the phone reads to update itself (src-tauri/src/release.rs).
+  const name = 'Chronex-Launcher-android-arm64.apk';
+  const apk = readFileSync(join(a, name));
+  const [major, minor, patch] = version.split('.').map(Number);
+  writeFileSync(join(a, 'android.json'), JSON.stringify({ version, versionCode: major * 1000000 + minor * 1000 + patch, url: `${b}/${name}`, size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') }, null, 2));
 } else if (command === 'latest') {
   const platforms = {};
   for (const [, , name, , update, keys] of BUNDLES) {
@@ -49,5 +57,5 @@ if (command === 'check') {
   }
   writeFileSync(join(a, 'latest.json'), JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2));
 } else {
-  fail('check | collect <out> | latest <dir> <url>');
+  fail('check | collect <out> | latest <dir> <url> | android <dir> <url>');
 }

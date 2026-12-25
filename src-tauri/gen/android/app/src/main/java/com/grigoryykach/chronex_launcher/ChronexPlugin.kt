@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
@@ -47,6 +48,15 @@ class TextArgs {
   var url: String? = null
   var path: String? = null
   var color: Int = 0
+}
+
+@InvokeArg
+class UpdateArgs {
+  var url: String = ""
+  var size: Long = 0
+  var sha256: String = ""
+  var title: String = ""
+  var channel: String = ""
 }
 
 @InvokeArg
@@ -245,6 +255,44 @@ class ChronexPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  // ───────── self-update ─────────
+
+  private var update: UpdateArgs? = null
+
+  @Command
+  fun canInstall(invoke: Invoke) = invoke.resolve(JSObject().put("ok", activity.packageManager.canRequestPackageInstalls()))
+
+  @Command
+  fun installUpdate(invoke: Invoke) {
+    val args = invoke.parseArgs(UpdateArgs::class.java)
+    if (activity.packageManager.canRequestPackageInstalls()) return begin(invoke, args)
+    update = args
+    val screen = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
+    startActivityForResult(invoke, screen, "allowed")
+  }
+
+  @ActivityCallback
+  fun allowed(invoke: Invoke, result: ActivityResult) {
+    val args = update
+    update = null
+    if (args != null && activity.packageManager.canRequestPackageInstalls()) begin(invoke, args) else invoke.reject("not allowed", "refused")
+  }
+
+  private fun begin(invoke: Invoke, args: UpdateArgs) {
+    Updater.start(activity.applicationContext, args)
+    invoke.resolve()
+  }
+
+  @Command
+  fun updateProgress(invoke: Invoke) =
+    invoke.resolve(JSObject().put("phase", Updater.phase).put("received", Updater.received).put("error", Updater.error))
+
+  @Command
+  fun cancelUpdate(invoke: Invoke) {
+    Updater.cancel(activity.applicationContext)
+    invoke.resolve()
+  }
+
   // ───────── window and notification ─────────
 
   @Command
@@ -276,8 +324,13 @@ class ChronexPlugin(private val activity: Activity) : Plugin(activity) {
     ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
   }
 
+  override fun onPause(activity: AppCompatActivity) {
+    Updater.paused()
+  }
+
   /** The permission window has closed, or the person swiped the notification away. */
   override fun onResume(activity: AppCompatActivity) {
+    Updater.resumed(activity)
     TimerNotification.show(activity)
   }
 }
