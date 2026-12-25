@@ -72,9 +72,11 @@ jobs:
             npx tauri build
           fi
           node scripts/release-files.mjs collect out
-          # The bare programs are not bundles: signed here, with the same key.
+          # The bare programs are not bundles: signed here, with the same key and, as the bundles are, for this
+          # version (tauri.conf.json requires it: an old program cannot be offered as a new one).
           if [ -n "$signed" ]; then
-            for file in out/*-update-portable*; do npx tauri signer sign "$file"; done
+            version=$(node -p "require('./package.json').version")
+            for file in out/*-update-portable*; do npx tauri signer sign --app-version "$version" "$file"; done
           fi
 
       # What NIMVORO installs (nimvoro.json): the program alone, unpacked into a folder. The site's counter counts these

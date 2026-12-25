@@ -50,6 +50,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY3NEJEM0M0NDBCMkQzMEEKUldRSzA3SkF4Tk5MWjdiQ01EbGxWTkFrQzFxTVFQbkRoNWpqczA4WGpmOStVNHFjbmg5eXR3ZHkK",
       "endpoints": ["https://github.com/GrigoryyKach/chronex-launcher/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
       "windows": { "installMode": "quiet" }
     }
   }

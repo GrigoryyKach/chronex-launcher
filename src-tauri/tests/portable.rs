@@ -80,23 +80,26 @@ fn the_marker_takes_the_new_version_and_keeps_the_rest() {
     assert_eq!((marker["version"].as_str(), marker["language"].as_str(), marker["repo"].as_str()), (Some("0.9.15"), Some("uk"), Some("o/r")));
 }
 
-/// A throwaway key made for this test; it signed `PROGRAM`.
+/// A throwaway key made for this test; it signed `PROGRAM`. The rest of the updater's config is the build's own.
 #[cfg(desktop)]
 mod signature {
     use std::io::{Read, Write};
     use tauri_plugin_updater::{Error, UpdaterExt};
 
-    const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQxN0EwREJFM0YwRDhBRkMKUldUOGlnMC92ZzE2UWE2c0tLb2xlRk1VYVV0R3Jlbk1WaXpmbFZMWEQ2MldlTGNtNXpvRlJZRUYK";
-    const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUOGlnMC92ZzE2UVhKWlZKbXBqWEZEUEgwM3IzeGs5T1htRG1jYzNpbzl2Q3ZLQ3ZEbU5Ha2NUbEtVMk13WVdmbVpIYlZmN2FEWUtOV0x0YU8zVVgyN2FDc21yQTVBSmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjMzODU4CWZpbGU6cHJvZ3JhbQo4a1U0OVZBdjlsSnJhUFpRWmJ1M1g5R1JoWkRGdjlXZ1dISTR0VGx1ZEpDZ3R1STRFV2x3TXFxS1pDeTRma2FqZS8ydmJSWU9WWndyNXYvV3pndzhDUT09Cg==";
+    const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZCNDRFNDA2M0UwN0I2NTUKUldSVnRnYytCdVJFKzd5cmZKZ2xQYWpwcUZvOThsSzhaSThqTFJzbk9zRkFGbjRjd3pMbCtrSEQK";
+    /// Signed for 99.0.0, the version of the release below; for another one; with no version.
+    const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVnRnYytCdVJFKzdpa1dZaExDM2NtZDBVQXJQQXQyNWtqMlQ2MURvNUlFV0x2d1I2Mzc3ampTcG1OOXpHTTRzMVNmNm5pVnhyZCtUQ1hZSzNrWHJhUmdTVStVaXZSQUF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjM0NDcwCWZpbGU6cHJvZ3JhbQl2ZXJzaW9uOjk5LjAuMApGbWFSR3IweXpIVFZEb2l3MVpTbldDUDgyZ2tOeWNoRVJVMkUvSmdFd05SVzFmZEg2YXBkeVFWSzg3VE5oTWM4MjBZRlZVNFQ2V3NqUG96S0NzenZDZz09Cg==";
+    const OF_ANOTHER_VERSION: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVnRnYytCdVJFKzNsOG1EbDlOeDkxZCtvMHh3MStvTUJESW4wRmVteHlvM3hHZ25Ja29CUEl6RVd0VFd5NWtjMUx3UVVCdXg1NW9Wdmc5eUg0cVpjUVJ2N1RrdW5admcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjM0NDg3CWZpbGU6cHJvZ3JhbQl2ZXJzaW9uOjk4LjAuMApUbGNZOXNNK2JaU2w2WHlrRVdqR0lBYUkvWDUrZ0UzUjRaYi96MkNrNXU0aVBHVThaREQrVTFwUXNPVFEyeHVyNHlLRGZXRGdKaHpkY1BnUzhqNm1Cdz09Cg==";
+    const WITHOUT_VERSION: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVnRnYytCdVJFKzgzaFNadzROZGQ3V0gyV1JFY3VLVjFlZFVSS00rSGE2cXN2ZGphZ0lHMndIOUNhRmtHdWtqSXVUdk5VaUVmOVViSWRGZHl0ZTBUbVUyYWl3elM2OUF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjM0NDg4CWZpbGU6cHJvZ3JhbQpPR3Z5THpKc0g4QS9tdFVhZEl4YmNZVzE1SmRxRU03bzJPeDlUbnFiUDB6THk4UEM2R29EN3NwY0xvR1dGcDBNaC9uVDBuenlaVVZ0elN5TG0rT21Cdz09Cg==";
     const PROGRAM: &[u8] = b"chronex test program\n";
 
     /// Serves `latest.json` with the portable entry of this system, then `program`.
-    fn release(program: &'static [u8]) -> String {
+    fn release(signature: &'static str, program: &'static [u8]) -> String {
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", server.local_addr().unwrap());
         let target = format!("{}-portable", tauri_plugin_updater::target().unwrap());
         let mut platforms = serde_json::Map::new();
-        platforms.insert(target, serde_json::json!({ "signature": SIGNATURE, "url": format!("{base}/program") }));
+        platforms.insert(target, serde_json::json!({ "signature": signature, "url": format!("{base}/program") }));
         let json = serde_json::json!({ "version": "99.0.0", "platforms": platforms }).to_string();
         std::thread::spawn(move || {
             for stream in server.incoming() {
@@ -111,18 +114,24 @@ mod signature {
         format!("{base}/latest.json")
     }
 
-    async fn download(program: &'static [u8]) -> Result<Vec<u8>, Error> {
+    async fn download(signature: &'static str, program: &'static [u8]) -> Result<Vec<u8>, Error> {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
-        context.config_mut().plugins.0.insert("updater".into(), serde_json::json!({ "pubkey": PUBKEY }));
+        let built: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let mut config = built["plugins"]["updater"].clone();
+        config["pubkey"] = PUBKEY.into();
+        context.config_mut().plugins.0.insert("updater".into(), config);
         let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let target = format!("{}-portable", tauri_plugin_updater::target().unwrap());
-        let updater = app.updater_builder().pubkey(PUBKEY).endpoints(vec![release(program).parse().unwrap()]).unwrap().target(target).build().unwrap();
+        let updater = app.updater_builder().pubkey(PUBKEY).endpoints(vec![release(signature, program).parse().unwrap()]).unwrap().target(target).build().unwrap();
         updater.check().await.unwrap().unwrap().download(|_, _| {}, || {}).await
     }
 
     #[tokio::test]
     async fn a_signed_program_is_taken_and_a_changed_one_is_not() {
-        assert_eq!(download(PROGRAM).await.unwrap(), PROGRAM);
-        assert!(matches!(download(b"chronex test programme\n").await, Err(Error::Minisign(_))));
+        assert_eq!(download(SIGNATURE, PROGRAM).await.unwrap(), PROGRAM);
+        assert!(matches!(download(SIGNATURE, b"chronex test programme\n").await, Err(Error::Minisign(_))));
+        // an older program offered as a newer one
+        assert!(matches!(download(OF_ANOTHER_VERSION, PROGRAM).await, Err(Error::SignedVersionMismatch { .. })));
+        assert!(matches!(download(WITHOUT_VERSION, PROGRAM).await, Err(Error::MissingSignedVersion)));
     }
 }
