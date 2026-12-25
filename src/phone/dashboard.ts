@@ -29,7 +29,7 @@ function syncButton(): HTMLElement {
   const phase = !sync.configured ? 'local' : !sync.account && sync.phase !== 'expired' ? 'off' : sync.phase;
   const text = phase === 'idle' ? t(sync.lastSyncAt ? 'set.lastSync' : 'sync.never') : t(`sync.${phase}`);
   const glyph = { local: icons.drive, off: icons.cloud, idle: icons.cloudCheck, syncing: icons.refresh, offline: icons.cloudOff, error: icons.cloudAlert, expired: icons.cloudAlert }[phase];
-  return button('sync', sync.pending ? `${text}. ${t('sync.pending', { n: sync.pending })}` : text, () => go({ view: 'settings', tab: 'data' }), { cls: `ghost sync ${phase}`, icon: glyph, iconOnly: true });
+  return button('sync', sync.pending ? `${text}. ${t(ui.state!.settings.autoBackup ? 'sync.pending' : 'sync.unsent', { n: sync.pending })}` : text, () => go({ view: 'settings', tab: 'data' }), { cls: `ghost sync ${phase}`, icon: glyph, iconOnly: true });
 }
 
 /** The streak and the level: the window's two chips, as cards; a press opens the same panels. */

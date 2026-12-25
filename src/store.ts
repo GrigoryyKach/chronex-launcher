@@ -17,6 +17,7 @@ export const ui = {
   platforms: [] as string[], // the library's other filters, on top of the status
   price: '' as Price,
   platinum: false,
+  year: null as number | null,
   platformsOpen: false,
   sort: 'last' as Sort,
   reversed: false,
@@ -60,13 +61,14 @@ export function readHash(): void {
   if (p.has('on')) ui.platforms = p.getAll('on');
   ui.price = (p.get('price') as Price) || ui.price;
   ui.platinum = p.has('plat') || ui.platinum;
+  ui.year = Number(p.get('year')) || ui.year;
   ui.tab = p.get('tab') ?? ui.tab;
   ui.service = p.get('service') ?? ui.service;
 }
 
 export function go(patch: Partial<typeof ui>): void {
   // Another filter, order or search starts from the first page.
-  const narrowed = (['filter', 'platforms', 'price', 'platinum', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
+  const narrowed = (['filter', 'platforms', 'price', 'platinum', 'year', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
   if (ui.view !== 'settings') ui.find = '';
@@ -79,6 +81,7 @@ export function go(patch: Partial<typeof ui>): void {
     for (const name of ui.platforms) p.append('on', name);
     if (ui.price) p.set('price', ui.price);
     if (ui.platinum) p.set('plat', '1');
+    if (ui.year) p.set('year', String(ui.year));
   }
   history.replaceState(null, '', `${location.pathname}${location.search}#${ui.view}${p.size ? `?${p}` : ''}`);
   render();

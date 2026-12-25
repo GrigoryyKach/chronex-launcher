@@ -5,10 +5,10 @@ import { h, icon, morph } from '../dom.ts';
 import { match, narrow, platformsOf, type Price } from '../filters.ts';
 import { duration, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
-import { go, live, openGame, render, ui, type Filter, type Sort } from '../store.ts';
+import { gameOf, go, live, openGame, render, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover, select, statusClass, statusText } from '../ui/bits.ts';
 import { addGameDialog, open } from '../ui/dialogs.ts';
-import { found } from '../ui/library.ts';
+import { found, yearFilter } from '../ui/library.ts';
 import { gameMenu } from '../ui/menus.ts';
 import { emptyScreen } from './empty.ts';
 import { p } from './i18n.ts';
@@ -19,11 +19,11 @@ const STATUSES: Filter[] = ['all', 'PLAYING', 'PLANS', 'DONE', 'DROPPED'];
 const STEP = 60;
 let limit = STEP, total = 0, shownFor = '';
 
-const narrowings = () => ui.platforms.length + Number(!!ui.price) + Number(ui.platinum);
-const reset = () => go({ platforms: [], price: '', platinum: false });
+const narrowings = () => ui.platforms.length + Number(!!ui.price) + Number(ui.platinum) + Number(!!ui.year);
+const reset = () => go({ platforms: [], price: '', platinum: false, year: null });
 
 function card(g: GameView): HTMLElement {
-  return h('li', { class: 'card', 'data-k': `li-${g.id}`, oncontextmenu: gameMenu(g) },
+  return h('li', { class: 'card', 'data-k': `li-${g.id}`, oncontextmenu: gameMenu(gameOf(g.id)!) },
     h('button', { type: 'button', class: 'card-open', 'data-k': `card-${g.id}`, onclick: () => openGame(g.id) },
       cover(g),
       h('span', { class: 'card-title' }, g.title),
@@ -46,7 +46,7 @@ export function libraryScreen(): HTMLElement {
   const list = found(scoped);
   total = list.length;
   // Another filter, order or search starts from the top with the first screenfuls.
-  const key = JSON.stringify([ui.filter, ui.platforms, ui.price, ui.platinum, ui.sort, ui.reversed, ui.query]);
+  const key = JSON.stringify([ui.filter, ui.platforms, ui.price, ui.platinum, ui.year, ui.sort, ui.reversed, ui.query]);
   if (key !== shownFor) {
     shownFor = key;
     limit = STEP;
@@ -82,7 +82,7 @@ export function libraryScreen(): HTMLElement {
       list.length
         ? h('ul', { class: 'ph-grid' }, ...list.slice(0, limit).map(card))
         : h('div', { class: 'none' }, h('p', {}, t('lib.none')),
-          button('reset', t('lib.reset'), () => go({ query: '', filter: 'all', platforms: [], price: '', platinum: false })))));
+          button('reset', t('lib.reset'), () => go({ query: '', filter: 'all', platforms: [], price: '', platinum: false, year: null })))));
 }
 
 /** Platforms (several, any of them), price, platinum: what is chosen shows at once, behind the sheet. */
@@ -97,8 +97,8 @@ function filterSheet(): void {
     const names = [...all, ...ui.platforms.filter(x => !all.includes(x))];
     const flip = (name: string) => go({ platforms: ui.platforms.includes(name) ? ui.platforms.filter(x => x !== name) : [...ui.platforms, name] });
     morph(body, h('div', {},
-      // The year filter goes here, first in the sheet, once the branch with `Narrow.year` is merged
-      // (and into `narrowings()`, `reset` and `shownFor` above).
+      h('h3', {}, t('lib.year')),
+      yearFilter(games),
       h('h3', {}, t('lib.platforms')),
       h('div', { class: 'platform-grid', role: 'group', 'aria-label': t('lib.platforms') }, ...names.map(name => h('button', {
         type: 'button', class: 'tile', 'data-k': `on-${name}`, 'aria-pressed': String(ui.platforms.includes(name)), onclick: () => flip(name),

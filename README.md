@@ -6,7 +6,7 @@ It opens on a dashboard (games, hours, money, a map of the days), the streak sit
 title, cover and rating can be changed.
 The website stays as it is; both work with the same backup file in your Google Drive.
 
-Test version 0.9.9. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
+Test version 0.9.10. Windows and Linux (x86_64). Tauri 2: the logic is in Rust, the interface in TypeScript.
 
 ## Updates
 
@@ -129,9 +129,9 @@ new one. Uninstallers, redistributables and other tools are hidden until asked f
 
 ## Library filters
 
-On top of the status tabs: platforms (any of the chosen), price (free or paid) and platinum, all at once. With
-platforms chosen, a game's status, replay and platinum come from the months on those platforms alone, as on the
-website. A game's page shows its price and the cost of an hour.
+On top of the status tabs: year (all of them by default), platforms (any of the chosen), price (free or paid) and
+platinum, all at once. With a year or platforms chosen, a game's status, replay and platinum come from those months
+alone, as on the website. A past year sorted by last launch follows the dates within that year. A game's page shows its price and the cost of an hour.
 
 ## Time to beat
 
@@ -224,7 +224,9 @@ A file of a newer backup version, or one that cannot be read, is never written. 
 (deleted on the website) is not created again on its own: only **Sync now** uploads the library there. While Drive
 is connected the library comes from there, so opening a backup file is off.
 
-It syncs at start, 5 seconds after a change, on focus (after 5 minutes), every 15 minutes and on demand.
+It syncs at start, 5 seconds after a change, on focus (after 5 minutes), every 15 minutes and on demand. With
+**Back up automatically** switched off (Settings, Sync and data; on by default) none of these send anything: newer
+data is still fetched, changes wait on the computer and only **Sync now** sends them.
 
 ## Support the author
 

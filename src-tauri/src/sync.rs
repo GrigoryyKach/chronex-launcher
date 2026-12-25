@@ -114,11 +114,13 @@ fn disk(e: std::io::Error) -> SyncError {
 }
 
 /// One sync. The engine is locked only between network calls; an import or a sign-out in the meantime
-/// (`generation`) makes it give up.
+/// (`generation`) makes it give up. With auto backup off, only a `manual` sync writes to Drive.
 pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bool) -> Result<Report, SyncError> {
     let mut report = Report::default();
     let generation = engine.lock().unwrap().generation;
     let stale = |e: &Engine| e.generation != generation;
+    // Asked again under each lock: the switch may be turned off while a sync runs.
+    let sends = |e: &Engine| manual || e.settings.auto_backup;
     for _ in 0..3 {
         let found = drive.find(token).await?;
         let Some(meta) = found else {
@@ -128,7 +130,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
                 if !manual && !stale(&e) && e.cursor.file_id.is_some() {
                     return Err(SyncError::Gone);
                 }
-                if stale(&e) || !e.has_content() {
+                if stale(&e) || !sends(&e) || !e.has_content() {
                     None
                 } else {
                     let mut body = e.merged();
@@ -143,7 +145,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
             }
             {
                 let mut e = engine.lock().unwrap();
-                if stale(&e) {
+                if stale(&e) || !sends(&e) {
                     return Ok(report);
                 }
                 if !e.still_has(&ids) {
@@ -166,8 +168,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         // With something to send, always start from a fresh download, whatever the cached copy claims to be.
         let need = {
             let e = engine.lock().unwrap();
-            e.pending_count() > 0
-                || e.beat_waiting()
+            (sends(&e) && (e.pending_count() > 0 || e.beat_waiting()))
                 || e.cursor.file_id.as_deref() != Some(&meta.id)
                 || e.cursor.modified_time.as_deref() != Some(&meta.modified_time)
         };
@@ -183,7 +184,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
             }
             report.changed |= e.cursor.modified_time.as_deref() != Some(&meta.modified_time);
             report.replaced |= e.adopt(&text, library, &meta.id, &meta.modified_time).map_err(disk)?;
-            e.build_upload(now_ms())
+            sends(&e).then(|| e.build_upload(now_ms())).flatten()
         };
         let Some((body, ids)) = upload else { return done(engine, generation, report) };
         // Right before the upload: did the site write meanwhile?
@@ -192,7 +193,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         }
         {
             let mut e = engine.lock().unwrap();
-            if stale(&e) {
+            if stale(&e) || !sends(&e) {
                 return Ok(report);
             }
             if !e.still_has(&ids) {

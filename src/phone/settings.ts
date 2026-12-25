@@ -38,18 +38,22 @@ function sound(): HTMLElement[] {
   ];
 }
 
+const save = (s: AppState, patch: Partial<Settings>) => void api.setSettings({ ...s.settings, ...patch }).catch(e => { toast(errorText(e), true); go({}); });
+
 function drive(s: AppState): HTMLElement {
+  const set = (patch: Partial<Settings>) => save(s, patch);
   const { sync } = s;
   const account = sync.account;
   return card('drive', t('set.drive'),
     !sync.configured && h('p', {}, t('set.nokeys')),
     sync.configured && !account && h('p', {}, t('set.driveOff')),
     account && h('p', { class: 'account' }, h('strong', {}, account.name), h('span', { class: 'muted' }, account.email)),
-    account && h('p', { class: 'muted' }, `${t('set.lastSync')}: ${sync.lastSyncAt ? `${date(sync.lastSyncAt)}, ${time(sync.lastSyncAt)}` : t('set.notYet')}${sync.pending ? `. ${t('sync.pending', { n: sync.pending })}` : ''}`),
+    account && h('p', { class: 'muted' }, `${t('set.lastSync')}: ${sync.lastSyncAt ? `${date(sync.lastSyncAt)}, ${time(sync.lastSyncAt)}` : t('set.notYet')}${sync.pending ? `. ${t(s.settings.autoBackup ? 'sync.pending' : 'sync.unsent', { n: sync.pending })}` : ''}`),
     sync.phase === 'expired' && h('p', { class: 'error', role: 'alert' }, t('sync.expired')),
     sync.phase === 'error' && h('p', { class: 'error', role: 'alert' }, syncError(sync.error)),
     sync.phase === 'offline' && h('p', { class: 'error', role: 'alert' }, t('syncerr.network')),
-    // The auto-backup switch goes here, for a connected account, once the branch with `Settings.autoBackup` is merged.
+    account && toggle('auto-backup', s.settings.autoBackup, on => set({ autoBackup: on }), t('set.autoBackup')),
+    account && h('p', { class: 'hint' }, t('set.autoBackupText')),
     h('div', { class: 'actions' },
       sync.configured && (!account || sync.phase === 'expired') && button('sign-in', ui.signingIn ? p('signing') : t('set.signin'), () => void signIn(), { cls: 'primary big', icon: icons.login, disabled: ui.signingIn }),
       account && sync.phase !== 'expired' && button('sync-now', t('set.syncNow'), () => void run(api.syncNow()), { cls: 'primary big', icon: icons.refresh, disabled: sync.phase === 'syncing' }),
@@ -58,7 +62,7 @@ function drive(s: AppState): HTMLElement {
 
 export function settingsScreen(): HTMLElement {
   const s = ui.state!;
-  const set = (patch: Partial<Settings>) => void api.setSettings({ ...s.settings, ...patch }).catch(e => { toast(errorText(e), true); go({}); });
+  const set = (patch: Partial<Settings>) => save(s, patch);
   return h('div', { class: 'ph-screen' }, h('div', { class: 'ph-scroll', 'data-scroll': 'settings' },
     h('header', { class: 'ph-title' }, h('h1', {}, t('nav.settings'))),
     h('div', { class: 'ph-col' },

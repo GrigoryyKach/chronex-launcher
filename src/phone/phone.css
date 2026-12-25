@@ -256,3 +256,4 @@
   .ph-chips { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .phone dialog.sheet[open] { animation: none; } }
+.sheet-body > div > .select, .sheet-body > div > .select > select { width: 100%; }
