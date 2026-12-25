@@ -148,11 +148,31 @@ addEventListener('popstate', () => {
   stepBack();
   guardBack();
 });
-// The menu is a sheet here: a press on the shade above it, which reports the menu itself, closes it.
-document.addEventListener('click', e => {
-  const menu = e.target as HTMLElement;
-  if (menu.matches?.('.menu') && e.clientY < menu.getBoundingClientRect().top) closeMenu(true);
-});
+/*
+ * A popover's shade lets a press through to what lies under it, and an old webview has no shade at all.
+ * A finger that lands outside an open panel or menu only closes it: cancelling the touch as it starts
+ * stops the click, the long press and the scroll that would follow.
+ */
+let shut: HTMLElement | null = null;
+addEventListener('touchstart', e => {
+  const popup = document.querySelector<HTMLElement>('.menu') ?? openPopover();
+  if (!popup) return;
+  const dialog = (e.target as Element).closest('dialog');
+  if (dialog && !dialog.contains(popup)) return; // a window that opened over the panel
+  const box = popup.getBoundingClientRect(), { clientX: x, clientY: y } = e.changedTouches[0]!;
+  if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return;
+  e.preventDefault();
+  shut = popup;
+}, { capture: true, passive: false });
+addEventListener('touchcancel', () => { shut = null; }, true);
+addEventListener('touchend', () => {
+  if (!shut) return;
+  if (shut.matches('.menu')) closeMenu();
+  else if (!popovers) delete html.dataset.panel;
+  else if (shut.matches(':popover-open')) shut.hidePopover();
+  shut = null;
+  guardBack();
+}, true);
 // Windows and sheets open and close without a redraw.
 new MutationObserver(guardBack).observe(document.body, { childList: true });
 document.addEventListener('toggle', guardBack, true);

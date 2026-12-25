@@ -33,13 +33,12 @@ export function dashboardView(): HTMLElement {
 
 function recentGames(): HTMLElement {
   const played = ui.state!.games.filter(g => g.lastPlayedAt).sort((a, b) => b.lastPlayedAt! - a.lastPlayedAt!);
-  const list = (played.length ? played : [...ui.state!.games].sort((a, b) => b.createdAt - a.createdAt)).slice(0, 6);
+  const list = (played.length ? played : [...ui.state!.games].sort((a, b) => b.createdAt - a.createdAt)).slice(0, 7);
   const [first, ...rest] = list;
   const label = t(played.length ? 'dash.recent' : 'dash.added');
   const live = (g: GameView) => ui.state!.timer?.gameId === g.id;
   return h('section', { class: 'recent', 'aria-label': label },
     h('button', { type: 'button', class: 'feature', 'data-k': `last-${first.id}`, title: first.title, onclick: () => openGame(first.id), oncontextmenu: gameMenu(first) },
-      cover(first),
       h('span', { class: 'feature-stage' },
         art(first),
         h('span', { class: 'plate' },

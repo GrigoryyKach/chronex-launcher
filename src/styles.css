@@ -151,14 +151,14 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 /* recent games: the latest one wide, the rest as covers */
 .recent { --h: 168px; display: flex; gap: var(--space-3); height: var(--h); }
 .feature, .recent-item { padding: 0; border: 0; background: transparent; color: var(--ink); font-family: var(--font-body); cursor: pointer; border-radius: var(--radius); }
-.feature { flex: 1; min-width: 0; display: flex; gap: var(--space-2); text-align: left; }
-.feature > .cover, .recent-item { width: calc(var(--h) * 2 / 3); height: var(--h); flex: none; }
+.feature { flex: 1; min-width: 0; display: flex; text-align: left; }
+.recent-item { width: calc(var(--h) * 2 / 3); height: var(--h); flex: none; }
 .feature-stage { position: relative; flex: 1; min-width: 0; border-radius: var(--radius-s); overflow: hidden; display: flex; align-items: flex-end; }
 .plate { position: relative; display: flex; flex-direction: column; gap: 2px; max-width: calc(100% - var(--space-4)); margin: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--plate); }
 .plate-title { font: 600 var(--text-xl)/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plate-note { font-size: var(--text-s); color: var(--ink-2); }
 .plate-note.live { color: var(--time-ink); }
-.feature:hover .art img, .feature:hover .cover, .recent-item:hover .cover { filter: brightness(1.15); }
+.feature:hover .art img, .recent-item:hover .cover { filter: brightness(1.15); }
 .feature:hover .art img.dim { filter: brightness(0.65); }
 .feature:active, .recent-item:active { transform: translateY(1px); }
 

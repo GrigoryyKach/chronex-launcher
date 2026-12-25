@@ -52,7 +52,7 @@ function recentGames(): HTMLElement {
   const live = (g: GameView) => ui.state!.timer?.gameId === g.id;
   return h('section', { class: 'ph-recent', 'aria-label': label },
     h('h2', {}, label),
-    h('ul', { 'data-scroll': 'recent' }, ...list.map(g => h('li', { 'data-k': `recent-li-${g.id}`, oncontextmenu: gameMenu(g) },
+    h('ul', { 'data-scroll': 'recent' }, ...list.map(g => h('li', { class: played[0] === g ? 'latest' : '', 'data-k': `recent-li-${g.id}`, oncontextmenu: gameMenu(g) },
       h('button', { type: 'button', class: 'card-open', 'data-k': `last-${g.id}`, onclick: () => openGame(g.id) },
         cover(g, true),
         h('span', { class: 'card-title' }, g.title),

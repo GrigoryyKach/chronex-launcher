@@ -63,9 +63,10 @@
 .phone .ph-home .sync.error { color: var(--dropped); }
 .ph-recent h2 { margin-bottom: var(--space-3); }
 /* runs to the screen's edges, so it is plain that it goes on */
-.ph-recent ul { display: flex; gap: var(--space-3); margin: 0 calc(-1 * var(--side)); padding: 0 var(--side) 2px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--side); }
+.ph-recent ul { display: flex; gap: var(--space-3); margin: -3px calc(-1 * var(--side)) 0; padding: 3px var(--side) 3px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--side); }
 .ph-recent li { flex: none; width: 34%; max-width: 160px; min-width: 112px; scroll-snap-align: start; }
-.ph-recent li:first-child { width: 46%; max-width: 210px; }
+/* the latest one; the padding above keeps the scroller from cutting the ring */
+.ph-recent li.latest .cover { box-shadow: 0 0 0 3px var(--action); }
 .ph-progress { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .phone .ph-progress > .ph-card { display: flex; flex: auto; align-items: center; justify-content: flex-start; gap: var(--space-3); width: auto; height: auto; min-height: 76px; padding: var(--space-3); border: 1px solid var(--line-hi); border-radius: var(--radius-l); background: var(--panel); }
 .ph-card-label { color: var(--ink-2); font: var(--text-s) var(--font-body); }
@@ -87,6 +88,7 @@
 .phone .streak-panel, .phone .level-panel { position: fixed; inset: auto 0 0 0; top: auto; width: 100%; max-width: 640px; max-height: 88%; margin: 0 auto; padding: var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
 .phone .streak-panel::backdrop, .phone .level-panel::backdrop { background: var(--scrim); }
 .phone .calendar td > span { min-height: 36px; }
+.phone .otd-tag .ico svg { width: 14px; height: 14px; }
 
 /* the library */
 .ph-bar { flex: none; width: 100%; max-width: 900px; margin: 0 auto; }
@@ -381,7 +383,7 @@
 
 /* see main.ts: webviews without popover */
 .no-popover :is(.level-panel, .streak-panel) { display: none; }
-.no-popover[data-panel='level-panel'] .level-panel, .no-popover[data-panel='streak-panel'] .streak-panel { display: block; }
+.no-popover[data-panel='level-panel'] .level-panel, .no-popover[data-panel='streak-panel'] .streak-panel { display: block; box-shadow: 0 0 0 100vmax var(--scrim); }
 
 /* Webviews before 120 know neither `mask` with `exclude`: the card's rim would cover the cover. */
 .phone .card-front::after { -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }

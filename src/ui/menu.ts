@@ -76,7 +76,11 @@ export function asContextMenu(on: HTMLElement): void {
   on.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + Math.min(r.width / 2, 24), clientY: r.top + Math.min(r.height / 2, 24) }));
 }
 
-const outside = (e: Event) => { if (menu && !menu.contains(e.target as Node)) closeMenu(); };
+const outside = (e: Event) => {
+  // The phone closes its sheet itself, and keeps the press from what lies under the shade.
+  if ((e as PointerEvent).pointerType === 'touch' && document.documentElement.classList.contains('phone')) return;
+  if (menu && !menu.contains(e.target as Node)) closeMenu();
+};
 addEventListener('pointerdown', outside, true);
 addEventListener('scroll', outside, true);
 addEventListener('wheel', outside, { capture: true, passive: true });
