@@ -1,5 +1,34 @@
 // The phone's own words. Everything it shares with the window comes from ../i18n.ts.
-import { lang, type Lang } from '../i18n.ts';
+import { lang, reword, type Lang } from '../i18n.ts';
+
+reword('en', {
+    'set.clear': 'Delete library from this phone', 'clear.title': 'Delete the library from this phone?', 'clear.drive': 'The copy on Google Drive stays. The app signs out of Google.',
+    'clear.done': 'The library is deleted from this phone.', 'sync.local': 'This phone only',
+    'missing.title.one': 'The site’s copy is missing {n} entry from this phone',
+    'missing.title.other': 'The site’s copy is missing {n} entries from this phone',
+    'syncerr.gone': 'The copy is no longer on Drive. “Sync now” uploads the library from this phone there.', 'load.error': 'The app could not read its data.',
+    'notice.sync_failed': 'Sync failed. Your sessions are kept on this phone.', 'err.newer': 'This file comes from a newer Chronex. Update the app.', 'syncerr.newer': 'This file comes from a newer Chronex. Update the app.',
+  });
+reword('ru', {
+    'set.clear': 'Удалить библиотеку с этого телефона', 'clear.title': 'Удалить библиотеку с этого телефона?', 'clear.drive': 'Копия на Google Диске останется. Приложение выйдет из Google.',
+    'clear.done': 'Библиотека удалена с этого телефона.', 'sync.local': 'Только этот телефон',
+    'missing.title.one': 'В копии сайта нет {n} записи с этого телефона',
+    'missing.title.few': 'В копии сайта нет {n} записей с этого телефона',
+    'missing.title.many': 'В копии сайта нет {n} записей с этого телефона',
+    'missing.title.other': 'В копии сайта нет {n} записи с этого телефона',
+    'syncerr.gone': 'Копии на Диске больше нет. «Синхронизировать» загрузит туда библиотеку с телефона.', 'load.error': 'Приложение не смогло прочитать свои данные.',
+    'notice.sync_failed': 'Синхронизация не удалась. Сессии сохранены на этом телефоне.', 'err.newer': 'Файл создан более новым Chronex. Обновите приложение.', 'syncerr.newer': 'Файл на Диске создан более новым Chronex. Обновите приложение.',
+  });
+reword('uk', {
+    'set.clear': 'Видалити бібліотеку з цього телефону', 'clear.title': 'Видалити бібліотеку з цього телефону?', 'clear.drive': 'Копія на Google Диску залишиться. Застосунок вийде з Google.',
+    'clear.done': 'Бібліотеку видалено з цього телефону.', 'sync.local': 'Лише цей телефон',
+    'missing.title.one': 'У копії сайту бракує {n} запису з цього телефону',
+    'missing.title.few': 'У копії сайту бракує {n} записів з цього телефону',
+    'missing.title.many': 'У копії сайту бракує {n} записів з цього телефону',
+    'missing.title.other': 'У копії сайту бракує {n} запису з цього телефону',
+    'syncerr.gone': 'Копії на Диску більше немає. «Синхронізувати» завантажить туди бібліотеку з телефону.', 'load.error': 'Застосунок не зміг прочитати свої дані.',
+    'notice.sync_failed': 'Синхронізація не вдалася. Сесії збережено на цьому телефоні.', 'err.newer': 'Файл створено новішим Chronex. Оновіть застосунок.', 'syncerr.newer': 'Файл на Диску створено новішим Chronex. Оновіть застосунок.',
+  });
 
 const en = {
   filters: 'Filters', filtersOn: 'Filters: {n}', showGames: 'Show games: {n}', apply: 'Done', reset: 'Reset', sortBy: 'Sorting',

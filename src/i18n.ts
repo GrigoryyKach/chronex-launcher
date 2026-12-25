@@ -1170,6 +1170,9 @@ const uk: Dict = {
 const dicts: Record<Lang, Dict> = { en, ru, uk };
 export let lang: Lang = 'en';
 
+/** The phone says "phone" where the window says "computer" or "launcher". */
+export const reword = (of: Lang, words: Partial<Dict>) => void Object.assign(dicts[of], words);
+
 export function setLang(next: Lang): void {
   lang = dicts[next] ? next : 'en';
   document.documentElement.lang = lang;
