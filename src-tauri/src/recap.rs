@@ -386,7 +386,7 @@ pub async fn cover_data(url: &str) -> Option<String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return None;
     }
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(8)).build().ok()?;
+    let http = crate::sync::builder().timeout(Duration::from_secs(8)).build().ok()?;
     let mut answer = http.get(url).send().await.ok()?.error_for_status().ok()?;
     let kind = answer.headers().get(reqwest::header::CONTENT_TYPE)?.to_str().ok()?.split(';').next()?.trim().to_ascii_lowercase();
     if !["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].contains(&kind.as_str()) {

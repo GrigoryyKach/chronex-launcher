@@ -5,8 +5,18 @@ use serde::Serialize;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+/// Android has no config folder of the user: the app says where its own is.
+static APP_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub fn set_data_dir(dir: PathBuf) {
+    let _ = APP_DIR.set(dir);
+}
+
 /// `CHRONEX_LAUNCHER_DATA_DIR`, else `%APPDATA%\ChronexLauncher` / `~/.config/ChronexLauncher`.
 pub fn data_dir() -> PathBuf {
+    if let Some(dir) = APP_DIR.get() {
+        return dir.clone();
+    }
     match std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
         None => dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("ChronexLauncher"),

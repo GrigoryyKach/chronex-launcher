@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "app": "node scripts/app.mjs",
+    "android": "node scripts/android.mjs",
     "site": "node site/build.mjs --serve",
     "tauri": "tauri",
     "test:ui": "node --experimental-strip-types --test tests/days.test.ts tests/pages.test.ts tests/roll.test.ts tests/finish.test.ts tests/achievements.test.ts tests/themes.test.ts tests/steam.test.ts tests/recap.test.ts tests/filters.test.ts tests/scan.test.ts tests/closest.test.ts"

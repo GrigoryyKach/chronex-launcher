@@ -8,6 +8,10 @@ fn main() {
 /// Bakes the Google OAuth keys into the build: from the environment, else from `.env.local` in the project root.
 /// Nothing is printed. Without the keys the build still works and reports `configured: false`.
 fn google_keys() {
+    // The phone signs in through Google Play services: no key or secret goes into an APK.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        return;
+    }
     println!("cargo:rerun-if-changed=../.env.local");
     let file = std::fs::read_to_string("../.env.local").unwrap_or_default();
     for name in ["GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET"] {

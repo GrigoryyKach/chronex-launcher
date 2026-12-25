@@ -5,4 +5,8 @@ target/
 !.env.example
 release/
 .hallmark/
-src-tauri/gen/
+src-tauri/gen/*
+!src-tauri/gen/android/
+# Signing keys of a release are the user's own.
+*.jks
+*.keystore

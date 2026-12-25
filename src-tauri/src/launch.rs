@@ -111,7 +111,9 @@ pub fn read_lnk(file: &Path) -> Option<(String, String)> {
 pub fn open(what: &str) -> Result<(), &'static str> {
     #[cfg(windows)]
     return win::execute(what.as_ref(), None);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    return crate::phone::open_url(what);
+    #[cfg(not(any(windows, target_os = "android")))]
     spawn(Path::new("xdg-open"), &[what], None)
 }
 

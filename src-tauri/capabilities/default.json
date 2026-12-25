@@ -3,6 +3,7 @@
   "identifier": "default",
   "description": "Main window: its own window buttons and events; everything else goes through the app's commands",
   "windows": ["main"],
+  "platforms": ["windows", "linux", "macOS"],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",

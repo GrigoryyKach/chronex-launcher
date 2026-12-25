@@ -8,7 +8,9 @@
 //! - `scan`    - finding games in the user's folders;
 //! - `update`  - a newer release on GitHub: checked, downloaded, installed;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
-//! - `shell`   - commands, window and tray.
+//! - `shell`   - commands, window and tray;
+//! - `phone`, `phone_auth`, `update_android` - what Android has instead: the bridge to the Kotlin plugin
+//!   (sign-in, files, the timer's notification), Google sign-in and the check for a new release.
 //!
 //! Errors returned to the page are codes; the page translates them.
 
@@ -23,7 +25,11 @@ pub mod igdb;
 pub mod launch;
 pub mod level;
 pub mod library;
+#[cfg(target_os = "android")]
+mod phone;
+pub mod phone_auth;
 pub mod procs;
+pub mod release;
 pub mod recap;
 pub mod scan;
 pub mod secret;
@@ -31,7 +37,13 @@ mod shell;
 pub mod stats;
 pub mod steam;
 pub mod sync;
+#[cfg_attr(target_os = "android", path = "update_android.rs")]
 mod update;
 pub mod watch;
 
-pub use shell::run;
+pub use shell::run as start;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    start();
+}

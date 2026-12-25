@@ -1549,3 +1549,26 @@ fn a_settings_file_without_the_switch_has_auto_backup_on() {
     let engine = common::engine(tmp.path(), &Fake::at(NOW));
     assert!(engine.settings.auto_backup && engine.settings.language == "ru");
 }
+
+/// The phone: the timer is stopped by its notification while the app is closed (a new engine on the same
+/// folder), the site changes the file meanwhile, and the next start sends the one into the other.
+#[test]
+fn a_session_stopped_with_the_app_closed_joins_what_changed_elsewhere() {
+    let rig = Rig::new(Some(site_file()));
+    rig.sync().unwrap();
+    rig.engine().start_timer("g1").unwrap();
+    let started = rig.engine().timer().unwrap().started_at;
+    rig.fake.advance(HOUR);
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake); // killed, then woken by "Stop"
+    assert_eq!(rig.engine().timer().unwrap().started_at, started);
+    rig.engine().stop_timer().unwrap().unwrap();
+    *rig.engine() = common::engine(rig.tmp.path(), &rig.fake); // opened again
+    let mut theirs = site_file();
+    theirs["blocklist"] = json!(["x", "y"]);
+    rig.cloud().write(theirs.to_string());
+    rig.sync().unwrap();
+    let out = rig.cloud().json();
+    assert_eq!(out["blocklist"], json!(["x", "y"]));
+    assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
+    assert_eq!(out["sessions"][1]["durationDecimal"].as_f64(), Some(1.0));
+}

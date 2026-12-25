@@ -1,41 +1,71 @@
 //! The Tauri side: commands of the page, the window, the tray, notifications and the once-a-second loop.
+//! The phone has no tray, one window and nothing to launch; what it has instead is in `phone`.
 //! Rule: the engine is never locked while a window or menu function is called (they go to the main thread,
 //! which may itself be waiting for the engine).
 
-use crate::auth::{Account, Auth, Endpoints, TokenError};
+#[cfg(desktop)]
+use crate::auth::Auth;
+use crate::auth::{Account, Endpoints, TokenError};
+#[cfg(desktop)]
 use crate::autostart;
+#[cfg(mobile)]
+use crate::phone;
+#[cfg(mobile)]
+use crate::phone_auth::PhoneAuth as Auth;
 use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
-use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, Picked, Scan, SessionView, Settings, TimerView};
+use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, SessionView, Settings, TimerView};
+#[cfg(desktop)]
+use crate::engine::{Picked, Scan};
 use crate::recap::{self, GameStats, Recap, RecapYear};
 use crate::stats::{Dashboard, GameHours, StreakDay};
 use crate::folder::Env;
 use crate::sync::{self, Drive, SyncError};
+#[cfg(desktop)]
 use crate::igdb::{Igdb, IgdbAccount, Times};
+#[cfg(desktop)]
 use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamReview};
 use crate::update::{self, UpdateView};
 use crate::{launch, watch};
-use serde::{Deserialize, Serialize};
+#[cfg(desktop)]
+use serde::Deserialize;
+use serde::Serialize;
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+#[cfg(desktop)]
+use std::sync::Arc;
+use std::sync::Mutex;
 use std::time::Duration;
+#[cfg(desktop)]
 use tauri::window::Color;
+#[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+#[cfg(desktop)]
+use tauri::{WebviewWindow, WindowEvent};
+#[cfg(desktop)]
 use tauri_plugin_notification::NotificationExt;
 
 const SITE_URL: &str = "https://mychronex.vercel.app";
 const SUPPORT_URL: &str = "https://donatello.to/MicsGame";
 /// Where the site sends for the Steam ID and the Web API key.
+#[cfg(desktop)]
 const STEAM_ID_URL: &str = "https://steamid.xyz/";
+#[cfg(desktop)]
 const STEAM_KEY_URL: &str = "https://steamcommunity.com/dev/apikey";
+#[cfg(desktop)]
 const IGDB_KEYS_URL: &str = "https://dev.twitch.tv/console/apps";
 const IGDB_SEARCH_URL: &str = "https://www.igdb.com/search";
 const SYNC_AFTER_CHANGE_MS: i64 = 5_000;
+#[cfg(desktop)]
 const SYNC_ON_FOCUS_MS: i64 = 5 * 60_000;
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
+/// The phone comes back to the front often; the site may have written meanwhile.
+#[cfg(mobile)]
+const SYNC_ON_RETURN_MS: i64 = 30_000;
 /// The network may come up a while after sign-in.
 const OFFLINE_RETRY_MS: i64 = 30_000;
 const OFFLINE_RETRIES: u32 = 10;
@@ -55,26 +85,35 @@ struct SyncStatus {
 pub(crate) struct App {
     /// A newer version, if one was found.
     pub(crate) update: update::Updates,
-    engine: Mutex<Engine>,
+    pub(crate) engine: Mutex<Engine>,
     auth: Auth,
     drive: Drive,
+    #[cfg(desktop)]
     steam: Steam,
+    #[cfg(desktop)]
     igdb: Igdb,
+    #[cfg(desktop)]
     beat: Mutex<Search>,
+    #[cfg(desktop)]
     /// The stop flag of the search of the folders that is running.
     scan: Mutex<Option<Arc<AtomicBool>>>,
+    #[cfg(desktop)]
     /// Held while Steam is asked: one question at a time.
     steam_lock: tokio::sync::Mutex<()>,
     /// The last backup file saved, for "show in folder".
+    #[cfg(desktop)]
     saved_backup: Mutex<Option<std::path::PathBuf>>,
     sync_lock: tokio::sync::Mutex<()>,
     status: Mutex<SyncStatus>,
+    #[cfg(desktop)]
     /// The window was put away for a game: bring it back when the game closes.
     put_away: AtomicBool,
+    #[cfg(desktop)]
     /// The window was closed with "close to tray" off while a game was watched: exit after it.
     quit_after_game: AtomicBool,
     /// Notices that happened while there was no page to show them.
     queued: Mutex<Vec<Notice>>,
+    #[cfg(desktop)]
     /// Menu of the tray as it is built now, and its "running game" line.
     tray: Mutex<(String, Option<MenuItem<tauri::Wry>>)>,
 }
@@ -93,6 +132,7 @@ struct SyncView {
     missing: Vec<Missing>,
 }
 
+#[cfg(desktop)]
 /// The search of times to beat in the background.
 #[derive(Default)]
 struct Search {
@@ -165,7 +205,7 @@ fn state_view(handle: &AppHandle) -> StateView {
         update,
         updated_from: None,
         version: env!("CARGO_PKG_VERSION"),
-        platform: if cfg!(windows) { "windows" } else { "linux" },
+        platform: if cfg!(windows) { "windows" } else if cfg!(target_os = "android") { "android" } else { "linux" },
         games: engine.games(&merged, &Env::system()),
         level: engine.level(&merged),
         achievements: engine.achievement_summary(&merged),
@@ -181,8 +221,15 @@ fn state_view(handle: &AppHandle) -> StateView {
             error: status.error.filter(|_| phase == "error" || phase == "offline"),
             missing: engine.missing(),
         },
+        #[cfg(desktop)]
         settings: Settings { autostart: autostart::enabled(), ..engine.settings.clone() },
+        #[cfg(mobile)]
+        settings: engine.settings.clone(),
         ask_note: engine.ask_note.clone(),
+        // No keys on the phone: the times in the file are shown, none are looked for.
+        #[cfg(mobile)]
+        beat: BeatView { ready: false, busy: false, done: 0, total: 0, found: 0, error: None },
+        #[cfg(desktop)]
         beat: {
             let search = app.beat.lock().unwrap();
             BeatView { ready: app.igdb.ready(), busy: search.busy, done: search.done, total: search.total, found: search.found, error: search.error }
@@ -191,8 +238,9 @@ fn state_view(handle: &AppHandle) -> StateView {
 }
 
 /// Tells the page and the tray that something changed, and looks for new games without times to beat.
-fn changed(handle: &AppHandle) {
+pub(crate) fn changed(handle: &AppHandle) {
     refresh(handle);
+    #[cfg(desktop)]
     search_times(handle, false);
 }
 
@@ -206,11 +254,15 @@ pub(crate) fn refresh(handle: &AppHandle) {
         let merged = engine.merged();
         engine.achievements(&merged);
     }
+    #[cfg(desktop)]
     update_tray(handle);
+    #[cfg(mobile)]
+    phone::show_timer(handle);
 }
 
 // ───────────────────────── texts of the tray and of system notifications ─────────────────────────
 
+#[cfg(desktop)]
 struct Texts {
     stop: &'static str,
     open: &'static str,
@@ -224,6 +276,7 @@ struct Texts {
     minute: &'static str,
 }
 
+#[cfg(desktop)]
 fn texts(language: &str) -> Texts {
     match language {
         "ru" => Texts {
@@ -265,6 +318,7 @@ fn texts(language: &str) -> Texts {
     }
 }
 
+#[cfg(desktop)]
 fn duration_text(minutes: i64, t: &Texts) -> String {
     match minutes / 60 {
         0 => format!("{minutes} {}", t.minute),
@@ -272,8 +326,8 @@ fn duration_text(minutes: i64, t: &Texts) -> String {
     }
 }
 
-/// Shows a notice in the page; without a window as a system notification, and in the page when it is back.
-fn notify(handle: &AppHandle, notice: Notice) {
+#[cfg(desktop)]
+fn system_notice(handle: &AppHandle, notice: &Notice) {
     let app = handle.state::<App>();
     let visible = handle.get_webview_window("main").is_some_and(|w| !w.is_minimized().unwrap_or(false));
     if !visible {
@@ -294,15 +348,23 @@ fn notify(handle: &AppHandle, notice: Notice) {
             let _ = handle.notification().builder().title("Chronex Launcher").body(body).show();
         }
     }
+}
+
+/// Shows a notice in the page; without a window as a system notification, and in the page when it is back.
+pub(crate) fn notify(handle: &AppHandle, notice: Notice) {
+    // On the phone the timer has a notification of its own; the rest is told in the page.
+    #[cfg(desktop)]
+    system_notice(handle, &notice);
     if handle.get_webview_window("main").is_some() {
         let _ = handle.emit("notice", notice);
     } else {
-        app.queued.lock().unwrap().push(notice);
+        handle.state::<App>().queued.lock().unwrap().push(notice);
     }
 }
 
 // ───────────────────────── window ─────────────────────────
 
+#[cfg(desktop)]
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Bounds {
@@ -313,10 +375,12 @@ struct Bounds {
     maximized: bool,
 }
 
+#[cfg(desktop)]
 fn bounds_file() -> std::path::PathBuf {
     data::data_dir().join("window.json")
 }
 
+#[cfg(desktop)]
 fn save_bounds(window: &WebviewWindow) {
     if window.is_minimized().unwrap_or(true) {
         return;
@@ -341,17 +405,9 @@ fn game_page(id: &str) -> String {
     format!("index.html#game?game={id}")
 }
 
-/// Creates the window (it is destroyed, not hidden, so that nothing of the web view stays in memory),
-/// on the page of `game` if one is given.
-/// Not to be called on the main thread: creating a window there deadlocks on Windows.
-fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
-    update::check_if_stale(handle);
-    let Some(mut config) = handle.config().app.windows.first().cloned() else { return };
-    if let Some(game) = game {
-        config.url = WebviewUrl::App(game_page(game).into());
-    }
-    let Ok(mut builder) = WebviewWindowBuilder::from_config(handle, &config) else { return };
-    builder = builder.focused(focus);
+#[cfg(desktop)]
+fn placed<'a>(handle: &AppHandle, builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, focus: bool) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let mut builder = builder.focused(focus);
     if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
         builder = builder.data_directory(data::data_dir().join("webview"));
         builder = builder.focused(false); // a test run never takes the keyboard from the person at the screen
@@ -370,16 +426,42 @@ fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
         }
         builder = builder.maximized(b.maximized);
     }
+    builder
+}
+
+/// Creates the window (it is destroyed, not hidden, so that nothing of the web view stays in memory),
+/// on the page of `game` if one is given.
+/// Not to be called on the main thread: creating a window there deadlocks on Windows.
+fn create_window(handle: &AppHandle, focus: bool, game: Option<&str>) {
+    update::check_if_stale(handle);
+    let Some(mut config) = handle.config().app.windows.first().cloned() else { return };
+    if let Some(game) = game {
+        config.url = WebviewUrl::App(game_page(game).into());
+    }
+    let Ok(mut builder) = WebviewWindowBuilder::from_config(handle, &config) else { return };
+    #[cfg(desktop)]
+    {
+        builder = placed(handle, builder, focus);
+    }
+    #[cfg(mobile)]
+    let _ = focus;
     let settings = handle.state::<App>().engine.lock().unwrap().settings.clone();
     let (theme, [r, g, b]) = (settings.theme.clone(), settings.background());
     // The colours of the theme from the first paint on; `theme` is one of the known names.
-    builder = builder.background_color(Color(r, g, b, 255)).initialization_script(format!(
+    #[cfg(desktop)]
+    {
+        builder = builder.background_color(Color(r, g, b, 255));
+    }
+    #[cfg(mobile)]
+    phone::set_background([r, g, b]);
+    builder = builder.initialization_script(format!(
         "(()=>{{const set=()=>document.documentElement&&(document.documentElement.dataset.theme='{theme}',true);\
          if(!set())new MutationObserver((_,o)=>set()&&o.disconnect()).observe(document,{{childList:true}})}})()"
     ));
     let _ = builder.build(); // an error: the window is already there
 }
 
+#[cfg(desktop)]
 fn open_window(handle: &AppHandle) {
     let handle = handle.clone();
     std::thread::spawn(move || match handle.get_webview_window("main") {
@@ -393,6 +475,7 @@ fn open_window(handle: &AppHandle) {
     });
 }
 
+#[cfg(desktop)]
 /// Back after the game, without taking the focus from whatever is in front now.
 fn bring_back(handle: &AppHandle, game: Option<&str>) {
     match handle.get_webview_window("main") {
@@ -410,6 +493,7 @@ fn bring_back(handle: &AppHandle, game: Option<&str>) {
     }
 }
 
+#[cfg(desktop)]
 fn put_away(handle: &AppHandle) {
     let app = handle.state::<App>();
     app.put_away.store(false, Ordering::SeqCst); // only what is put away now is brought back
@@ -438,6 +522,7 @@ fn put_away(handle: &AppHandle) {
     app.put_away.store(true, Ordering::SeqCst);
 }
 
+#[cfg(desktop)]
 /// What must be on disk before the program ends.
 pub(crate) fn before_exit(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
@@ -447,11 +532,13 @@ pub(crate) fn before_exit(handle: &AppHandle) {
     handle.state::<App>().engine.lock().unwrap().watcher.save();
 }
 
+#[cfg(desktop)]
 fn quit(handle: &AppHandle) {
     before_exit(handle);
     handle.exit(0);
 }
 
+#[cfg(desktop)]
 /// A game or a timer is on: not the time to close the launcher for an update.
 pub(crate) fn playing(handle: &AppHandle) -> bool {
     let app = handle.state::<App>();
@@ -459,6 +546,7 @@ pub(crate) fn playing(handle: &AppHandle) -> bool {
     engine.watcher.timer.is_some() || engine.watcher.lingering()
 }
 
+#[cfg(desktop)]
 pub(crate) fn restore_tray(handle: &AppHandle) {
     if handle.tray_by_id("main").is_none() {
         handle.state::<App>().tray.lock().unwrap().0.clear(); // the menu is built anew
@@ -468,6 +556,7 @@ pub(crate) fn restore_tray(handle: &AppHandle) {
 
 // ───────────────────────── tray ─────────────────────────
 
+#[cfg(desktop)]
 fn update_tray(handle: &AppHandle) {
     let app = handle.state::<App>();
     let (language, timer) = {
@@ -510,6 +599,7 @@ fn update_tray(handle: &AppHandle) {
     let _ = tray.set_tooltip(Some(line.as_deref().unwrap_or("Chronex Launcher")));
 }
 
+#[cfg(desktop)]
 /// The picture drawn for the size the tray shows: a large one scaled down is blurred.
 fn tray_icon() -> tauri::image::Image<'static> {
     #[cfg(windows)]
@@ -527,6 +617,7 @@ fn tray_icon() -> tauri::image::Image<'static> {
     }
 }
 
+#[cfg(desktop)]
 fn build_tray(handle: &AppHandle) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id("main")
         .show_menu_on_left_click(false)
@@ -647,10 +738,13 @@ fn spawn_sync(handle: &AppHandle) {
 
 // ───────────────────────── time to beat ─────────────────────────
 
+#[cfg(desktop)]
 /// How many games are asked about before the progress is shown and kept.
 const BEAT_BATCH: usize = 50;
+#[cfg(desktop)]
 const BEAT_RETRY_MS: i64 = 10 * 60_000;
 
+#[cfg(desktop)]
 /// Searches in the background, unless one does already. `asked`: the user wants every game without data.
 fn search_times(handle: &AppHandle, asked: bool) {
     let app = handle.state::<App>();
@@ -732,11 +826,13 @@ fn search_times(handle: &AppHandle, asked: bool) {
     });
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn igdb_account(app: State<'_, App>) -> CmdResult<IgdbAccount> {
     Ok(app.igdb.account().await)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn igdb_save(handle: AppHandle, app: State<'_, App>, client_id: String, secret: Option<String>) -> CmdResult {
     app.igdb.save(&client_id, secret.as_deref()).await?;
@@ -748,6 +844,7 @@ async fn igdb_save(handle: AppHandle, app: State<'_, App>, client_id: String, se
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn igdb_forget(handle: AppHandle, app: State<'_, App>) -> CmdResult {
     app.igdb.forget().await;
@@ -756,6 +853,7 @@ async fn igdb_forget(handle: AppHandle, app: State<'_, App>) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 /// One game, asked again by the user.
 #[tauri::command]
 async fn beat_find(handle: AppHandle, app: State<'_, App>, game_id: String) -> CmdResult {
@@ -768,6 +866,7 @@ async fn beat_find(handle: AppHandle, app: State<'_, App>, game_id: String) -> C
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn beat_find_all(handle: AppHandle) -> CmdResult {
     search_times(&handle, true);
@@ -775,6 +874,7 @@ async fn beat_find_all(handle: AppHandle) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn beat_stop(handle: AppHandle, app: State<'_, App>) -> CmdResult {
     app.beat.lock().unwrap().stopped = true;
@@ -782,11 +882,13 @@ async fn beat_stop(handle: AppHandle, app: State<'_, App>) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn beat_search(app: State<'_, App>, query: String) -> CmdResult<Vec<Times>> {
     app.igdb.search(&query).await
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn beat_choose(handle: AppHandle, app: State<'_, App>, game_id: String, igdb_id: Option<u64>) -> CmdResult {
     let times = match igdb_id {
@@ -801,6 +903,7 @@ async fn beat_choose(handle: AppHandle, app: State<'_, App>, game_id: String, ig
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_igdb_help() -> CmdResult {
     launch::open(IGDB_KEYS_URL)
@@ -830,17 +933,21 @@ fn heartbeat(handle: AppHandle) {
             let after = key(engine.timer());
             (notices, before, after, engine.watcher.watching(), engine.watcher.lingering(), game)
         };
+        #[cfg(desktop)]
         let closed = before.is_some() && after.is_none();
+        #[cfg(desktop)]
         let lost = notices.iter().any(|n| n.code == "not_detected");
         let had_news = !notices.is_empty();
         // Before a window is made again: a page that is still loading would miss the notice.
         for notice in notices {
             notify(&handle, notice);
         }
+        #[cfg(desktop)]
         if closed && app.put_away.swap(false, Ordering::SeqCst) && !app.quit_after_game.load(Ordering::SeqCst) {
             bring_back(&handle, game.as_deref());
         }
         // Not found: the timer goes on, so the user has to see it.
+        #[cfg(desktop)]
         if lost && (app.put_away.swap(false, Ordering::SeqCst) || app.quit_after_game.swap(false, Ordering::SeqCst)) {
             bring_back(&handle, game.as_deref());
         }
@@ -849,8 +956,12 @@ fn heartbeat(handle: AppHandle) {
         if had_news || new_day || before != after {
             changed(&handle);
         } else if after.is_some() {
+            #[cfg(desktop)]
             update_tray(&handle);
         }
+        #[cfg(mobile)]
+        let _ = (watching, lingering, game);
+        #[cfg(desktop)]
         if app.quit_after_game.load(Ordering::SeqCst) && !watching && !lingering {
             app.quit_after_game.store(false, Ordering::SeqCst);
             if handle.get_webview_window("main").is_none() {
@@ -913,7 +1024,14 @@ async fn game_sessions(app: State<'_, App>, game_id: String) -> CmdResult<Vec<Se
     Ok(app.engine.lock().unwrap().game_sessions(&game_id))
 }
 
+/// The phone's own document picker; what was chosen arrives as a copy in the cache.
+#[cfg(mobile)]
+async fn choose(_: &AppHandle, _: &'static str, _: &'static [&'static str]) -> Option<std::path::PathBuf> {
+    tauri::async_runtime::spawn_blocking(phone::open_backup).await.ok().flatten()
+}
+
 /// The system dialog, away from the async workers.
+#[cfg(desktop)]
 async fn choose(handle: &AppHandle, name: &'static str, extensions: &'static [&'static str]) -> Option<std::path::PathBuf> {
     #[cfg(windows)]
     {
@@ -942,6 +1060,7 @@ async fn choose(handle: &AppHandle, name: &'static str, extensions: &'static [&'
     }
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn pick_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<Picked>> {
     let extensions: &[&str] = if cfg!(windows) { &crate::folder::WIN_EXTENSIONS } else { &[] };
@@ -949,6 +1068,7 @@ async fn pick_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<P
     app.engine.lock().unwrap().pick(path, &Env::system()).map(Some)
 }
 
+#[cfg(desktop)]
 /// The folder the user names in the system dialog. A test run may name it in `scan-pick.txt` of its data folder.
 async fn choose_folder(handle: &AppHandle) -> Option<std::path::PathBuf> {
     if std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").is_some() {
@@ -978,6 +1098,7 @@ async fn choose_folder(handle: &AppHandle) -> Option<std::path::PathBuf> {
     }
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn add_scan_folder(handle: AppHandle) -> CmdResult<bool> {
     let Some(path) = choose_folder(&handle).await else { return Ok(false) };
@@ -985,11 +1106,13 @@ async fn add_scan_folder(handle: AppHandle) -> CmdResult<bool> {
     Ok(true)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn remove_scan_folder(handle: AppHandle, path: String) -> CmdResult {
     with(&handle, |e| e.remove_scan_folder(&path))
 }
 
+#[cfg(desktop)]
 /// Looks through the folders on a thread of its own, without holding the engine; quitting does not wait for it.
 #[tauri::command]
 async fn scan(handle: AppHandle, app: State<'_, App>) -> CmdResult<Scan> {
@@ -1018,6 +1141,7 @@ async fn scan(handle: AppHandle, app: State<'_, App>) -> CmdResult<Scan> {
     Ok(app.engine.lock().unwrap().keep_scan(outcome, &Env::system()))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn stop_scan(app: State<'_, App>) -> CmdResult {
     if let Some(stop) = app.scan.lock().unwrap().as_ref() {
@@ -1026,16 +1150,19 @@ async fn stop_scan(app: State<'_, App>) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn bind_file(handle: AppHandle, game_id: String, token: String, via_steam: bool) -> CmdResult {
     with(&handle, |e| e.bind_file(&game_id, &token, via_steam))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn set_via_steam(handle: AppHandle, game_id: String, via_steam: bool) -> CmdResult {
     with(&handle, |e| e.set_via_steam(&game_id, via_steam))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn unbind_file(handle: AppHandle, game_id: String) -> CmdResult {
     with(&handle, |e| e.unbind_file(&game_id))
@@ -1137,6 +1264,7 @@ async fn level_seen(handle: AppHandle) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn play(handle: AppHandle, game_id: String) -> CmdResult {
     let plan = with(&handle, |e| e.prepare_play(&game_id, &Env::system()))?;
@@ -1153,6 +1281,7 @@ async fn play(handle: AppHandle, game_id: String) -> CmdResult {
 async fn start_timer(handle: AppHandle, game_id: String) -> CmdResult {
     with(&handle, |e| e.start_timer(&game_id))?;
     // A manual timer only minimizes the window, whatever the setting (`put_away` sees nothing is watched).
+    #[cfg(desktop)]
     put_away(&handle);
     Ok(())
 }
@@ -1186,12 +1315,15 @@ async fn import_file(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option
 
 #[tauri::command]
 async fn sign_in(handle: AppHandle, app: State<'_, App>) -> CmdResult {
+    #[cfg(desktop)]
     let account = app
         .auth
         .sign_in(|url| {
             let _ = launch::open(url);
         })
         .await?;
+    #[cfg(mobile)]
+    let account = app.auth.sign_in().await?;
     app.status.lock().unwrap().error = None;
     with(&handle, |e| e.use_account(&account.email)).map_err(|_| "failed")?;
     spawn_sync(&handle);
@@ -1241,6 +1373,7 @@ async fn set_settings(handle: AppHandle, settings: Settings) -> CmdResult {
         return Err("failed");
     }
     // The system first: if it refuses, nothing changes and the page is told what really is.
+    #[cfg(desktop)]
     if settings.autostart != autostart::enabled() && autostart::set(settings.autostart).is_err() {
         changed(&handle);
         return Err("autostart");
@@ -1248,9 +1381,12 @@ async fn set_settings(handle: AppHandle, settings: Settings) -> CmdResult {
     with(&handle, |e| e.set_settings(settings)).map_err(|_| "failed")?;
     let settings = handle.state::<App>().engine.lock().unwrap().settings.clone();
     let [r, g, b] = settings.background();
+    #[cfg(desktop)]
     if let Some(window) = handle.get_webview_window("main") {
         let _ = window.set_background_color(Some(Color(r, g, b, 255)));
     }
+    #[cfg(mobile)]
+    phone::set_background([r, g, b]);
     Ok(())
 }
 
@@ -1264,11 +1400,13 @@ async fn set_currency(handle: AppHandle, currency: String) -> CmdResult {
     with(&handle, |e| e.set_currency(&currency))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_account(app: State<'_, App>) -> CmdResult<SteamAccount> {
     Ok(app.steam.account().await)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_fetch(app: State<'_, App>, steam_id: String, key: Option<String>) -> CmdResult<SteamReview> {
     let _asking = app.steam_lock.try_lock().map_err(|_| "busy")?;
@@ -1276,11 +1414,13 @@ async fn steam_fetch(app: State<'_, App>, steam_id: String, key: Option<String>)
     Ok(app.engine.lock().unwrap().steam_review(games))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_import(handle: AppHandle, choices: Vec<SteamChoice>) -> CmdResult<Imported> {
     with(&handle, |e| e.steam_import(&choices))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_forget(app: State<'_, App>) -> CmdResult {
     let _asking = app.steam_lock.lock().await;
@@ -1289,40 +1429,71 @@ async fn steam_forget(app: State<'_, App>) -> CmdResult {
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn blocklist(app: State<'_, App>) -> CmdResult<Vec<Blocked>> {
     Ok(app.engine.lock().unwrap().blocklist())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_block(handle: AppHandle, appid: u64, name: String) -> CmdResult {
     with(&handle, |e| e.set_blocked(&[Blocked { appid, name }], true))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn steam_unblock(handle: AppHandle, appid: u64) -> CmdResult {
     with(&handle, |e| e.set_blocked(&[Blocked { appid, name: String::new() }], false))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn clear_blocklist(handle: AppHandle) -> CmdResult {
     with(&handle, Engine::clear_blocklist)
 }
 
 #[tauri::command]
+#[cfg_attr(mobile, allow(unused_variables))]
 async fn export_backup(app: State<'_, App>) -> CmdResult<String> {
     let path = app.engine.lock().unwrap().export_backup(&downloads()?).map_err(|_| "failed")?;
+    #[cfg(mobile)]
+    return phone::hand_over(path, phone::Hand::Document).await;
+    #[cfg(desktop)]
     Ok(saved(&app, path))
 }
 
 #[tauri::command]
+#[cfg_attr(mobile, allow(unused_variables))]
 async fn save_recap(app: State<'_, App>, year: i32, png: String) -> CmdResult<String> {
     let bytes = recap::png(&png).ok_or("failed")?;
     let path = write_new(&downloads()?, &format!("chronex-year-{year}"), "png", &bytes).map_err(|_| "failed")?;
+    #[cfg(mobile)]
+    return phone::hand_over(path, phone::Hand::Picture).await;
+    #[cfg(desktop)]
     Ok(saved(&app, path))
 }
 
+/// The picture of the year into the phone's share sheet.
+#[cfg(mobile)]
+#[tauri::command]
+async fn share_recap(year: i32, png: String) -> CmdResult {
+    let bytes = recap::png(&png).ok_or("failed")?;
+    let path = downloads()?.join(format!("chronex-year-{year}.png"));
+    data::write_atomic(&path, &bytes).map_err(|_| "failed")?;
+    phone::hand_over(path, phone::Hand::Share).await.map(|_| ())
+}
+
+/// On the phone: a folder of the cache, emptied each time; the file goes on from there.
+#[cfg(mobile)]
+fn downloads() -> CmdResult<std::path::PathBuf> {
+    let dir = data::data_dir().join("out");
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(dir)
+}
+
 /// The user's Downloads; a test copy keeps its files to itself.
+#[cfg(desktop)]
 fn downloads() -> CmdResult<std::path::PathBuf> {
     Ok(match std::env::var_os("CHRONEX_LAUNCHER_DATA_DIR").filter(|v| !v.is_empty()) {
         Some(_) => data::data_dir().join("downloads"),
@@ -1330,6 +1501,7 @@ fn downloads() -> CmdResult<std::path::PathBuf> {
     })
 }
 
+#[cfg(desktop)]
 /// Remembers the file for `reveal_backup` and returns its name.
 fn saved(app: &App, path: std::path::PathBuf) -> String {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1337,12 +1509,14 @@ fn saved(app: &App, path: std::path::PathBuf) -> String {
     name
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn reveal_backup(app: State<'_, App>) -> CmdResult {
     let path = app.saved_backup.lock().unwrap().clone().filter(|p| p.exists()).ok_or("missing")?;
     launch::reveal(&path)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_steam_help(which: String) -> CmdResult {
     launch::open(match which.as_str() {
@@ -1352,6 +1526,7 @@ async fn open_steam_help(which: String) -> CmdResult {
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn open_data_folder(app: State<'_, App>) -> CmdResult {
     let dir = app.engine.lock().unwrap().dir().to_string_lossy().into_owned();
@@ -1392,6 +1567,7 @@ async fn open_support() -> CmdResult {
 // ───────────────────────── start ─────────────────────────
 
 pub fn run() {
+    #[cfg(desktop)]
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, args, _| {
             // A second start at sign-in asks for nothing.
@@ -1403,60 +1579,187 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // For "Paste" in the launcher's own menu: the page may only read text (see capabilities).
         .plugin(tauri_plugin_clipboard_manager::init());
+    #[cfg(mobile)]
+    let builder = tauri::Builder::default().plugin(phone::plugin());
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(tauri_plugin_dialog::init());
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        let handle = window.app_handle();
+        match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                if let Some(w) = handle.get_webview_window("main") {
+                    save_bounds(&w);
+                }
+                let app = handle.state::<App>();
+                let (to_tray, watching) = {
+                    let engine = app.engine.lock().unwrap();
+                    (engine.settings.close_to_tray, engine.watcher.watching() || engine.watcher.lingering())
+                };
+                app.put_away.store(false, Ordering::SeqCst); // closed by the user: do not bring it back
+                if !to_tray {
+                    if watching {
+                        // Stay until the game closes, to record the session, then exit.
+                        app.quit_after_game.store(true, Ordering::SeqCst);
+                    } else {
+                        api.prevent_close();
+                        quit(handle);
+                    }
+                }
+            }
+            // WebView2 goes on calling a minimized window visible: the page would show (and sound) what
+            // nobody sees. Hiding the webview with it makes `document.hidden` true.
+            #[cfg(windows)]
+            WindowEvent::Resized(_) => {
+                if let Some(w) = handle.get_webview_window("main") {
+                    let webview: &tauri::Webview = w.as_ref();
+                    let _ = if w.is_minimized().unwrap_or(false) { webview.hide() } else { webview.show() };
+                }
+            }
+            WindowEvent::Focused(true) => {
+                let due = now_ms() - handle.state::<App>().status.lock().unwrap().last_attempt >= SYNC_ON_FOCUS_MS;
+                if due {
+                    spawn_sync(handle);
+                }
+            }
+            _ => {}
+        }
+    });
     builder
         .invoke_handler(tauri::generate_handler![
-            get_state, game_sessions, pick_file, bind_file, set_via_steam, unbind_file, add_game, play, start_timer,
-            stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now, resolve_missing, set_settings,
-            open_data_folder, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library,
-            delete_session, delete_game, level_seen,
-            achievements, achievements_seen, streak_days, set_currency, steam_account, steam_fetch, steam_import, steam_forget, blocklist, steam_block, steam_unblock, clear_blocklist,
-            export_backup, reveal_backup, game_detail, set_note, note_asked, game_stats, recap_years, recap, cover_image, save_recap, open_steam_help,
-            igdb_account, igdb_save, igdb_forget, beat_find, beat_find_all, beat_stop, beat_search, beat_choose, open_igdb_help, open_igdb,
-            add_scan_folder, remove_scan_folder, scan, stop_scan,
-            check_update, install_update, later_update, open_release
+            get_state, game_sessions, add_game, start_timer, stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now,
+            resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
+            delete_game, level_seen, achievements, achievements_seen, streak_days, set_currency, export_backup, game_detail, set_note, note_asked,
+            game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,
+            #[cfg(desktop)]
+            pick_file,
+            #[cfg(desktop)]
+            bind_file,
+            #[cfg(desktop)]
+            set_via_steam,
+            #[cfg(desktop)]
+            unbind_file,
+            #[cfg(desktop)]
+            play,
+            #[cfg(desktop)]
+            open_data_folder,
+            #[cfg(desktop)]
+            steam_account,
+            #[cfg(desktop)]
+            steam_fetch,
+            #[cfg(desktop)]
+            steam_import,
+            #[cfg(desktop)]
+            steam_forget,
+            #[cfg(desktop)]
+            blocklist,
+            #[cfg(desktop)]
+            steam_block,
+            #[cfg(desktop)]
+            steam_unblock,
+            #[cfg(desktop)]
+            clear_blocklist,
+            #[cfg(desktop)]
+            reveal_backup,
+            #[cfg(desktop)]
+            open_steam_help,
+            #[cfg(desktop)]
+            igdb_account,
+            #[cfg(desktop)]
+            igdb_save,
+            #[cfg(desktop)]
+            igdb_forget,
+            #[cfg(desktop)]
+            beat_find,
+            #[cfg(desktop)]
+            beat_find_all,
+            #[cfg(desktop)]
+            beat_stop,
+            #[cfg(desktop)]
+            beat_search,
+            #[cfg(desktop)]
+            beat_choose,
+            #[cfg(desktop)]
+            open_igdb_help,
+            #[cfg(desktop)]
+            add_scan_folder,
+            #[cfg(desktop)]
+            remove_scan_folder,
+            #[cfg(desktop)]
+            scan,
+            #[cfg(desktop)]
+            stop_scan,
+            #[cfg(mobile)]
+            share_recap,
         ])
         .setup(|tauri_app| {
+            #[cfg(mobile)]
+            data::set_data_dir(tauri_app.path().app_data_dir()?);
             let dir = data::data_dir();
+            #[cfg(desktop)]
             let auth = Auth::new(
                 option_env!("GOOGLE_DESKTOP_CLIENT_ID").unwrap_or(""),
                 option_env!("GOOGLE_DESKTOP_CLIENT_SECRET").unwrap_or(""),
                 Endpoints::google(),
                 dir.clone(),
             );
+            #[cfg(mobile)]
+            let auth = Auth::new(std::sync::Arc::new(phone::PlayServices), &Endpoints::google().userinfo, dir.clone());
+            // The notification's "Stop" may be writing a session right now: wait for it.
+            #[cfg(mobile)]
+            let mut running = phone::RUNNING.lock().unwrap();
             let mut engine = Engine::open(dir, Box::new(watch::System))?;
             let notices = engine.resume();
             tauri_app.manage(App {
                 engine: Mutex::new(engine),
                 auth,
                 drive: Drive::google(),
+                #[cfg(desktop)]
                 steam: Steam::system(data::data_dir()),
+                #[cfg(desktop)]
                 steam_lock: Default::default(),
+                #[cfg(desktop)]
                 igdb: Igdb::system(data::data_dir()),
+                #[cfg(desktop)]
                 beat: Default::default(),
+                #[cfg(desktop)]
                 scan: Default::default(),
+                #[cfg(desktop)]
                 saved_backup: Default::default(),
                 update: Default::default(),
                 sync_lock: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
+                #[cfg(desktop)]
                 put_away: Default::default(),
+                #[cfg(desktop)]
                 quit_after_game: Default::default(),
                 queued: Mutex::new(notices),
+                #[cfg(desktop)]
                 tray: Default::default(),
             });
             let handle = tauri_app.handle().clone();
-            build_tray(&handle)?;
-            autostart::refresh();
-            // After an update the window opens even if the program had been started in the tray.
-            let updated = update::start(&handle);
-            if updated || !autostart::in_tray(std::env::args()) {
-                create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
+            #[cfg(mobile)]
+            {
+                *running = Some(handle.clone());
+                drop(running);
+                update::start(&handle);
+                create_window(&handle, true, timed_game(&handle).as_deref());
+            }
+            #[cfg(desktop)]
+            {
+                build_tray(&handle)?;
+                autostart::refresh();
+                // After an update the window opens even if the program had been started in the tray.
+                let updated = update::start(&handle);
+                if updated || !autostart::in_tray(std::env::args()) {
+                    create_window(&handle, true, None); // setup runs before the event loop: no deadlock here
+                }
             }
             tauri::async_runtime::spawn({
                 let handle = handle.clone();
                 async move {
                     handle.state::<App>().auth.load().await;
+                    #[cfg(desktop)]
                     handle.state::<App>().igdb.account().await;
                     changed(&handle);
                     let _ = run_sync(&handle, false, false).await;
@@ -1465,53 +1768,30 @@ pub fn run() {
             std::thread::spawn(move || heartbeat(handle));
             Ok(())
         })
-        .on_window_event(|window, event| {
-            let handle = window.app_handle();
-            match event {
-                WindowEvent::CloseRequested { api, .. } => {
-                    if let Some(w) = handle.get_webview_window("main") {
-                        save_bounds(&w);
-                    }
-                    let app = handle.state::<App>();
-                    let (to_tray, watching) = {
-                        let engine = app.engine.lock().unwrap();
-                        (engine.settings.close_to_tray, engine.watcher.watching() || engine.watcher.lingering())
-                    };
-                    app.put_away.store(false, Ordering::SeqCst); // closed by the user: do not bring it back
-                    if !to_tray {
-                        if watching {
-                            // Stay until the game closes, to record the session, then exit.
-                            app.quit_after_game.store(true, Ordering::SeqCst);
-                        } else {
-                            api.prevent_close();
-                            quit(handle);
-                        }
-                    }
-                }
-                // WebView2 goes on calling a minimized window visible: the page would show (and sound) what
-                // nobody sees. Hiding the webview with it makes `document.hidden` true.
-                #[cfg(windows)]
-                WindowEvent::Resized(_) => {
-                    if let Some(w) = handle.get_webview_window("main") {
-                        let webview: &tauri::Webview = w.as_ref();
-                        let _ = if w.is_minimized().unwrap_or(false) { webview.hide() } else { webview.show() };
-                    }
-                }
-                WindowEvent::Focused(true) => {
-                    let due = now_ms() - handle.state::<App>().status.lock().unwrap().last_attempt >= SYNC_ON_FOCUS_MS;
-                    if due {
-                        spawn_sync(handle);
-                    }
-                }
-                _ => {}
-            }
-        })
         .build(tauri::generate_context!())
         .expect("cannot start Chronex Launcher")
-        .run(|_, event| {
+        .run(|_handle, event| {
+            #[cfg(mobile)]
+            phone::run_event(_handle, &event);
             // Closing the window must not end the program: the tray and the timer live on.
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
                 api.prevent_exit();
             }
         });
+}
+
+// ───────────────────────── phone ─────────────────────────
+
+/// Sync at once on coming back to the app, and on leaving it with something not sent yet.
+#[cfg(mobile)]
+pub(crate) fn sync_on(handle: &AppHandle, back: bool) {
+    let app = handle.state::<App>();
+    let due = if back {
+        now_ms() - app.status.lock().unwrap().last_attempt >= SYNC_ON_RETURN_MS
+    } else {
+        app.engine.lock().unwrap().pending_count() > 0
+    };
+    if due {
+        spawn_sync(handle);
+    }
 }

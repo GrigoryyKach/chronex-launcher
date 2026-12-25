@@ -45,8 +45,26 @@ struct Files {
     files: Vec<Meta>,
 }
 
+/// Every HTTP client starts here.
+pub fn builder() -> reqwest::ClientBuilder {
+    let builder = reqwest::Client::builder();
+    // Android: rustls with Mozilla's roots. The system's verifier would need its own Kotlin library.
+    #[cfg(target_os = "android")]
+    #[allow(deprecated)] // ring: aws-lc would need cmake to cross-compile
+    let builder = {
+        let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+        let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .expect("TLS versions")
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        builder.tls_backend_preconfigured(tls)
+    };
+    builder
+}
+
 pub fn client() -> reqwest::Client {
-    reqwest::Client::builder()
+    builder()
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(60))
         .build()
