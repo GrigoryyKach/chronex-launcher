@@ -71,7 +71,6 @@ export const sessionMenu = (s: SessionView, withOpen: boolean) => (e: MouseEvent
   openMenu(sessionItems(s, withOpen), sessionName(s), holder(e), point(e));
 };
 
-export const sessionMore = (s: SessionView, withOpen = false) => (e: Event) => openMenu(sessionItems(s, withOpen), sessionName(s), e.currentTarget as HTMLElement);
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 const textField = (el: Element | null): el is Field => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|number|password)$/.test(el.type));

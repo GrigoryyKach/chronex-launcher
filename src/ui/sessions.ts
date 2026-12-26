@@ -5,8 +5,8 @@ import { icons } from '../icons.ts';
 import { date, duration, monthYear, t, time, tn } from '../i18n.ts';
 import { cached, errorText, gameOf, live, openGame, titleOf, ui } from '../store.ts';
 import { button, cover, toggle } from './bits.ts';
-import { guard, open } from './dialogs.ts';
-import { sessionMenu, sessionMore } from './menus.ts';
+import { confirmDeleteSession, guard, open } from './dialogs.ts';
+import { sessionMenu } from './menus.ts';
 
 const MAX_NOTE = 1000;
 const list = (gameId: string) => cached<SessionView[]>(`sessions-${gameId}`, () => api.gameSessions(gameId));
@@ -95,31 +95,51 @@ export function sessionsWindow(g?: GameView): void {
   const filter = filterRow.querySelector('input')!;
   const box = h('div', { class: 'sess-scroll' });
 
-  // In the library's window a row says whose it is, and that opens the game.
+  // In the library's window a row says whose it is, and a press on it opens that game.
   const when = (s: SessionView) => {
     const parts = [h('span', {}, date(s.day)), h('span', { class: 'muted' }, span(s))];
     const of = g ? undefined : gameOf(s.gameId);
     return !of ? parts : [
-      h('button', { type: 'button', class: 'sess-game', 'data-k': `sess-game-${s.id}`, title: of.title, onclick: () => { dialog.close(); openGame(of.id); } },
+      h('button', { type: 'button', class: 'sess-game', 'data-k': `sess-game-${s.id}`, title: of.title, },
         cover(of), h('span', {}, of.title)),
       h('span', { class: 'sess-when' }, ...parts),
     ];
   };
 
-  const row = (s: SessionView) => h('li', { 'data-k': `session-${s.id}`, oncontextmenu: sessionMenu(s, !g) },
-    h('div', { class: g ? 'sess-line' : 'sess-line of-all' },
-      ...when(s),
-      s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
-      h('button', {
-        type: 'button', class: `btn square ghost note-btn ${s.note ? 'has' : ''}`, 'data-k': `note-${s.id}`, onclick: () => noteDialog(s),
-        'aria-label': `${t(s.note ? 'note.edit' : 'note.add')}: ${date(s.day)} ${span(s)}`, title: t(s.note ? 'note.edit' : 'note.add'),
-      }, icon(s.note ? icons.note : icons.notePlus)),
-      h('span', { class: 'num' }, duration(s.hours)),
-      h('button', { type: 'button', class: 'btn square ghost row-more', 'data-k': `more-${s.id}`, 'aria-label': `${t('menu.more')}: ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.more'), 'aria-haspopup': 'menu', onclick: sessionMore(s, !g) }, icon(icons.more))),
-    !!s.note && h('button', {
-      type: 'button', class: `note-text ${opened.has(s.id) ? '' : 'clamp-2'}`, 'data-k': `note-more-${s.id}`, 'aria-expanded': String(opened.has(s.id)),
-      onclick: () => { if (!opened.delete(s.id)) opened.add(s.id); draw(); },
-    }, s.note));
+  const row = (s: SessionView) => {
+    const of = g ? undefined : gameOf(s.gameId);
+    // The whole row leads to the game, except its own buttons and a press that ended selecting text.
+    const press = (e: Event) => {
+      const li = e.currentTarget as HTMLElement, picked = getSelection();
+      if ((e.target as Element).closest('button:not(.sess-game)') || (picked && !picked.isCollapsed && picked.containsNode(li, true))) return;
+      dialog.close();
+      openGame(of!.id);
+    };
+    const note = t(s.note ? 'note.edit' : 'note.add');
+    return h('li', { 'data-k': `session-${s.id}`, class: of ? 'opens' : '', oncontextmenu: sessionMenu(s, !g), onclick: of ? press : undefined },
+      h('div', { class: g ? 'sess-line' : 'sess-line of-all' },
+        ...when(s),
+        s.pending ? h('span', { class: 'pending', role: 'img', title: t('sessions.pending'), 'aria-label': t('sessions.pending') }, icon(icons.cloudOff)) : h('span', {}),
+        h('span', { class: 'num' }, duration(s.hours)),
+        h('button', {
+          type: 'button', class: `btn square ghost note-btn ${s.note ? 'has' : ''}`, 'data-k': `note-${s.id}`, onclick: () => noteDialog(s),
+          'aria-label': `${note}: ${date(s.day)} ${span(s)}`, title: note,
+        }, icon(s.note ? icons.note : icons.notePlus)),
+        h('button', {
+          type: 'button', class: 'btn square ghost row-trash', 'data-k': `del-${s.id}`, onclick: () => confirmDeleteSession(s),
+          'aria-label': `${t('menu.deleteSession')} ${date(s.day)}, ${duration(s.hours)}`, title: t('menu.deleteSession'),
+        }, icon(icons.trash))),
+      !!s.note && h('p', { class: `note-text ${opened.has(s.id) ? '' : 'clamp-2'}`, 'data-k': `note-of-${s.id}` }, s.note),
+      !!s.note && h('button', {
+        type: 'button', class: 'note-toggle', 'data-k': `note-more-${s.id}`, 'aria-expanded': String(opened.has(s.id)), hidden: !opened.has(s.id),
+        onclick: () => { if (!opened.delete(s.id)) opened.add(s.id); draw(); },
+      }, t(opened.has(s.id) ? 'note.less' : 'note.more')));
+  };
+  // Only a note that does not fit two lines offers to unfold, which is known once it is on screen.
+  const fit = () => {
+    for (const p of box.querySelectorAll<HTMLElement>('.note-text.clamp-2')) (p.nextElementSibling as HTMLElement).hidden = p.scrollHeight <= p.clientHeight + 1;
+  };
+  new ResizeObserver(fit).observe(box);
 
   const draw = () => {
     // Leaving the dashboard (a row's "Open") closes the library's window.
@@ -151,6 +171,7 @@ export function sessionsWindow(g?: GameView): void {
       left -= of.length;
     }
     morph(box, h('div', {}, ...(groups.length ? groups : [h('p', { class: 'hint' }, t('sessions.empty'))])));
+    fit();
   };
   box.addEventListener('scroll', () => {
     const all = ask();

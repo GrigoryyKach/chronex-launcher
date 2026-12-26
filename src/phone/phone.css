@@ -195,12 +195,12 @@
 .phone .calendar-grid .btn { min-height: 44px; }
 .phone .calendar-top > .select { flex: 1; }
 .phone .calendar-top select { width: 100%; }
-.phone .sess-line { grid-template-columns: minmax(0, 1fr) 20px 44px auto 44px; grid-template-rows: auto auto; row-gap: 0; min-height: 56px; }
+.phone .sess-line { grid-template-columns: minmax(0, 1fr) 20px auto 44px 44px; grid-template-rows: auto auto; row-gap: 0; min-height: 56px; }
 .phone .sess-line > :nth-child(1) { grid-column: 1; grid-row: 1; }
 .phone .sess-line > :nth-child(2) { grid-column: 1; grid-row: 2; font-size: var(--text-xs); }
 .phone .sess-line > :nth-child(3), .phone .sess-line > :nth-child(4), .phone .sess-line > :nth-child(5), .phone .sess-line > :nth-child(6) { grid-row: 1 / span 2; }
-/* two lines make the 44px: a shorter line box would let a third one show under them */
-.phone .sess-scroll button.note-text { min-height: 44px; padding-left: 0; line-height: 1.65em; -webkit-box-pack: center; }
+.phone .sess-scroll li > .sess-line + .note-text, .phone .sess-scroll .note-toggle { padding-left: 0; margin-left: 0; }
+.phone .note-toggle { min-height: 44px; min-width: 44px; text-align: left; }
 .phone .sess-when { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
 /* the library's window: the game has a line to itself, or its name is all ellipsis */
 .phone .sess-line.of-all > .sess-game { grid-column: 1 / -1; min-height: 49px; }
@@ -318,10 +318,9 @@
 .phone .act-year-head > .muted { display: none; }
 /* 1. the finished seal sits on the cover's top corner, clear of the words */
 @media (orientation: portrait) { .phone .fin-seal-at { top: -20px; bottom: auto; right: -28px; } }
-/* 5. the sessions' columns stand still, and "more" is there without a pointer */
-.phone .sess-line { grid-template-columns: minmax(0, 1fr) 20px 44px 7.5em 44px; }
+/* 5. the sessions' columns stand still */
+.phone .sess-line { grid-template-columns: minmax(0, 1fr) 20px 7.5em 44px 44px; }
 .phone .sess-line > .num { white-space: nowrap; }
-.phone .row-more { opacity: 1; }
 /* 6. the fifth rarity takes the row it is alone in */
 .phone .ach-chips > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* 8. a long button takes a line of its own instead of breaking its words */
