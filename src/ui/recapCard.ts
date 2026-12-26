@@ -10,7 +10,7 @@ const HERO_Y = 150, STATS_H = 116, FACTS_H = 70, LABEL_H = 48, ROW_H = 60, MIN_G
 
 type Game = (id: string) => { title: string };
 
-export async function picture(gameId: string): Promise<HTMLImageElement | null> {
+async function picture(gameId: string): Promise<HTMLImageElement | null> {
   try {
     const url = await api.coverImage(gameId);
     if (!url) return null;
@@ -23,8 +23,25 @@ export async function picture(gameId: string): Promise<HTMLImageElement | null> 
   }
 }
 
-/** What both cards draw with; `c` reads a token of the current theme, `W`×`H` is the card. */
-export function painter(ctx: CanvasRenderingContext2D, c: (name: string) => string, W: number, H: number) {
+export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement | null> {
+  const heroId = r.mostPlayed?.gameId ?? r.topGames[0]?.gameId;
+  if (!heroId) return null;
+  const top = r.topGames.filter(g => g.gameId !== heroId).slice(0, 4);
+  const ids = [heroId, ...top.map(g => g.gameId)];
+  const words = [t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
+    hoursShort(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
+  const [images] = await Promise.all([Promise.all(ids.map(picture)), fontsReady(words)]);
+
+  const css = getComputedStyle(document.documentElement);
+  const c = (name: string) => css.getPropertyValue(`--${name}`).trim();
+  const canvas = document.createElement('canvas');
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(SCALE, SCALE);
+  ctx.imageSmoothingQuality = 'high';
+
   const font = (weight: number, size: number) => { ctx.font = `${weight} ${size}px 'Tektur', 'Onest', sans-serif`; };
   const fit = (text: string, weight: number, size: number, max: number, min = 14) => {
     for (font(weight, size); size > min && ctx.measureText(text).width > max; font(weight, --size));
@@ -82,47 +99,6 @@ export function painter(ctx: CanvasRenderingContext2D, c: (name: string) => stri
     ctx.lineWidth = 1;
     ctx.stroke();
   };
-  /** The site's logo, its 101×24 box `k` times as large. */
-  const logo = (left: number, top: number, k: number) => {
-    ctx.save();
-    ctx.translate(left, top);
-    ctx.scale(k, k);
-    const brand = (x0: number, y0: number, x1: number, y1: number, from: number) => {
-      const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(from, c('brand-a'));
-      g.addColorStop(1, c('brand-b'));
-      return g;
-    };
-    const fills = { mark: brand(12, 3, 12, 21, 0), name: brand(72, 12, 101, 12, 0.6), ink: c('ink') };
-    for (const [kind, d] of LOGO) {
-      ctx.fillStyle = fills[kind];
-      ctx.fill(new Path2D(d));
-    }
-    ctx.restore();
-  };
-  return { font, fit, cut, write, across, box, glow, art, logo };
-}
-
-export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement | null> {
-  const heroId = r.mostPlayed?.gameId ?? r.topGames[0]?.gameId;
-  if (!heroId) return null;
-  const top = r.topGames.filter(g => g.gameId !== heroId).slice(0, 4);
-  const ids = [heroId, ...top.map(g => g.gameId)];
-  const words = [t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
-    hoursShort(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
-  const [images] = await Promise.all([Promise.all(ids.map(picture)), fontsReady(words)]);
-
-  const css = getComputedStyle(document.documentElement);
-  const c = (name: string) => css.getPropertyValue(`--${name}`).trim();
-  const canvas = document.createElement('canvas');
-  canvas.width = W * SCALE;
-  canvas.height = H * SCALE;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.scale(SCALE, SCALE);
-  ctx.imageSmoothingQuality = 'high';
-
-  const { font, fit, cut, write, across, box, glow, art, logo } = painter(ctx, c, W, H);
 
   // background
   const base = ctx.createLinearGradient(0, 0, W * 0.4, H);
@@ -151,7 +127,21 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   }
 
   // header: the site's logo, 101×24 drawn 2.4 times as large
-  logo(PAD - 7, PAD + 21 - 29, 2.4);
+  ctx.save();
+  ctx.translate(PAD - 7, PAD + 21 - 29);
+  ctx.scale(2.4, 2.4);
+  const brand = (x0: number, y0: number, x1: number, y1: number, from: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(from, c('brand-a'));
+    g.addColorStop(1, c('brand-b'));
+    return g;
+  };
+  const fills = { mark: brand(12, 3, 12, 21, 0), name: brand(72, 12, 101, 12, 0.6), ink: c('ink') };
+  for (const [kind, d] of LOGO) {
+    ctx.fillStyle = fills[kind];
+    ctx.fill(new Path2D(d));
+  }
+  ctx.restore();
   font(500, 28);
   write(t('recap.title'), W - PAD, PAD + 31, c('ink-2'), 'right');
 

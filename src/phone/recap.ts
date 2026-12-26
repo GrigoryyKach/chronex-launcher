@@ -12,8 +12,8 @@ import { cached, errorText, gameOf, run, toast } from '../store.ts';
 import { button, select, soundButton } from '../ui/bits.ts';
 import { open } from '../ui/dialogs.ts';
 import { animate, burst, calm, fontsReady, spread } from '../ui/fx.ts';
+import { drawCard } from '../ui/recapCard.ts';
 import { plural, SCENES, type Stage } from '../ui/recapScenes.ts';
-import { drawStory } from './card.ts';
 import { p } from './i18n.ts';
 import { phoneIcons } from './icons.ts';
 
@@ -49,7 +49,7 @@ async function openRecap(choose: boolean): Promise<void> {
 
 interface PhoneStage extends Stage { share(): Promise<void> }
 
-/** The last screen: the story itself, then what to do with it. */
+/** The last screen: the card itself, the same as on a computer, then what to do with it. */
 function outro(st: PhoneStage): Node[] {
   const head = h('h2', { class: 'rc-wrap' }, t('recap.wrap'));
   const status = h('div', { class: 'rc-status', role: 'status' });
@@ -119,7 +119,7 @@ async function show(years: RecapYear[], year: number): Promise<void> {
   const dialog = h('dialog', { class: 'recap ph-recap', tabindex: '-1' }, background(), top, stage, keys, counter);
 
   const game = (id: string) => ({ title: gameOf(id)?.title ?? t('recap.unknown'), coverUrl: gameOf(id)?.coverUrl ?? '' });
-  const drawn = () => (card ??= drawStory(recap!, game).catch(() => null));
+  const drawn = () => (card ??= drawCard(recap!, game).catch(() => null));
   const png = async () => {
     const canvas = await drawn();
     if (!canvas) throw new Error('no card');

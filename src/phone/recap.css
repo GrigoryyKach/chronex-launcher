@@ -15,10 +15,20 @@
 .phone .ph-outro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); width: 100%; max-width: 480px; }
 .ph-outro-actions > .btn { flex: 1 1 40%; }
 .ph-outro-actions > .btn.primary { flex-basis: 100%; }
-.ph-story { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.ph-story canvas { height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16; border-radius: var(--radius-l); box-shadow: 0 20px 50px var(--scrim); }
+.ph-story { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; container-type: size; }
+/* the card (4:5) as large as its room, whole */
+.ph-story canvas { width: min(100cqw, 80cqh); height: auto; aspect-ratio: 4 / 5; border-radius: var(--radius-l); }
 .ph-recap .rc-status { min-height: 0; align-items: center; }
 .ph-recap .rc-status:empty { display: none; }
+
+/* Sideways the card stands beside the words and the buttons, or there is no height left for it. */
+@media (orientation: landscape) {
+  .ph-recap .rc-on-outro:has(.ph-story) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: 1fr auto auto auto 1fr; justify-items: center; column-gap: var(--space-4); }
+  .rc-on-outro > .ph-story { grid-column: 1; grid-row: 1 / -1; height: 100%; }
+  .rc-on-outro:has(.ph-story) > h2 { grid-column: 2; grid-row: 2; }
+  .rc-on-outro:has(.ph-story) > .ph-outro-actions { grid-column: 2; grid-row: 3; }
+  .rc-on-outro:has(.ph-story) > .rc-status { grid-column: 2; grid-row: 4; }
+}
 
 @media (orientation: portrait) {
   /* --u: a hundredth of the width, held back on a short screen */
