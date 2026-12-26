@@ -207,8 +207,10 @@ nothing.
 
 ## Achievements
 
-The website's sixteen achievement themes, with every step as an achievement of its own: 96 in five rarities, with
-their own tab. Thresholds and formulas are the website's; what is earned stays earned after a session or a game is
+Twenty-four themes, with every step as an achievement of its own: 128 in five rarities, with their own tab. Sixteen
+are the website's, with its thresholds and formulas. Eight are the launcher's own: sessions with a note, early
+starts, different games in one day, hours in one game, returns after half a year, games rated 10 out of 10, weekends
+played on both days and New Year's Eves. What is earned stays earned after a session or a game is
 deleted. A new one is told by a card in the corner of the window, after any window that is open; more than three at
 once are told as one. Nothing is written to the backup file: the website keeps its own list.
 

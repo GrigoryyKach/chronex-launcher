@@ -1,14 +1,18 @@
-//! Achievements: the sixteen themes of the site (`lib/achievements/metrics.ts`), each step its own trophy.
+//! Achievements: the sixteen themes of the site (`lib/achievements/metrics.ts`) and eight of the launcher's own,
+//! each step its own trophy.
 //! What was earned stays earned and is kept on this computer only, in `achievements.json`.
 
 use crate::library::{self as lib, local};
 use crate::stats;
-use chrono::Timelike;
+use chrono::{Datelike, NaiveDate, Timelike, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const DAY_MS: i64 = 86_400_000;
+const HOUR_MS: f64 = 3_600_000.0;
+/// As in `stats`: a longer session has no trustworthy start.
+const MAX_EXACT_HOURS: f64 = 31.0 * 24.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,7 +26,7 @@ pub enum Rarity {
 use Rarity::{Common as C, Epic as E, Legendary as L, Rare as R, Uncommon as U};
 
 /// Themes and their steps, in the order of the tab; `values` counts in the same order.
-pub const THEMES: [(&str, &[(u32, Rarity)]); 16] = [
+pub const THEMES: [(&str, &[(u32, Rarity)]); 24] = [
     ("collector", &[(50, C), (100, U), (250, R), (500, E), (1000, L)]),
     ("platformAgnostic", &[(3, C), (5, R), (10, E)]),
     ("bigSpender", &[(100, C), (500, C), (1000, U), (5000, R), (10000, R), (25000, E), (50000, E), (100000, L), (200000, L)]),
@@ -39,10 +43,77 @@ pub const THEMES: [(&str, &[(u32, Rarity)]); 16] = [
     ("focusMode", &[(5, C), (15, R)]),
     ("dailyGrind", &[(3, C), (7, U), (30, R), (100, E), (200, E), (365, L), (500, L)]),
     ("iceBreaker", &[(1, C), (5, U), (10, U), (25, R), (50, R), (100, E), (200, E), (365, L), (500, L)]),
+    ("storyteller", &[(1, C), (10, U), (50, R), (100, E), (250, L)]),
+    ("earlyBird", &[(1, C), (10, R), (50, E)]),
+    ("buffet", &[(3, C), (5, U), (7, R), (10, E)]),
+    ("soulmate", &[(50, C), (100, U), (250, R), (500, E), (1000, L)]),
+    ("comeback", &[(1, C), (5, U), (10, R), (25, E)]),
+    ("masterpiece", &[(1, C), (5, U), (10, R), (25, E)]),
+    ("weekender", &[(5, C), (25, U), (52, R), (104, E)]),
+    ("newYear", &[(1, C), (3, R), (5, E)]),
 ];
 
+/// What the themes of the launcher's own count, from the sessions in local time. A session is played on
+/// every day it touched, as on the map.
+struct Own {
+    noted: f64,
+    early: f64,
+    most_in_a_day: f64,
+    returned: f64,
+    weekends: f64,
+    new_years: f64,
+}
+
+fn own(sessions: &[Value]) -> Own {
+    let (mut noted, mut early) = (0, 0);
+    let mut days: BTreeMap<NaiveDate, HashSet<&str>> = BTreeMap::new();
+    let mut games: HashMap<&str, BTreeSet<NaiveDate>> = HashMap::new();
+    for s in sessions {
+        noted += u32::from(!lib::str_of(s, "note").trim().is_empty());
+        let end = lib::ms_of(s, "savedAt").filter(|t| *t != 0);
+        let hours = lib::num_of(s, "durationDecimal").unwrap_or(0.0);
+        // The start is known only beside an exact end.
+        let start = end.filter(|_| hours > 0.0 && hours <= MAX_EXACT_HOURS).map(|end| end - (hours * HOUR_MS) as i64);
+        early += u32::from(start.is_some_and(|t| (5..8).contains(&local(t).hour())));
+        let (from, to) = match (start, end) {
+            (Some(start), Some(end)) => (start, (end - 1).max(start)), // over at midnight is not the next day
+            _ => match lib::ms_of(s, "date").or(end) {
+                Some(day) => (day, day),
+                None => continue,
+            },
+        };
+        let (game, last) = (lib::str_of(s, "gameId"), local(to).date_naive());
+        let mut day = local(from).date_naive();
+        while day <= last {
+            days.entry(day).or_default().insert(game);
+            games.entry(game).or_default().insert(day);
+            let Some(next) = day.succ_opt() else { break };
+            day = next;
+        }
+    }
+    let returned = games.values().filter(|d| d.iter().zip(d.iter().skip(1)).any(|(a, b)| (*b - *a).num_days() >= 180));
+    let weekends = days.keys().filter(|d| d.weekday() == Weekday::Sat && d.succ_opt().is_some_and(|sun| days.contains_key(&sun)));
+    // 31 December and 1 January see in the same year.
+    let new_years: HashSet<i32> = days
+        .keys()
+        .filter_map(|d| match (d.month(), d.day()) {
+            (12, 31) => Some(d.year() + 1),
+            (1, 1) => Some(d.year()),
+            _ => None,
+        })
+        .collect();
+    Own {
+        noted: noted.into(),
+        early: early.into(),
+        most_in_a_day: days.values().map(HashSet::len).max().unwrap_or(0) as f64,
+        returned: returned.count() as f64,
+        weekends: weekends.count() as f64,
+        new_years: new_years.len() as f64,
+    }
+}
+
 /// The value of every theme for a library.
-pub fn values(library: &Value, now: i64) -> [f64; 16] {
+pub fn values(library: &Value, now: i64) -> [f64; 24] {
     let games = lib::list(library, "games");
     let acts = lib::list(library, "activities");
     let sessions = lib::list(library, "sessions");
@@ -80,6 +151,7 @@ pub fn values(library: &Value, now: i64) -> [f64; 16] {
         focus = focus.max(run);
     }
     let streak = stats::streak_of(library, now);
+    let own = own(sessions);
 
     [
         games.len() as f64,
@@ -98,6 +170,14 @@ pub fn values(library: &Value, now: i64) -> [f64; 16] {
         focus.into(),
         streak.longest.into(),
         streak.frozen.into(),
+        own.noted,
+        own.early,
+        own.most_in_a_day,
+        games.iter().filter_map(|g| lib::num_of(g, "totalPlaytimeDecimal")).fold(0.0, f64::max),
+        own.returned,
+        count(&|g| lib::num_of(g, "personalRating").is_some_and(|r| r >= 10.0)),
+        own.weekends,
+        own.new_years,
     ]
 }
 
@@ -110,7 +190,7 @@ pub struct Book {
 }
 
 /// Adds what `values` has earned, dated `now`. True when the book grew and has to be written.
-pub fn update(book: &mut Book, values: &[f64; 16], now: i64) -> bool {
+pub fn update(book: &mut Book, values: &[f64; 24], now: i64) -> bool {
     let before = book.fresh.len();
     for ((theme, steps), value) in THEMES.iter().zip(values) {
         let reached = steps.iter().take_while(|(need, _)| *value >= f64::from(*need)).count();
@@ -138,8 +218,8 @@ pub struct Achievement {
 }
 
 /// All of them, in the order of the table.
-pub fn list(book: &Book, values: &[f64; 16]) -> Vec<Achievement> {
-    let mut all = Vec::with_capacity(96);
+pub fn list(book: &Book, values: &[f64; 24]) -> Vec<Achievement> {
+    let mut all = Vec::with_capacity(128);
     for ((theme, steps), value) in THEMES.iter().zip(values) {
         for (step, (need, rarity)) in steps.iter().enumerate() {
             let id = format!("{theme}:{}", step + 1);

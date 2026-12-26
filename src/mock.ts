@@ -244,8 +244,8 @@ if (scene === 'first' || scene === 'blank') seen = null;
 // Each theme's value; what reaches a threshold is earned.
 const AMOUNTS: Record<string, number[]> = { // in the order of TABLE
   none: [], few: [56, 2, 0, 0, 64, 12],
-  many: [262, 5, 7240, 6.5, 1327.4, 318, 12, 57, 6, 18, 7, 120, 3, 9, 21, 27],
-  all: Array<number>(16).fill(1_000_000),
+  many: [262, 5, 7240, 6.5, 1327.4, 318, 12, 57, 6, 18, 7, 120, 3, 9, 21, 27, 34, 4, 5, 212, 3, 7, 19, 2],
+  all: Array<number>(24).fill(1_000_000),
 };
 const amounts = AMOUNTS[params.get('ach') ?? (scene === 'first' || scene === 'blank' || scene === 'empty' ? 'none' : 'many')] ?? [];
 const KINDS = { C: 'common', U: 'uncommon', R: 'rare', E: 'epic', L: 'legendary' } as const;

@@ -19,4 +19,12 @@ export const TABLE: Record<Theme, string[]> = {
   focusMode: ['5C', '15R'],
   dailyGrind: ['3C', '7U', '30R', '100E', '200E', '365L', '500L'],
   iceBreaker: ['1C', '5U', '10U', '25R', '50R', '100E', '200E', '365L', '500L'],
+  storyteller: ['1C', '10U', '50R', '100E', '250L'],
+  earlyBird: ['1C', '10R', '50E'],
+  buffet: ['3C', '5U', '7R', '10E'],
+  soulmate: ['50C', '100U', '250R', '500E', '1000L'],
+  comeback: ['1C', '5U', '10R', '25E'],
+  masterpiece: ['1C', '5U', '10R', '25E'],
+  weekender: ['5C', '25U', '52R', '104E'],
+  newYear: ['1C', '3R', '5E'],
 };

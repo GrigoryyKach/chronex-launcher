@@ -43,17 +43,17 @@ fn value(library: &Value, theme: &str, now: i64) -> f64 {
 }
 
 #[test]
-fn there_are_96_and_each_step_is_higher_and_no_less_rare() {
-    let all = ach::list(&Book::default(), &[0.0; 16]);
-    assert_eq!(all.len(), 96);
-    assert_eq!(all.iter().map(|a| &a.id).collect::<HashSet<_>>().len(), 96);
-    assert_eq!((all[0].id.as_str(), all[95].id.as_str()), ("collector:1", "iceBreaker:9"));
+fn there_are_128_and_each_step_is_higher_and_no_less_rare() {
+    let all = ach::list(&Book::default(), &[0.0; 24]);
+    assert_eq!(all.len(), 128);
+    assert_eq!(all.iter().map(|a| &a.id).collect::<HashSet<_>>().len(), 128);
+    assert_eq!((all[0].id.as_str(), all[127].id.as_str()), ("collector:1", "newYear:3"));
     for (theme, steps) in THEMES {
         assert!(steps.windows(2).all(|s| s[1].0 > s[0].0 && s[1].1 >= s[0].1), "{theme}");
     }
     let of = |rarity| all.iter().filter(|a| a.rarity == rarity).count();
     let counts = [Rarity::Common, Rarity::Uncommon, Rarity::Rare, Rarity::Epic, Rarity::Legendary].map(of);
-    assert_eq!(counts.iter().sum::<usize>(), 96);
+    assert_eq!(counts.iter().sum::<usize>(), 128);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn a_step_is_earned_at_its_threshold_and_not_below() {
         for (step, (need, _)) in steps.iter().enumerate() {
             let id = format!("{theme}:{}", step + 1);
             let earned = |v: f64| {
-                let mut values = [0.0; 16];
+                let mut values = [0.0; 24];
                 values[i] = v;
                 let mut book = Book::default();
                 ach::update(&mut book, &values, 1);
@@ -118,6 +118,14 @@ fn each_theme_counts_what_the_site_counts() {
         ("focusMode", 3.0),
         ("dailyGrind", 5.0),
         ("iceBreaker", 0.0),
+        ("storyteller", 0.0),
+        ("earlyBird", 1.0), // 5.25 hours up to noon began at 6:45
+        ("buffet", 1.0),
+        ("soulmate", 1000.5),
+        ("comeback", 0.0),
+        ("masterpiece", 0.0),
+        ("weekender", 0.0),
+        ("newYear", 0.0),
     ];
     for (theme, want) in expected {
         assert_eq!(value(&library, theme, now), want, "{theme}");
@@ -129,6 +137,105 @@ fn the_night_is_from_two_to_five() {
     let night = |hour, minute| value(&file(vec![], vec![], vec![session(0, 0, at(3, hour, minute), 1.0)]), "nightOwl", at(9, 0, 0));
     assert_eq!([night(1, 59), night(2, 0), night(4, 59), night(5, 0)], [0.0, 1.0, 1.0, 0.0]);
     assert_eq!(local(at(3, 2, 0)).format("%H:%M").to_string(), "02:00");
+}
+
+fn on(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> i64 {
+    Local.with_ymd_and_hms(year, month, day, hour, minute, 0).unwrap().timestamp_millis()
+}
+
+/// The value of a theme for these sessions alone.
+fn of(theme: &str, sessions: Vec<Value>) -> f64 {
+    value(&file(vec![], vec![], sessions), theme, on(2030, 1, 1, 12, 0))
+}
+
+#[test]
+fn a_note_is_a_note_only_with_words_in_it() {
+    let noted = |note: Value| {
+        let mut s = session(0, 0, at(3, 12, 0), 1.0);
+        s["note"] = note;
+        s
+    };
+    let sessions = vec![noted(json!("x")), noted(json!("  ")), noted(json!("")), noted(Value::Null), session(1, 0, at(3, 13, 0), 1.0)];
+    assert_eq!(of("storyteller", sessions), 1.0);
+}
+
+#[test]
+fn an_early_bird_starts_from_five_to_eight() {
+    // An hour-long session: the start is what counts, not the end.
+    let early = |hour, minute| of("earlyBird", vec![session(0, 0, at(3, hour, minute) + HOUR, 1.0)]);
+    assert_eq!([early(4, 59), early(5, 0), early(7, 59), early(8, 0)], [0.0, 1.0, 1.0, 0.0]);
+    // Without an exact end the time is not known.
+    let dated = json!({ "id": "s", "gameId": "g0", "date": at(3, 6, 0), "durationDecimal": 1.0 });
+    assert_eq!(of("earlyBird", vec![dated]), 0.0);
+}
+
+#[test]
+fn a_buffet_is_different_games_on_one_day() {
+    let three = |last_end| vec![session(0, 0, at(3, 12, 0), 1.0), session(1, 1, at(3, 13, 0), 1.0), session(2, 1, at(3, 15, 0), 1.0), session(3, 2, last_end, 1.0)];
+    assert_eq!(of("buffet", three(at(3, 23, 59))), 3.0);
+    // Ended at midnight it is all of the 3rd; started at midnight it is all of the 4th.
+    assert_eq!(of("buffet", three(at(4, 0, 0))), 3.0);
+    assert_eq!(of("buffet", three(at(4, 1, 0))), 2.0);
+    // Across midnight it is on both days.
+    assert_eq!(of("buffet", three(at(4, 0, 30))), 3.0);
+}
+
+#[test]
+fn a_comeback_needs_180_days_between_two_sessions_of_a_game() {
+    let back = |days: &[(i32, u32, u32)], game: usize| {
+        let sessions = days.iter().enumerate().map(|(i, (y, m, d))| session(i, i * game, on(*y, *m, *d, 12, 0), 1.0)).collect();
+        of("comeback", sessions)
+    };
+    // 1 October 2025 + 179 days is 29 March 2026, + 180 is 30 March.
+    assert_eq!(back(&[(2025, 10, 1), (2026, 3, 29)], 0), 0.0);
+    assert_eq!(back(&[(2025, 10, 1), (2026, 3, 30)], 0), 1.0);
+    // Another game is not a return; small steps are not a break; two breaks are one game.
+    assert_eq!(back(&[(2025, 10, 1), (2026, 3, 30)], 1), 0.0);
+    assert_eq!(back(&[(2025, 1, 1), (2025, 4, 1), (2025, 7, 1), (2025, 10, 1)], 0), 0.0);
+    assert_eq!(back(&[(2024, 1, 1), (2025, 1, 1), (2026, 1, 1)], 0), 1.0);
+}
+
+#[test]
+fn hours_in_one_game_and_top_marks() {
+    let games = vec![
+        game(0, json!({ "totalPlaytimeDecimal": 49.9, "personalRating": 10 })),
+        game(1, json!({ "totalPlaytimeDecimal": 30, "personalRating": 9.9 })),
+    ];
+    let library = file(games, vec![], vec![]);
+    assert_eq!((value(&library, "soulmate", 1), value(&library, "masterpiece", 1)), (49.9, 1.0));
+}
+
+#[test]
+fn a_weekend_needs_saturday_and_sunday() {
+    // 6 June 2026 is a Saturday.
+    let weekends = |ends: &[i64]| of("weekender", ends.iter().enumerate().map(|(i, e)| session(i, 0, *e, 1.0)).collect());
+    assert_eq!(weekends(&[at(6, 12, 0)]), 0.0);
+    assert_eq!(weekends(&[at(7, 12, 0), at(13, 12, 0)]), 0.0);
+    assert_eq!(weekends(&[at(6, 12, 0), at(7, 12, 0), at(7, 18, 0)]), 1.0);
+    assert_eq!(weekends(&[at(6, 12, 0), at(7, 12, 0), at(13, 12, 0), at(14, 12, 0)]), 2.0);
+    // One session over the night between them.
+    assert_eq!(weekends(&[at(7, 0, 30)]), 1.0);
+    assert_eq!(weekends(&[at(7, 0, 0)]), 0.0);
+}
+
+#[test]
+fn a_new_year_is_counted_once_for_its_two_days() {
+    let years = |ends: &[i64]| of("newYear", ends.iter().enumerate().map(|(i, e)| session(i, 0, *e, 1.0)).collect());
+    assert_eq!(years(&[on(2025, 12, 30, 12, 0), on(2026, 1, 2, 12, 0)]), 0.0);
+    assert_eq!(years(&[on(2025, 12, 31, 12, 0), on(2026, 1, 1, 12, 0)]), 1.0);
+    assert_eq!(years(&[on(2026, 1, 1, 0, 30)]), 1.0);
+    assert_eq!(years(&[on(2025, 1, 1, 12, 0), on(2025, 12, 31, 12, 0)]), 2.0);
+}
+
+#[test]
+fn a_book_of_the_sixteen_themes_keeps_its_dates() {
+    let mut book: Book = serde_json::from_str(r#"{"earned":{"bigSpender:6":5,"speedrunner:5":6},"fresh":[]}"#).unwrap();
+    let mut values = [1_000_000.0; 24];
+    assert!(ach::update(&mut book, &values, 9));
+    assert_eq!((book.earned["bigSpender:6"], book.earned["speedrunner:5"], book.earned["newYear:3"]), (5, 6, 9));
+    assert_eq!(book.earned.len(), 128);
+    values = [0.0; 24];
+    assert!(ach::list(&book, &values).iter().all(|a| a.earned));
 }
 
 #[test]
@@ -144,7 +251,7 @@ fn a_streak_spends_a_freeze() {
 #[test]
 fn every_earned_one_is_dated_when_counted_and_keeps_its_date() {
     let mut book = Book::default();
-    let mut values = [0.0; 16];
+    let mut values = [0.0; 24];
     assert!(!ach::update(&mut book, &values, 1));
     // A whole library at once, as at an import or the first count.
     for (i, v) in values.iter_mut().enumerate().take(6) {
@@ -227,7 +334,7 @@ fn a_large_library_is_counted_quickly() {
     let mut book = Book::default();
     for _ in 0..10 {
         ach::update(&mut book, &ach::values(&library, now), now);
-        assert_eq!(ach::list(&book, &ach::values(&library, now)).len(), 96);
+        assert_eq!(ach::list(&book, &ach::values(&library, now)).len(), 128);
     }
     println!("600 games, 3000 sessions: {:?} per count", started.elapsed() / 20);
 }

@@ -210,7 +210,7 @@ export const GUIDES = [
 <h2>Playnite</h2>
 <p>${a('playnite', PLAYNITE, 'Playnite')} is the strongest at gathering a library: it links Steam, Epic, GOG, EA app, Battle.net, Ubisoft Connect and others, including games that are not installed, supports many console emulators, has a fullscreen mode for a controller and can be extended with plugins and themes. It tracks the time you spend in games, and its data stays on your PC. It runs on Windows 10 and 11 (${a('playnite-code', PLAYNITE_CODE, 'its repository')}).</p>
 <h2>Chronex Launcher</h2>
-<p>This is our program. It is narrower on purpose: starting a game and keeping what you played. Every session has a date and can have a note; there is a map of days, the price of an hour, a streak, 96 achievements and the yearly review. It runs on Windows and Linux, the Android app holds the same library through your own Google Drive, and it is small: the installer is under 4 MB.</p>
+<p>This is our program. It is narrower on purpose: starting a game and keeping what you played. Every session has a date and can have a note; there is a map of days, the price of an hour, a streak, 128 achievements and the yearly review. It runs on Windows and Linux, the Android app holds the same library through your own Google Drive, and it is small: the installer is under 4 MB.</p>
 <p>What it does not do: it has no store, imports libraries only from Steam (with your own Web API key), has no plugins, no controller mode and no emulator setup. It is a test version, 0.9.x, and the installer has no paid signature, so Windows may warn about it the first time.</p>
 {{library|The library in Chronex Launcher}}
 <h2>Using them together</h2>
@@ -238,7 +238,7 @@ export const GUIDES = [
 <h2>Playnite</h2>
 <p>${a('playnite', PLAYNITE, 'Playnite')} лучше всех собирает библиотеку: подключает Steam, Epic, GOG, EA app, Battle.net, Ubisoft Connect и другие сервисы, включая неустановленные игры, поддерживает множество эмуляторов приставок, имеет полноэкранный режим под геймпад и расширяется плагинами и темами. Время в играх он считает, а данные держит на вашем ПК. Работает в Windows 10 и 11 (${a('playnite-code', PLAYNITE_CODE, 'репозиторий')}).</p>
 <h2>Chronex Launcher</h2>
-<p>Это наша программа. Она намеренно уже: запускать игры и помнить, во что вы играли. У каждой сессии есть дата и, если нужно, заметка; есть карта дней, цена часа, серия, 96 достижений и итоги года. Работает в Windows и Linux, приложение для Android держит ту же библиотеку через ваш Google Drive, и она небольшая: установщик меньше 4 МБ.</p>
+<p>Это наша программа. Она намеренно уже: запускать игры и помнить, во что вы играли. У каждой сессии есть дата и, если нужно, заметка; есть карта дней, цена часа, серия, 128 достижений и итоги года. Работает в Windows и Linux, приложение для Android держит ту же библиотеку через ваш Google Drive, и она небольшая: установщик меньше 4 МБ.</p>
 <p>Чего в ней нет: магазина, импорта библиотек кроме Steam (и тот — с вашим ключом Web API), плагинов, режима под геймпад и настройки эмуляторов. Это тестовая версия 0.9.x, и у установщика нет платной подписи, поэтому в первый раз Windows может предупредить.</p>
 {{library|Библиотека в Chronex Launcher}}
 <h2>Можно и вместе</h2>
@@ -267,7 +267,7 @@ export const GUIDES = [
 <h2>Playnite</h2>
 <p>${a('playnite', PLAYNITE, 'Playnite')} найкраще збирає бібліотеку: під’єднує Steam, Epic, GOG, EA app, Battle.net, Ubisoft Connect та інші сервіси, зокрема невстановлені ігри, підтримує багато емуляторів приставок, має повноекранний режим під геймпад і розширюється плагінами й темами. Час в іграх він рахує, а дані тримає на вашому ПК. Працює у Windows 10 і 11 (${a('playnite-code', PLAYNITE_CODE, 'репозиторій')}).</p>
 <h2>Chronex Launcher</h2>
-<p>Це наша програма. Вона навмисно вужча: запускати ігри й пам’ятати, у що ви грали. Кожна сесія має дату й, за потреби, нотатку; є карта днів, ціна години, серія, 96 досягнень і підсумки року. Працює у Windows і Linux, застосунок для Android тримає ту саму бібліотеку через ваш Google Drive, і вона невелика: інсталятор менше 4 МБ.</p>
+<p>Це наша програма. Вона навмисно вужча: запускати ігри й пам’ятати, у що ви грали. Кожна сесія має дату й, за потреби, нотатку; є карта днів, ціна години, серія, 128 досягнень і підсумки року. Працює у Windows і Linux, застосунок для Android тримає ту саму бібліотеку через ваш Google Drive, і вона невелика: інсталятор менше 4 МБ.</p>
 <p>Чого в ній немає: крамниці, імпорту бібліотек крім Steam (і той — з вашим ключем Web API), плагінів, режиму під геймпад і налаштування емуляторів. Це тестова версія 0.9.x, а інсталятор не має платного підпису, тому першого разу Windows може попередити.</p>
 {{library|Бібліотека в Chronex Launcher}}
 <h2>Можна й разом</h2>

@@ -3,19 +3,21 @@ import type { Lang } from './i18n.ts';
 
 export const CATEGORIES = {
   library: ['collector', 'platformAgnostic', 'bigSpender'],
-  time: ['marathoner', 'timeIsRelative', 'regular', 'nightOwl'],
-  progress: ['finisher', 'platinumHunter', 'speedrunner', 'patience', 'critic', 'replayValue', 'focusMode'],
-  consistency: ['dailyGrind', 'iceBreaker'],
+  time: ['marathoner', 'timeIsRelative', 'regular', 'nightOwl', 'storyteller', 'earlyBird', 'buffet'],
+  progress: ['finisher', 'platinumHunter', 'speedrunner', 'patience', 'critic', 'replayValue', 'focusMode', 'soulmate', 'comeback', 'masterpiece'],
+  consistency: ['dailyGrind', 'iceBreaker', 'weekender', 'newYear'],
 } as const;
 export type Category = keyof typeof CATEGORIES;
 export type Theme = (typeof CATEGORIES)[Category][number];
 
-/** The site's icons, as named in icons.ts. */
+/** As named in icons.ts; the first sixteen themes have the site's icons. */
 export const ICONS = {
   collector: 'bookOpen', platformAgnostic: 'layers', bigSpender: 'wallet',
   marathoner: 'timer', timeIsRelative: 'clock4', regular: 'listChecks', nightOwl: 'moon',
   finisher: 'circleCheck', platinumHunter: 'medal', speedrunner: 'zap', patience: 'hourglass', critic: 'star', replayValue: 'repeat', focusMode: 'target',
   dailyGrind: 'flame', iceBreaker: 'snowflake',
+  storyteller: 'notebook', earlyBird: 'coffee', buffet: 'utensils', soulmate: 'heartHandshake', comeback: 'undo', masterpiece: 'crown',
+  weekender: 'calendarDays', newYear: 'partyPopper',
 } as const satisfies Record<Theme, string>;
 
 /** [en, ru, uk] for each step of a theme. */
@@ -35,10 +37,10 @@ export const NAMES: Record<Theme, [string, string, string][]> = {
   bigSpender: [
     ['Just One Game', 'Всего одна игра', 'Лише одна гра'],
     ['It Was on Sale', 'Это было по скидке', 'Це було зі знижкою'],
-    ['Critical Hit to the Wallet', 'Крит по кошельку', 'Крит по гаманцю'],
+    ['Straight to the Cart', 'Сразу в корзину', 'Одразу в кошик'],
     ['Sale Season', 'Охота на скидки', 'Полювання на знижки'],
-    ['Could Have Been a New PC', 'А мог быть новый ПК', 'А міг бути новий ПК'],
-    ['Could Have Been a Car', 'А могла быть машина', 'А могла бути машина'],
+    ['Better Not to Count', 'Лучше не считать', 'Краще не рахувати'],
+    ['Critical Hit to the Wallet', 'Крит по кошельку', 'Крит по гаманцю'],
     ['Patron of the Arts', 'Меценат индустрии', 'Меценат індустрії'],
     ["A Publisher's Dream", 'Мечта издателя', 'Мрія видавця'],
     ["Dragon's Hoard", 'Сокровищница дракона', 'Скарбниця дракона'],
@@ -92,7 +94,7 @@ export const NAMES: Record<Theme, [string, string, string][]> = {
     ["Can't Put It Down", 'Не оторваться', 'Не відірватися'],
     ['Skip Cutscene', 'Пропустить ролик', 'Пропустити ролик'],
     ['No Brakes', 'Без тормозов', 'Без гальм'],
-    ['Any%', 'Any%', 'Any%'],
+    ['Credits on Fast-Forward', 'Титры на перемотке', 'Титри на перемотці'],
     ['Frame Perfect', 'Кадр в кадр', 'Кадр у кадр'],
     ['Sound Barrier', 'Звуковой барьер', "Звуковий бар'єр"],
     ['Speed of Light', 'Скорость света', 'Швидкість світла'],
@@ -148,6 +150,54 @@ export const NAMES: Record<Theme, [string, string, string][]> = {
     ['Absolute Zero', 'Абсолютный ноль', 'Абсолютний нуль'],
     ['Cryosleep', 'Криосон', 'Кріосон'],
   ],
+  storyteller: [
+    ['Dear Diary', 'Дорогой дневник', 'Любий щоденнику'],
+    ['Notes in the Margins', 'Заметки на полях', 'Нотатки на берегах'],
+    ['Live from the Scene', 'Репортаж с места событий', 'Репортаж із місця подій'],
+    ['The Chronicler', 'Летописец', 'Літописець'],
+    ['Memoirs, Volume One', 'Мемуары, том первый', 'Мемуари, том перший'],
+  ],
+  earlyBird: [
+    ['Before the Coffee', 'Ещё до кофе', 'Ще до кави'],
+    ['Sunrise with a Gamepad', 'Рассвет с геймпадом', 'Світанок із геймпадом'],
+    ['The Rooster Overslept', 'Петух проспал', 'Півень проспав'],
+  ],
+  buffet: [
+    ['Tasting Menu', 'Дегустация', 'Дегустація'],
+    ['Channel Surfing', 'Щёлкаю каналы', 'Клацаю канали'],
+    ["Can't Decide", 'Муки выбора', 'Муки вибору'],
+    ['Chaos Theory', 'Теория хаоса', 'Теорія хаосу'],
+  ],
+  soulmate: [
+    ["It's Getting Serious", 'Всё серьёзно', 'Усе серйозно'],
+    ['Moved In Together', 'Съехались', "З'їхалися"],
+    ['Like an Old Couple', 'Как старая пара', 'Як старе подружжя'],
+    ['Till the Servers Go Dark', 'Пока не отключат серверы', 'Поки не вимкнуть сервери'],
+    ['Not Just a Game Anymore', 'Это уже не просто игра', 'Це вже не просто гра'],
+  ],
+  comeback: [
+    ['Long Time No See', 'Сколько лет, сколько зим', 'Скільки літ, скільки зим'],
+    ['What Does This Button Do?', 'А что делает эта кнопка?', 'А що робить ця кнопка?'],
+    ['The Prodigal Player', 'Блудный игрок', 'Блудний гравець'],
+    ['Necromancer', 'Некромант', 'Некромант'],
+  ],
+  masterpiece: [
+    ['Love at First Launch', 'Любовь с первого запуска', 'Кохання з першого запуску'],
+    ['Soft-Hearted', 'Доброе сердце', 'Добре серце'],
+    ['Hall of Fame', 'Зал славы', 'Зала слави'],
+    ['Everything Is a Masterpiece', 'Всё шедевр', 'Усе шедевр'],
+  ],
+  weekender: [
+    ['Both Days Booked', 'Оба дня заняты', 'Обидва дні зайняті'],
+    ['Weekend Warrior', 'Воин выходного дня', 'Воїн вихідного дня'],
+    ['A Year of Weekends', 'Год из одних выходных', 'Рік із самих вихідних'],
+    ['Monday Is a Myth', 'Понедельник — это миф', 'Понеділок — це міф'],
+  ],
+  newYear: [
+    ['Confetti on the Gamepad', 'Оливье и геймпад', "Олів'є та геймпад"],
+    ['Fireworks Can Wait', 'Салют подождёт', 'Салют зачекає'],
+    ['A Family Tradition', 'Уже традиция', 'Уже традиція'],
+  ],
 };
 
 const column = { en: 0, ru: 1, uk: 2 } as const;
@@ -187,6 +237,14 @@ export function conditionOf(id: string, need: number, lang: Lang, currency: stri
     focusMode: () => [`Play one game ${en('session')} in a row`, `Играйте в одну игру ${of('сессию', 'сессии', 'сессий')} подряд`, `Грайте в одну гру ${of('сесію', 'сесії', 'сесій')} поспіль`],
     dailyGrind: () => [`Play ${en('day')} in a row`, `Играйте ${of('день', 'дня', 'дней')} подряд`, `Грайте ${of('день', 'дні', 'днів')} поспіль`],
     iceBreaker: () => [`Use ${need === 1 ? 'a streak freeze day' : en('streak freeze day')}`, `Используйте ${of('день', 'дня', 'дней')} заморозки серии`, `Використайте ${of('день', 'дні', 'днів')} заморозки серії`],
+    storyteller: () => [need === 1 ? 'Add a note to 1 session' : `Add notes to ${en('session')}`, `Оставьте заметку к ${n} ${rule === 'one' ? 'сессии' : 'сессиям'}`, `Залиште нотатку до ${n} ${rule === 'one' ? 'сесії' : 'сесій'}`],
+    earlyBird: () => [`Start ${en('session')} between 5 and 8 am`, `Начните ${of('сессию', 'сессии', 'сессий')} между 5:00 и 8:00`, `Почніть ${of('сесію', 'сесії', 'сесій')} між 5:00 і 8:00`],
+    buffet: () => [`Play ${en('different game')} in one day`, `Сыграйте за один день в ${of('разную игру', 'разные игры', 'разных игр')}`, `Зіграйте за один день у ${of('різну гру', 'різні гри', 'різних ігор')}`],
+    soulmate: () => [`Play one game for ${en('hour')}`, `Наиграйте в одной игре ${of('час', 'часа', 'часов')}`, `Награйте в одній грі ${of('годину', 'години', 'годин')}`],
+    comeback: () => [`Return to ${en('game')} after a break of 180 days or more`, `Вернитесь к ${n} ${rule === 'one' ? 'игре' : 'играм'} после перерыва от 180 дней`, `Поверніться до ${n} ${rule === 'one' ? 'гри' : 'ігор'} після перерви від 180 днів`],
+    masterpiece: () => [`Rate ${en('game')} 10 out of 10`, `Оцените ${of('игру', 'игры', 'игр')} на 10 из 10`, `Оцініть ${of('гру', 'гри', 'ігор')} на 10 з 10`],
+    weekender: () => [`Play on both days of ${en('weekend')}`, `Играйте в оба выходных дня: ${of('уик-энд', 'уик-энда', 'уик-эндов')}`, `Грайте в обидва вихідні дні: ${of('вікенд', 'вікенди', 'вікендів')}`],
+    newYear: () => [`Play on 31 December or 1 January to see in ${en('New Year')}`, `Встретьте ${of('Новый год', 'Новых года', 'Новых годов')} с игрой: сессия 31 декабря или 1 января`, `Зустріньте ${of('Новий рік', 'Нові роки', 'Нових років')} з грою: сесія 31 грудня або 1 січня`],
   };
   return texts[themeOf(id)]()[column[lang]];
 }
