@@ -73,7 +73,9 @@ export function settingsScreen(): HTMLElement {
         line(t('set.currency'), select({ 'data-k': 'currency', onchange: (e: Event) => void run(api.setCurrency((e.target as HTMLSelectElement).value as Currency)) },
           ...([['USD', 'USD $'], ['UAH', 'UAH ₴'], ['EUR', 'EUR €']] as const).map(([v, name]) => h('option', { value: v, selected: s.currency === v }, name)))),
         h('p', { class: 'hint' }, t('set.currencyText')),
-        toggle('note-prompt', s.settings.notePrompt, on => set({ notePrompt: on }), t('set.notePrompt'))),
+        toggle('note-prompt', s.settings.notePrompt, on => set({ notePrompt: on }), t('set.notePrompt')),
+        // A phone has no map, so here the choice is the graph or nothing.
+        toggle('playtime-graph', s.settings.playtime === 'graph', on => set({ playtime: on ? 'graph' : 'map' }), t('set.playtimeGraph'))),
       card('theme', t('set.theme'), h('div', { class: 'ph-themes', role: 'radiogroup', 'aria-label': t('set.theme') }, ...THEMES.map(id => h('label', { class: 'ph-theme' },
         h('input', { type: 'radio', name: 'theme', 'data-k': `theme-${id}`, checked: s.settings.theme === id, onchange: () => set({ theme: id }) }),
         h('span', { class: 'ph-swatch', 'data-theme': id, 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})),

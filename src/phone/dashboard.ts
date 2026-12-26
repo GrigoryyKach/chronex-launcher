@@ -1,4 +1,4 @@
-// The first screen: what was played last, the year, the numbers, then the lists. No map of days.
+// The first screen: what was played last, the year, the numbers, then the lists. No map of days; the graph if chosen.
 import { api, type Dashboard, type GameView } from '../api.ts';
 import { h } from '../dom.ts';
 import { date, t } from '../i18n.ts';
@@ -6,6 +6,7 @@ import { icons } from '../icons.ts';
 import { cached, go, invalidate, openGame, render, ui } from '../store.ts';
 import { button, cover, LOGO } from '../ui/bits.ts';
 import { mostPlayed, numbers, onThisDay, recentSessions } from '../ui/dashboard.ts';
+import { playGraph } from '../ui/graph.ts';
 import { gameMenu } from '../ui/menus.ts';
 import { recapBand } from './recap.ts';
 import { levelChip } from '../ui/level.ts';
@@ -74,6 +75,7 @@ export function dashboardScreen(): HTMLElement {
           button('dash-retry', t('load.retry'), () => { invalidate(); render(); }, { icon: icons.refresh })),
         !answer && h('div', { class: 'block', role: 'status', 'aria-label': t('load.label') }, h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton tall' })),
         data && numbers(data),
+        data && ui.state!.settings.playtime === 'graph' && playGraph(data),
         data && mostPlayed(data),
         data && recentSessions(data),
         data && data.onThisDay.length > 0 && onThisDay(data))));

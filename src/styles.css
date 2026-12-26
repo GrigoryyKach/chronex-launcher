@@ -200,6 +200,33 @@ button.cell:hover { box-shadow: 0 0 0 2px var(--ink); }
 .map-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
 .legend { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; font-size: var(--text-xs); color: var(--ink-2); }
 .legend .cell { width: 14px; }
+/* The graph is drawn in per cent of its plot: the lines stretch, the dots and the names do not. */
+.graph { container-type: inline-size; gap: var(--space-2); }
+.graph-choice { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.graph-best { display: flex; min-height: 26px; margin: 0; font-size: var(--text-s); }
+.graph-best > span { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3); border: 1px solid var(--line-hi); border-radius: 999px; color: var(--time-ink); }
+.graph-body { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 200px 18px; gap: var(--space-2); padding-top: var(--space-2); }
+.graph-y, .graph-x, .graph-plot { position: relative; font-size: var(--text-xs); color: var(--ink-2); }
+.graph-y span { position: absolute; right: 0; transform: translateY(-50%); }
+.graph-x { grid-column: 2; white-space: nowrap; }
+.graph-x span { position: absolute; transform: translateX(-50%); }
+.graph-svg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.graph-svg stop { stop-color: var(--action); stop-opacity: 0.35; }
+.graph-svg stop:last-child { stop-opacity: 0.02; }
+.graph-grid { fill: none; stroke: var(--line); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.graph-line { fill: none; stroke: var(--action-hi); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.graph-point { position: absolute; top: 0; bottom: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.graph-point:focus-visible { outline-offset: -2px; border-radius: var(--radius-s); }
+.graph-dot { position: absolute; left: 50%; width: 10px; height: 10px; border: 2px solid var(--paper); border-radius: 50%; background: var(--action-hi); transform: translate(-50%, -50%); opacity: 0; }
+.graph-point:is(:hover, :focus-visible, [aria-pressed='true']) .graph-dot { opacity: 1; }
+.graph-point[aria-pressed='true'] .graph-dot { width: 14px; height: 14px; }
+@container (max-width: 700px) { .graph-x .thin { display: none; } }
+/* Narrow: the title, the sum and each choice have a line of their own, so no period moves the plot. */
+@container (max-width: 480px) {
+  .graph .block-title { flex-direction: column; width: 100%; }
+  .graph-choice { display: grid; width: 100%; }
+  .graph-choice select { width: 100%; }
+}
 .day-detail { background: var(--panel); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 .day-detail h3 { margin: 0 0 var(--space-2); font-size: var(--text-s); font-weight: 600; }
 .day-detail ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-1) var(--space-5); }

@@ -97,7 +97,7 @@ function legend(): HTMLElement {
     h('span', {}, t('map.more')));
 }
 
-function dayDetail(day: number, total: number): HTMLElement {
+export function dayDetail(day: number, total: number): HTMLElement {
   const answer = total ? cached<GameHours[]>(`day-${day}`, () => api.dayGames(day)) : [];
   let list = Array.isArray(answer) ? answer : undefined;
   const running = timerParts(ui.state!.timer, now()).find(p => p.day === day);

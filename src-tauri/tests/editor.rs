@@ -249,6 +249,12 @@ fn notes_are_written_asked_for_and_removed_with_their_session() {
     assert_eq!(e.pending_count(), before - 2);
     let old: Settings = serde_json::from_str("{}").unwrap();
     assert!(!old.note_prompt);
+    // An older file shows the map, and so does a value of a newer version.
+    assert_eq!(old.playtime, "map");
+    for (asked, kept) in [("graph", "graph"), ("rings", "map")] {
+        e.set_settings(Settings { playtime: asked.into(), ..Settings::default() }).unwrap();
+        assert_eq!(e.settings.playtime, kept);
+    }
 }
 
 #[test]

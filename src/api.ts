@@ -57,6 +57,7 @@ export interface Settings {
   hideOnPlay: boolean; whenPlaying: 'tray' | 'minimize'; // where to, when hideOnPlay
   theme: string; // one of THEMES
   notePrompt: boolean; // ask for a note after a session
+  playtime: 'map' | 'graph'; // how the dashboard shows the playtime
   autostart: boolean; // start with the system, in the tray; says what the system really has
   autoBackup: boolean; // send changes to Drive by itself; off: only "Sync now" sends
   scanFolders: string[]; // where games are looked for; changed by its own commands only

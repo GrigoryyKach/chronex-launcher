@@ -290,7 +290,7 @@ const state: AppState = {
     error: scene === 'error' ? params.get('code') ?? 'http' : undefined,
     missing: scene === 'missing' ? [{ kind: 'session', sessionId: 's4', title: games[0].title, hours: 1.58, endedAt: at(0, 19, 55) }, { kind: 'game', sessionId: 'g9', title: 'Northwind Relay', hours: 0, endedAt: at(0, 14, 15) }] : [],
   },
-  settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, autostart: false, autoBackup: params.get('auto') !== 'off', language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
+  settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, playtime: params.get('playtime') === 'graph' ? 'graph' : 'map', autostart: false, autoBackup: params.get('auto') !== 'off', language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true },
 };
 
 if (phone) {

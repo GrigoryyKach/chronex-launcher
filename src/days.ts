@@ -69,3 +69,54 @@ export function monthDays(year: number, month: number): number[] {
   const lead = (new Date(year, month, 1).getDay() + 6) % 7;
   return Array.from({ length: 42 }, (_, i) => new Date(year, month, 1 - lead + i).getTime());
 }
+
+// The playtime graph. A month is its first midnight.
+export const monthStart = (ts: number) => new Date(new Date(ts).getFullYear(), new Date(ts).getMonth(), 1).getTime();
+
+/** The months of the period: the last twelve with this one, or all of a year. */
+export function periodMonths(period: Period, now: number): number[] {
+  const d = new Date(now);
+  return Array.from({ length: 12 }, (_, i) => (period === 'last' ? new Date(d.getFullYear(), d.getMonth() - 11 + i, 1) : new Date(period, i, 1)).getTime());
+}
+
+/** Every day of the month that starts at `start`. */
+export function daysOfMonth(start: number): number[] {
+  const d = new Date(start);
+  return Array.from({ length: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() }, (_, i) => new Date(d.getFullYear(), d.getMonth(), i + 1).getTime());
+}
+
+export interface Point { start: number; hours: number | null } // null: not come yet, so not drawn
+
+/** One point per day of the chosen month, else one per month of the period. */
+export function graphPoints(hours: Map<number, number>, period: Period, month: number, now: number): Point[] {
+  if (month) return daysOfMonth(month).map(day => ({ start: day, hours: day > now ? null : hours.get(day) ?? 0 }));
+  const sums = new Map<number, number>();
+  for (const [day, h] of hours) sums.set(monthStart(day), (sums.get(monthStart(day)) ?? 0) + h);
+  return periodMonths(period, now).map(m => ({ start: m, hours: m > now ? null : sums.get(m) ?? 0 }));
+}
+
+/** Round steps of the hour scale, from 0 to the first one that covers `max`. */
+export function ticks(max: number): number[] {
+  if (max <= 0) return [0, 1, 2, 3, 4];
+  const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(0.25, [1, 2, 5, 10].map(n => n * mag).find(n => n >= raw)!);
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+}
+
+/**
+ * An SVG path through the points that rises and falls only where they do (Fritsch–Butland tangents),
+ * so it never dips below zero between two of them or overshoots a peak.
+ */
+export function smooth(p: [number, number][]): string {
+  if (!p.length) return '';
+  const slope = p.slice(1).map(([x, y], i) => (y - p[i][1]) / (x - p[i][0]));
+  const tangent = p.map((_, i) => {
+    const a = slope[i - 1] ?? slope[i] ?? 0, b = slope[i] ?? a;
+    return a * b > 0 ? 2 / (1 / a + 1 / b) : 0;
+  });
+  const n = (v: number) => Math.round(v * 1000) / 1000;
+  return `M${n(p[0][0])},${n(p[0][1])}` + p.slice(1).map(([x, y], i) => {
+    const [px, py] = p[i], third = (x - px) / 3;
+    return `C${n(px + third)},${n(py + tangent[i] * third)} ${n(x - third)},${n(y - tangent[i + 1] * third)} ${n(x)},${n(y)}`;
+  }).join('');
+}

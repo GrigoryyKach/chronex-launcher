@@ -45,6 +45,8 @@ pub struct Settings {
     pub theme: String,
     /// Ask for a note after a session, as the site's setting does. Off unless the user turns it on.
     pub note_prompt: bool,
+    /// How the dashboard shows the playtime: `map` | `graph`.
+    pub playtime: String,
     /// Start with the system. The system holds the truth: the state is read from there, see `autostart`.
     pub autostart: bool,
     /// Send changes to Drive by itself. Off: only "Sync now" sends; newer files are still fetched.
@@ -55,7 +57,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, autostart: false, auto_backup: true, scan_folders: Vec::new() }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, playtime: "map".into(), autostart: false, auto_backup: true, scan_folders: Vec::new() }
     }
 }
 
@@ -68,6 +70,9 @@ impl Settings {
     fn normalized(mut self) -> Self {
         if self.when_playing == "stay" {
             (self.when_playing, self.hide_on_play) = ("tray".into(), false);
+        }
+        if self.playtime != "graph" {
+            self.playtime = "map".into();
         }
         if !THEMES.iter().any(|(id, _)| *id == self.theme) {
             self.theme = "chronex".into();

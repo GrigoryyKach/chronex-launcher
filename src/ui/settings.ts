@@ -54,6 +54,7 @@ function items(s: AppState, full: boolean): Item[] {
   const setting = (k: string, key: 'closeToTray' | 'hideOnPlay' | 'notePrompt' | 'autostart', text: string) => toggle(k, s.settings[key], on => set({ [key]: on }), text);
   const where = (value: Settings['whenPlaying']) => h('button', { type: 'button', class: 'seg', 'data-k': `when-${value}`, 'aria-pressed': String(s.settings.whenPlaying === value), onclick: () => set({ whenPlaying: value }) }, t(`set.${value}`));
   const account = s.sync.account;
+  const shown = (value: Settings['playtime']) => h('button', { type: 'button', class: 'seg', 'data-k': `playtime-${value}`, 'aria-pressed': String(s.settings.playtime === value), onclick: () => set({ playtime: value }) }, t(`set.${value}`));
 
   return [
     { tab: 'general', find: 'find.language', title: t('set.language'), body: [
@@ -83,6 +84,8 @@ function items(s: AppState, full: boolean): Item[] {
         h('input', { type: 'radio', name: 'theme', 'data-k': `theme-${id}`, checked: s.settings.theme === id, onchange: () => set({ theme: id }) }),
         sample(id),
         h('span', { class: 'theme-name' }, h('span', {}, t(`theme.${id}`)), icon(icons.check)))))] },
+    { tab: 'appearance', find: 'find.playtime', title: t('set.playtime'), body: [
+      h('div', { class: 'segmented two', role: 'group', 'aria-label': t('set.playtime') }, shown('map'), shown('graph'))] },
     { tab: 'sound', find: 'find.sound', title: t('set.sound'), body: soundControls() },
     ...integrationItems(s, full),
     { tab: 'data', find: 'find.drive', title: t('set.drive'), body: [

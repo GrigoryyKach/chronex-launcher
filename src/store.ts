@@ -23,7 +23,8 @@ export const ui = {
   reversed: false,
   query: '',
   period: 'last' as Period,
-  cursor: 0, // the day of the map that holds the tab stop
+  graphMonth: 0, // the month the graph shows by days, 0 = the whole period
+  cursor: 0, // the day of the map or point of the graph that holds the tab stop
   day: 0, // the chosen day, 0 = none
   topAll: false,
   tab: 'general', // the settings tab

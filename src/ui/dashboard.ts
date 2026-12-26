@@ -13,6 +13,7 @@ import { emptyView } from './empty.ts';
 import { gameMenu, sessionMenu } from './menus.ts';
 import { sessionsWindow } from './sessions.ts';
 import { playMap } from './map.ts';
+import { playGraph } from './graph.ts';
 import { hideTip, showTip } from './tip.ts';
 
 export function dashboardView(): HTMLElement {
@@ -27,7 +28,7 @@ export function dashboardView(): HTMLElement {
       button('dash-retry', t('load.retry'), () => { invalidate(); render(); }, { icon: icons.refresh })),
     !answer && h('div', { class: 'block', role: 'status', 'aria-label': t('load.label') }, h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton tall' })),
     data && numbers(data),
-    data && playMap(data),
+    data && (ui.state!.settings.playtime === 'graph' ? playGraph(data) : playMap(data)),
     data && h('div', { class: 'split' }, mostPlayed(data), recentSessions(data)),
     data && h('div', { class: `split ${data.onThisDay.length ? '' : 'one'}` }, timeOfDay(data), data.onThisDay.length > 0 && onThisDay(data))));
 }
