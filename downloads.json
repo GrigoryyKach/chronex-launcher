@@ -2,18 +2,49 @@
  "releases": {
   "v0.9.12": {
    "published": "2026-12-25",
-   "win": 2,
+   "win": 3,
    "appimage": 2,
    "deb": 2,
-   "android": 2,
+   "android": 4,
+   "zip": 4,
+   "tar": 3
+  },
+  "v0.9.15": {
+   "published": "2026-12-25",
+   "win": 1,
+   "appimage": 0,
+   "deb": 0,
+   "android": 0,
    "zip": 2,
-   "tar": 2
+   "tar": 1
+  },
+  "v0.9.14": {
+   "published": "2026-12-25",
+   "win": 1,
+   "appimage": 1,
+   "deb": 0,
+   "android": 0,
+   "zip": 1,
+   "tar": 1
+  },
+  "v0.9.13": {
+   "published": "2026-12-25",
+   "win": 2,
+   "appimage": 1,
+   "deb": 0,
+   "android": 1,
+   "zip": 2,
+   "tar": 1
   }
  },
  "history": [
   {
    "date": "2026-12-25",
    "total": 12
+  },
+  {
+   "date": "2026-12-26",
+   "total": 33
   }
  ]
 }
