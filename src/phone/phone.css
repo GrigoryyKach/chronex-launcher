@@ -104,6 +104,10 @@
 .ph-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 900px; margin: 0 auto; padding: var(--space-2) var(--side); font-size: var(--text-s); }
 .ph-order .sorting { gap: var(--space-2); }
 .phone .ph-order select { font-size: var(--text-s); }
+/* The sort looks 36px and is pressed on 44: the select's extra height is a clear border, the button's a layer. */
+.phone .ph-order select { min-height: 44px; margin-block: -4px; border: solid transparent; border-width: 4px 1px; border-radius: calc(var(--radius) + 1px) / calc(var(--radius) + 4px); background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--field-line); }
+.phone .ph-order .btn { position: relative; width: 36px; min-height: 36px; height: 36px; padding: 0; }
+.phone .ph-order .btn::after { content: ''; position: absolute; inset: -5px; }
 /* columns in em: larger text takes fewer of them, so hours and status keep to one line */
 .ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4em, 1fr)); gap: var(--space-4) var(--space-2); max-width: 900px; margin: 0 auto; padding: 0 var(--side) var(--space-6); }
 .phone .ph-grid .card { padding: 0; container-type: normal; content-visibility: auto; contain-intrinsic-size: auto 220px; }
