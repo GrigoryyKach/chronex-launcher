@@ -101,14 +101,14 @@ export function playGraph(data: Dashboard): HTMLElement {
         h('h2', {}, title),
         h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: hoursShort(sum), days: tn('days', inView.length) }) : t('graph.empty'))),
       h('div', { class: 'graph-choice' },
+        h('p', { class: 'graph-best' }, !!best && h('span', {}, icon(icons.flame),
+          t('graph.best', { name: month ? dayOf(best.start) : period === 'last' ? monthYear(best.start) : monthName(new Date(best.start).getMonth() + 1), hours: hoursShort(best.hours) }))),
         choose('period', t('map.period'), v => ({ period: v === 'last' ? 'last' : Number(v), graphMonth: 0 }), [
           h('option', { value: 'last', selected: period === 'last' }, t('map.last')),
           ...years.map(n => h('option', { value: n, selected: period === n }, n))]),
         choose('graph-month', t('graph.month'), v => ({ graphMonth: Number(v) }), [
           h('option', { value: 0, selected: !month }, t('graph.whole')),
           ...[...months].reverse().map(m => h('option', { value: m, selected: month === m }, period === 'last' ? monthYear(m) : monthName(new Date(m).getMonth() + 1)))]))),
-    h('p', { class: 'graph-best' }, !!best && h('span', {}, icon(icons.flame),
-      t('graph.best', { name: month ? dayOf(best.start) : period === 'last' ? monthYear(best.start) : monthName(new Date(best.start).getMonth() + 1), hours: hoursShort(best.hours) }))),
     h('div', { class: 'graph-body' },
       h('div', { class: 'graph-y num', 'aria-hidden': 'true' }, ...scale.map(mark)),
       h('div', { class: 'graph-plot', role: 'group', 'aria-label': t('graph.label') }, svg, ...drawn.map(point)),
