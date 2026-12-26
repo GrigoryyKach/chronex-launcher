@@ -217,6 +217,9 @@
 .phone .menu-item { min-height: 48px; font-size: var(--text-m); }
 .phone dialog .recap-years { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); overflow-y: auto; }
 
+/* rows with a menu on a long press: the press must not select them too (a note keeps its own rule) */
+.phone dialog:is(.sessions-window, .otd-window) li { user-select: none; -webkit-touch-callout: none; }
+
 /* achievements */
 .phone .ach-page { padding: var(--space-4) var(--side) var(--space-6); max-width: 640px; }
 .phone .ach-nears { display: flex; gap: var(--space-3); margin: 0 calc(-1 * var(--side)); padding: var(--space-1) var(--side); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--side); }

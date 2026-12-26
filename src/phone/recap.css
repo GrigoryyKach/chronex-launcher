@@ -1,6 +1,8 @@
 /* The story's frame, and in portrait every scene recomposed for a tall screen. Sideways the window's own
    design (../recap.css) is already the right shape. */
 .phone dialog.recap { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border: 0; border-radius: 0; touch-action: none; -webkit-touch-callout: none; }
+/* a modal dialog is selectable by the browser's own style: a hold would select text and lose the pause */
+.phone dialog.recap { user-select: none; }
 .ph-recap .rc-top { flex-direction: column; align-items: stretch; gap: var(--space-1); padding: var(--space-3) var(--space-3) 0; }
 .ph-recap .rc-steps { flex: none; margin: 0; gap: 3px; }
 .ph-recap .rc-steps span { flex: 1; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
