@@ -20,7 +20,11 @@ export const CSS = `
 .cxg-btn svg { width: 18px; height: 18px; flex: none; }
 .cxg-btn:hover { border-color: var(--action, #4f8ef7); }
 .cxg-btn:focus-visible { outline: 2px solid var(--action, #4f8ef7); outline-offset: 2px; }
-.cxg-btn.cxg-main { background: var(--action, #4f8ef7); border-color: transparent; color: var(--action-ink, #0d1117); min-width: 124px; }
+/* the game is violet: the page's filled blue is the download's alone */
+.cxg-btn.cxg-main { background: color-mix(in srgb, var(--time, #9b5cf6) 22%, var(--panel, #161b22)); border-color: var(--time, #9b5cf6); min-width: 124px; }
+.cxg-btn.cxg-main:hover { background: color-mix(in srgb, var(--time, #9b5cf6) 34%, var(--panel, #161b22)); border-color: var(--time-ink, #c0a0fb); }
+.cxg-btn.cxg-main:active { background: color-mix(in srgb, var(--time, #9b5cf6) 46%, var(--panel, #161b22)); }
+.cxg-btn.cxg-main:focus-visible { outline-color: var(--time-ink, #c0a0fb); }
 .cxg-btn.cxg-icon { padding: 0; }
 .cxg-card { position: absolute; z-index: 3; left: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 24px); padding: 18px 28px; border: 1px solid var(--line-hi, #3a414c); border-radius: 16px; background: color-mix(in srgb, var(--panel, #161b22) 96%, transparent); box-shadow: 0 24px 70px #000c; text-align: center; font-family: var(--font-body, 'Onest', system-ui, sans-serif); color: var(--ink, #e6edf3); animation: cxg-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .cxg-card p { margin: 0; color: inherit; }

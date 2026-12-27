@@ -99,7 +99,7 @@ const footer = (lang, t) => `<footer class="foot" id="support">
   <div>
     <h2>${t.footer.support}</h2>
     <p>${t.footer.text}</p>
-    <a class="btn primary" data-k="donate" href="${AUTHOR}" rel="noopener">${icon('heart')}<span>${t.footer.button}</span></a>
+    <a class="btn" data-k="donate" href="${AUTHOR}" rel="noopener">${icon('heart')}<span>${t.footer.button}</span></a>
     <ul class="foot-links">
       ${GUIDES.map(g => `<li><a data-k="foot-${g.slug.replace('.html', '')}" href="${g.slug}">${g[lang].h1}</a></li>`).join('')}
     </ul>
@@ -152,7 +152,7 @@ export function home(lang, android = ANDROID) {
       <a data-k="bar-support" class="wide" href="#support">${t.nav.support}</a>
     </nav>
     ${langs(lang, '', t).replaceAll('data-k="lang-', 'data-k="bar-lang-')}
-    <a class="btn primary" data-k="bar-get" href="#download">${t.nav.get}</a>
+    <a class="btn" data-k="bar-get" href="#download">${t.nav.get}</a>
   </div>
 </header>
 
@@ -286,7 +286,7 @@ export function counts(lang, android = ANDROID) {
     <a class="bar-logo" data-k="bar-top" href="./" aria-label="${d.back}">${logo()}</a>
     <nav><a data-k="bar-home" href="./">${d.back}</a></nav>
     ${langs(lang, 'downloads.html', t)}
-    <a class="btn primary" data-k="bar-get" href="./#download">${t.nav.get}</a>
+    <a class="btn" data-k="bar-get" href="./#download">${t.nav.get}</a>
   </div>
 </header>
 <main class="stats">
@@ -324,7 +324,7 @@ export function guide(lang, slug) {
     <a class="bar-logo" data-k="bar-top" href="./" aria-label="${ui.home}">${logo()}</a>
     <nav><a data-k="bar-home" href="./">${ui.home}</a><a data-k="bar-downloads" href="downloads.html">${t.nav.downloads}</a></nav>
     ${langs(lang, slug, t)}
-    <a class="btn primary" data-k="bar-get" href="./#download">${t.nav.get}</a>
+    <a class="btn" data-k="bar-get" href="./#download">${t.nav.get}</a>
   </div>
 </header>
 <main class="guide">

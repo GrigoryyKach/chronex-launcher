@@ -29,6 +29,18 @@ if (get && system && get.dataset[system]) {
   if (other.dataset[`${system}Label`]) other.textContent = other.dataset[`${system}Label`];
 }
 
+// one blue button at a time: the bar's "Download" is filled only while no other one is on screen
+const barGet = document.querySelector('[data-k=bar-get]');
+if (barGet) {
+  const others = document.querySelectorAll('.btn.primary'), shown = new Set();
+  const watch = new IntersectionObserver(list => {
+    for (const e of list) shown[e.isIntersecting ? 'add' : 'delete'](e.target);
+    barGet.classList.toggle('primary', !shown.size);
+  });
+  others.forEach(b => watch.observe(b));
+  if (!others.length) barGet.classList.add('primary');
+}
+
 background();
 
 // the slides of Year in review step only where they can be seen

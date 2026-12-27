@@ -59,3 +59,9 @@ test('the preview picture, the sitemap and every link of the site exist', () => 
     assert.doesNotMatch(text, /mychronex|\{\{/, url);
   }
 });
+
+test('the only filled buttons of the markup are downloads', () => {
+  for (const [url, text] of html) {
+    for (const [, key] of text.matchAll(/class="btn primary[^"]*" data-k="([^"]+)"/g)) assert.match(key, /^(hero-get|get-win|guide-get)$/, url);
+  }
+});
