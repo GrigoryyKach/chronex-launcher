@@ -14,7 +14,7 @@
    "win": 1,
    "appimage": 0,
    "deb": 0,
-   "android": 0,
+   "android": 1,
    "zip": 2,
    "tar": 1
   },
@@ -35,6 +35,33 @@
    "android": 1,
    "zip": 2,
    "tar": 1
+  },
+  "v0.9.18": {
+   "published": "2026-12-27",
+   "win": 4,
+   "appimage": 0,
+   "deb": 0,
+   "android": 1,
+   "zip": 2,
+   "tar": 1
+  },
+  "v0.9.17": {
+   "published": "2026-12-26",
+   "win": 1,
+   "appimage": 0,
+   "deb": 0,
+   "android": 1,
+   "zip": 2,
+   "tar": 1
+  },
+  "v0.9.16": {
+   "published": "2026-12-26",
+   "win": 1,
+   "appimage": 0,
+   "deb": 0,
+   "android": 1,
+   "zip": 2,
+   "tar": 1
   }
  },
  "history": [
@@ -45,6 +72,10 @@
   {
    "date": "2026-12-26",
    "total": 33
+  },
+  {
+   "date": "2026-12-27",
+   "total": 52
   }
  ]
 }
