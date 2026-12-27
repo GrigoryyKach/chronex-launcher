@@ -172,7 +172,9 @@
 .phone dialog:is(.editor, .sessions-window, .otd-window)[open] { display: flex; flex-direction: column; }
 .phone dialog.add-window > form { max-width: 560px; margin: 0 auto; }
 .phone dialog:is(.editor, .add-window) > .actions, .phone dialog.add-window form > .actions { position: sticky; bottom: 0; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); background: var(--panel); }
-.phone .editor-tabs button { flex: 1; min-height: 48px; font-size: var(--text-m); }
+/* with a large system font the third tab takes a second line, whole */
+.phone .editor-tabs { flex-wrap: wrap; }
+.phone .editor-tabs button { flex: 1 1 auto; min-height: 48px; padding-inline: var(--space-1); font-size: var(--text-m); }
 .phone .editor-body { padding: var(--space-4) 0 var(--space-4); }
 .phone .editor-pair { grid-template-columns: minmax(0, 1fr); }
 .phone .editor .editor-dates { grid-template-columns: minmax(0, 1fr); }
@@ -192,7 +194,7 @@
 .phone .platinum-switch { justify-content: space-between; }
 .phone .platinum-switch .switch { flex: 1; justify-content: flex-start; }
 .phone .cover-field { grid-template-columns: 96px minmax(0, 1fr); }
-.phone .cover-field .actions { flex-direction: column; }
+.phone .cover-field .actions { flex-direction: column; flex-wrap: nowrap; }
 .phone .cover-field .actions > .btn { flex: none; align-self: stretch; }
 .phone .field > input { width: 100%; }
 .phone dialog.calendar { width: min(360px, calc(100% - 16px)); padding: var(--space-4) var(--space-3); }
@@ -332,7 +334,9 @@
 .phone .ach-chips > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* 8. a long button takes a line of its own instead of breaking its words */
 .phone dialog .actions.end > .btn, .phone dialog form > .actions > .btn { flex: 1 1 auto; white-space: nowrap; }
-.phone .ph-set .actions > .btn { white-space: nowrap; }
+/* the narrowest screen with a large system font: what still does not fit breaks into two lines */
+.phone .ph-set .actions > .btn { max-width: 100%; }
+.phone .numbers .big, .phone .numbers .note > span, .phone .otd-tag { white-space: normal; }
 .ph-outro-actions > .btn:not(.primary) { flex-basis: 100%; }
 /* 10. tabs share the width, and a long name gets what it needs */
 .ph-nav { grid-template-columns: repeat(4, minmax(max-content, 1fr)); column-gap: 6px; padding-inline: 4px; }
