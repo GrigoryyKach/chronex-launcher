@@ -104,6 +104,7 @@ const footer = (lang, t) => `<footer class="foot" id="support">
       ${GUIDES.map(g => `<li><a data-k="foot-${g.slug.replace('.html', '')}" href="${g.slug}">${g[lang].h1}</a></li>`).join('')}
     </ul>
     <ul class="foot-links">
+      <li><a data-k="foot-downloads" href="downloads.html">${t.nav.downloads}</a></li>
       <li><a data-k="source" href="https://github.com/${REPO}">${t.footer.source}</a></li>
       <li><a data-k="licences" href="${lang === 'en' ? '' : '../'}licenses.txt">${t.footer.icons}</a></li>
     </ul>

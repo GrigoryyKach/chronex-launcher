@@ -262,24 +262,44 @@ td { color: var(--ink-soft); }
   .hero-nav { gap: var(--space-2) var(--space-3); }
   .hero-head { max-width: calc(100% - 16px); }
 }
-/* low phones (360 x 640): the head stays within 176px, so that the game keeps twelve rows */
-@media (max-width: 480px) and (max-height: 700px) {
-  .hero-head { gap: var(--space-1); padding-top: var(--space-1); }
-  .hero-nav { flex-wrap: nowrap; gap: var(--space-2); margin: 0; font-size: var(--text-s); }
-  .hero-nav .logo { height: 20px; }
-  .hero-nav .langs a { min-width: 28px; height: 28px; }
-  .hero-head h1 { font-size: 1.375rem; }
-  .hero-head p { font-size: var(--text-xs); line-height: 1.35; }
-  .hero-act { margin: 0; }
-  .hero-head .btn.big { min-height: 36px; font-size: var(--text-m); }
-  .hero-act .plain { display: none; }
-}
 @media (max-width: 420px) {
   .bar .logo { height: 22px; }
   .bar .langs a { min-width: 28px; }
   .bar .btn { padding-inline: var(--space-3); }
 }
 .note a { display: inline-block; }
+/* a phone, upright or on its side: the first screen keeps to the headline, the button and the game */
+@media (max-width: 560px), (pointer: coarse) and (max-height: 500px) {
+  .hero-nav > a, .hero-act .plain, .bar nav { display: none; }
+  .hero-head { gap: var(--space-4); }
+  .hero-act { margin: 0; }
+  .hero-more { bottom: 0; min-height: 44px; border: 0; background: none; }
+  .hero.cxg-playing .hero-more { visibility: hidden; }
+  .bar-in { flex-wrap: nowrap; gap: var(--space-2); }
+  .bar .langs { margin-left: auto; }
+  html { scroll-padding-top: var(--space-8); }
+}
+@media (max-width: 360px) {
+  .bar .logo { height: 18px; }
+  .bar .langs { gap: 0; }
+  .bar .langs a { min-width: 26px; }
+  .bar .btn { padding-inline: var(--space-2); font-size: var(--text-s); }
+}
+@media (max-height: 560px) and (pointer: coarse) {
+  .hero-head { gap: var(--space-2); }
+  .hero-more { bottom: 4px; min-width: 44px; justify-content: center; }
+}
+/* low phones (360 x 640): the head stays within 176px, so that the game keeps twelve rows */
+@media (max-width: 480px) and (max-height: 700px) {
+  .hero-head { gap: var(--space-3); padding-top: var(--space-2); }
+  .hero-nav { flex-wrap: nowrap; gap: var(--space-2); margin: 0; font-size: var(--text-s); }
+  .hero-nav .logo { height: 20px; }
+  .hero-nav .langs a { min-width: 28px; height: 28px; }
+  .hero-head h1 { font-size: 1.375rem; }
+  .hero-head p { font-size: var(--text-xs); line-height: 1.35; }
+  .hero-act { margin: 0; }
+  .hero-head .btn.big { min-height: 44px; font-size: var(--text-m); }
+}
 .cards .shot { aspect-ratio: 370 / 172; }
 @media (max-width: 560px) {
   #data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -256,6 +256,7 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
   /** The end card and the pad stand in the free part, under the heading and above the bar. */
   function place(): void {
     const origin = host.getBoundingClientRect(), bar = hud.getBoundingClientRect();
+    if (clear) host.style.setProperty('--cxg-head', `${Math.round(clear.getBoundingClientRect().bottom - origin.top)}px`);
     if (!touch) pad.style.bottom = `${Math.max(0, origin.bottom - bar.top) + 8}px`;
     if (!card) return;
     // on a touch screen the legend floats above the bar, and beside the column the whole height is free
@@ -292,6 +293,8 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
     mute.setAttribute('aria-label', sound.on ? texts.soundOff : texts.soundOn);
     mute.setAttribute('aria-pressed', String(sound.on));
     host.classList.toggle('cxg-playing', mode === 'play');
+    host.classList.toggle('cxg-idle', mode === 'idle');
+    host.classList.toggle('cxg-has-best', record > 0);
     figures();
   }
 
@@ -650,7 +653,7 @@ export function mountGame(host: HTMLElement, options: { texts: GameTexts; clear?
       sizes.disconnect();
       sound.close();
       for (const node of [canvas, hud, pad, status, card, host.querySelector('.cxg-toast')]) node?.remove();
-      host.classList.remove('cxg-playing');
+      host.classList.remove('cxg-playing', 'cxg-idle', 'cxg-has-best');
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet);
     },
   };

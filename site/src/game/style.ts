@@ -70,7 +70,7 @@ export const CSS = `
 .cxg-touch .cxg-bar { box-sizing: border-box; width: 100%; padding: 6px; }
 .cxg-touch .cxg-stats { flex-wrap: wrap; justify-content: center; }
 .cxg-touch .cxg-buttons { width: 100%; }
-.cxg-touch .cxg-main { flex: 1; min-width: 0; }
+.cxg-touch .cxg-buttons .cxg-main { flex: 1; min-width: 0; }
 .cxg-touch.cxg-side .cxg-pad { bottom: 12px; }
 .cxg-touch.cxg-side .cxg-hud { left: auto; right: 8px; bottom: 164px; width: 160px; }
 .cxg-touch.cxg-side .cxg-legend { width: 160px; }
@@ -81,8 +81,26 @@ export const CSS = `
 .cxg-touch.cxg-tight .cxg-stats { flex-wrap: nowrap; gap: 8px; }
 .cxg-touch.cxg-tight .cxg-stats dt, .cxg-touch.cxg-tight .cxg-stats div:last-child { display: none; }
 .cxg-touch .cxg-toast { box-sizing: border-box; translate: none; }
+/* upright, while playing: the rules take the strip under the cross, where no days run */
+.cxg-touch:not(.cxg-side).cxg-playing .cxg-legend { visibility: visible; position: absolute; top: calc(100% + 2px); bottom: auto; left: 0; justify-content: center; align-content: center; width: calc(100vw - 16px); height: 32px; gap: 0 10px; padding: 0; background: none; line-height: 16px; }
+.cxg-touch.cxg-side.cxg-playing .cxg-legend { visibility: visible; }
+.cxg-touch:not(.cxg-playing):not(.cxg-side) .cxg-hud { bottom: 44px; }
+/* a touch screen before the first game: only "Play", and the record once there is one; the field stays quiet */
+.cxg-touch .cxg-field { transition: opacity 400ms; }
+.cxg-touch::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--cxg-head, 0px); height: 140px; background: linear-gradient(var(--paper, #0f1115), transparent); opacity: 0; transition: opacity 400ms; pointer-events: none; }
+.cxg-touch.cxg-idle::before { opacity: 1; }
+.cxg-touch.cxg-idle .cxg-field { opacity: 0.5; }
+.cxg-touch.cxg-idle .cxg-legend, .cxg-touch.cxg-idle .cxg-icon, .cxg-touch.cxg-idle .cxg-stats div:not(:last-child), .cxg-touch.cxg-idle:not(.cxg-has-best) .cxg-stats { display: none; }
+.cxg-touch.cxg-idle .cxg-hud { left: 50%; right: auto; bottom: 60px; translate: -50% 0; width: max-content; }
+.cxg-touch.cxg-idle .cxg-bar { width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.cxg-touch.cxg-idle .cxg-stats { width: 100%; text-align: center; }
+.cxg-touch.cxg-idle .cxg-stats div { flex: 1; }
+.cxg-touch.cxg-idle .cxg-buttons { width: auto; }
+.cxg-touch.cxg-idle .cxg-main { flex: none; min-width: 176px; height: 48px; }
+@media (max-height: 520px) { .cxg-touch.cxg-idle .cxg-hud { bottom: 12px; } }
 @keyframes cxg-in { from { opacity: 0; scale: 0.9; } }
 @keyframes cxg-toast { 0% { opacity: 0; transform: translateY(24px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(12px); } }
-@media (prefers-reduced-motion: reduce) { .cxg-card { animation: none; } .cxg-toast { animation-name: cxg-fade; } }
+@media (prefers-reduced-motion: reduce) { .cxg-card { animation: none; } .cxg-toast { animation-name: cxg-fade; } .cxg-touch .cxg-field, .cxg-touch::before { transition: none; } }
+@media (max-width: 340px) { .cxg-touch .cxg-buttons .cxg-main { white-space: nowrap; } .cxg-touch:not(.cxg-idle) .cxg-buttons .cxg-main svg { display: none; } }
 @keyframes cxg-fade { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
 `;
