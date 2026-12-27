@@ -57,8 +57,10 @@ export function gameScreen(g: GameView): HTMLElement {
           figure(t('game.rating'), g.rating === undefined ? '—' : `${g.rating} / 10`),
           figure(t('game.perHour'), price || '—')),
         h('section', { class: 'status', 'aria-label': t('game.status') }, ...statusChoice(g)),
-        statCards(g), lastNote(g), history(g), beat(g),
+        statCards(g), lastNote(g),
+        // What the game is comes first: a history of ten years would push it far down.
         h('section', { class: 'ph-facts', 'aria-label': g.title }, facts(g)),
+        beat(g), history(g),
         button('delete-game', p('deleteGame'), () => void confirmDeleteGame(g), { cls: 'danger big', icon: icons.trash, disabled: ui.state!.timer?.gameId === g.id }))),
     timerDock(g));
 }
