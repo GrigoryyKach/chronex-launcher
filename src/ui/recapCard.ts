@@ -213,10 +213,21 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   const factsY = H - PAD - FACTS_H;
   const statsY = bottom + gap;
   const unit = INNER / cells.reduce((n, x) => n + x.wide, 0);
+  let widths = cells.map(x => unit * x.wide);
+  // "2 514 h 12 min" (the only plain space in a length of play) takes the width it needs and a clear gap
+  // after it; the others keep room for their words and share the rest.
+  const spelled = cells[0].value.includes(' ');
+  if (spelled) {
+    const width = (text: string, weight: number, px: number) => (font(weight, px), ctx.measureText(text).width);
+    const least = cells.slice(1).map(c => Math.max(width(c.value, 800, 56), width(c.label, 500, 24)) + 20);
+    const sum = least.reduce((n, w) => n + w, 0);
+    const first = Math.min(Math.max(widths[0], width(cells[0].value, 800, 68) + 48), INNER - sum);
+    widths = [first, ...least.map(w => w + (INNER - first - sum) / least.length)];
+  }
   let x = PAD;
-  for (const cell of cells) {
-    const w = unit * cell.wide;
-    fit(cell.value, 800, cell.wide > 1 ? 68 : 56, w - 18, 24);
+  for (const [i, cell] of cells.entries()) {
+    const w = widths[i];
+    fit(cell.value, 800, cell.wide > 1 ? 68 : 56, w - (spelled && cell.wide > 1 ? 48 : 18), 24);
     write(cell.value, x, statsY + 66, cell.wide > 1 ? across(x, w) : c('ink'));
     fit(cell.label, 500, 24, w - 18);
     write(cell.label, x, statsY + 108, c('ink-2'));

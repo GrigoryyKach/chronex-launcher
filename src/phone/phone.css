@@ -243,7 +243,9 @@
 .ph-set { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
 .ph-set p { overflow-wrap: anywhere; }
 .ph-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-height: 44px; }
-.ph-line select { min-width: 168px; }
+/* One width, short enough to stand beside "Формат времени" on 360px; wrapped, it keeps the right edge. */
+.ph-line > .select { margin-left: auto; }
+.ph-line select { width: 148px; }
 .ph-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .ph-theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2); border: 2px solid var(--line); border-radius: var(--radius-l); font-size: var(--text-xs); }
 .ph-theme > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
