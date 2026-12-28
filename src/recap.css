@@ -151,7 +151,7 @@ dialog.recap::backdrop { background: var(--void); }
 .rc-platforms .rc-rank { grid-row: span 2; }
 
 /* the platform of each month: two halves of the year */
-.rc-pm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(var(--u) * 1.2); width: min(100%, clamp(600px, calc(var(--u) * 72), 1200px)); padding: 0; list-style: none; }
+.rc-pm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: calc(var(--u) * 1.2); width: min(100%, clamp(600px, calc(var(--u) * 72), 1200px)); padding: 0; list-style: none; }
 .rc-pm li { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); min-width: 0; padding: calc(var(--u) * 1.4) var(--space-2); border: 1px solid color-mix(in srgb, var(--w) 45%, transparent); border-top: 4px solid var(--w); border-radius: var(--radius-l); background: color-mix(in srgb, var(--w) 14%, var(--panel)); }
 .pm0 { --w: #7c8cff; }
 .pm1 { --w: #f5c518; }
