@@ -1,7 +1,7 @@
 // The Year in Review without the DOM: which screens a year has, and how a wheel turns them.
 import type { Recap } from './api.ts';
 
-export type Screen = 'intro' | 'sessions' | 'hours' | 'games' | 'platforms' | 'milestones' | 'month' | 'day' | 'clock' | 'outro';
+export type Screen = 'intro' | 'sessions' | 'hours' | 'games' | 'platforms' | 'platformMonths' | 'milestones' | 'month' | 'day' | 'clock' | 'outro';
 
 /** A screen with nothing to show is left out: a year filled in by hand has no sessions at all. */
 export function screens(r: Recap): Screen[] {
@@ -11,6 +11,8 @@ export function screens(r: Recap): Screen[] {
     ['hours', r.hours > 0],
     ['games', r.topGames.length],
     ['platforms', r.topPlatforms.length],
+    // Twelve cells of one platform would say nothing.
+    ['platformMonths', new Set(r.platformMonths.flatMap(m => (m ? [m.name] : []))).size > 1],
     ['milestones', r.games || r.firstDone || r.replayed || r.platinums],
     ['month', r.bestMonth],
     ['day', r.mostSessionsDay || r.mostHoursDay],

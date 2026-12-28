@@ -1,5 +1,6 @@
 // Dev-server stand-in for the core's `recap_years` and `recap`, with the site's rules
-// (components/year-in-review). ?recap=one (a single year) | big (1000 sessions of 100 games) | fail.
+// (components/year-in-review). ?recap=one (a single year) | big (1000 sessions of 100 games) | fail |
+// months, half, long (last year month by month on several platforms: whole, to June, long names).
 import type { GameView, Recap, RecapYear, SessionView, Status } from './api.ts';
 import { midnight } from './days.ts';
 
@@ -43,6 +44,39 @@ function clockOf(list: SessionView[]): Recap['clock'] {
 /** Which seven of days from 1 January a moment falls in. */
 const weekOf = (ms: number) => Math.floor(Math.round((midnight(ms) - new Date(new Date(ms).getFullYear(), 0, 1).getTime()) / (24 * HOUR)) / 7);
 
+/** As the core counts it: by hours where the month has sessions, else by the games of its records. */
+function platformMonths(year: number, list: SessionView[], activities: MockActivity[], now: number): Recap['platformMonths'] {
+  const latest = (gameId: string) => activities.filter(a => a.gameId === gameId && a.platforms.length).sort((a, b) => b.year - a.year || b.month - a.month)[0]?.platforms ?? ['PC'];
+  return Array.from({ length: 12 }, (_, i) => {
+    if (new Date(year, i) > new Date(now)) return null;
+    const records = activities.filter(a => a.year === year && a.month === i + 1);
+    let found = list.filter(s => s.hours > 0 && new Date(s.day).getMonth() === i).flatMap(s => {
+      const own = records.find(a => a.gameId === s.gameId)?.platforms;
+      const on = own?.length ? own : latest(s.gameId);
+      return on.map(name => ({ name, gameId: s.gameId, hours: s.hours / on.length }));
+    });
+    if (!found.length) found = records.filter(a => a.status !== 'PLANS').flatMap(a => a.platforms.map(name => ({ name, gameId: a.gameId, hours: 0 })));
+    const totals = group(found, f => f.name).map(([name, l]) => ({ name, hours: sum(l, f => f.hours), games: new Set(l.map(f => f.gameId)).size }));
+    return best(totals, p => Math.round(p.hours * 1e6), p => p.games);
+  });
+}
+
+/** Last year for the screen of the months: April has records only, June nothing at all. */
+function monthsYear(mode: string, games: GameView[], now: number): { sessions: SessionView[]; activities: MockActivity[] } {
+  const year = new Date(now).getFullYear() - 1;
+  const names = mode === 'long' ? ['Xbox Series X/S', 'Nintendo Switch 2', 'Nintendo Switch', 'Steam Machine'] : ['PC', 'PS5', 'Nintendo Switch', 'Steam Deck'];
+  const plan = [0, 0, 1, 2, 0, null, 0, 1, 3, 0, 1, 0].slice(0, mode === 'half' ? 6 : 12);
+  const sessions: SessionView[] = [], activities: MockActivity[] = [];
+  plan.forEach((p, i) => {
+    if (p === null) return;
+    const gameId = games[p]?.id ?? `x${p}`;
+    activities.push({ gameId, year, month: i + 1, status: 'PLAYING', platforms: [names[p]], hasPlatinum: false });
+    const day = new Date(year, i, 12).getTime();
+    if (i !== 3) sessions.push({ id: `m${i}`, gameId, day, hours: 3 + ((i * 7) % 11) * 2.5, endedAt: day + 20 * HOUR } as SessionView);
+  });
+  return { sessions, activities };
+}
+
 export function recapOf(year: number, sessions: SessionView[], activities: MockActivity[], now = Date.now()): Recap {
   const list = sessions.filter(s => new Date(s.day).getFullYear() === year);
   const games = group(list, s => s.gameId).map(([gameId, own]) => ({ gameId, sessions: own.length, hours: sum(own, s => s.hours), longest: Math.max(...own.map(s => s.hours)) }));
@@ -68,6 +102,7 @@ export function recapOf(year: number, sessions: SessionView[], activities: MockA
     topGames: [...games].sort((a, b) => b.hours - a.hours).slice(0, 5).map(({ gameId, hours }) => ({ gameId, hours })),
     topPlatforms: group(own.flatMap(a => a.platforms.map(name => ({ name, gameId: a.gameId }))), p => p.name)
       .map(([name, l]) => ({ name, games: new Set(l.map(p => p.gameId)).size })).sort((a, b) => b.games - a.games).slice(0, 5),
+    platformMonths: platformMonths(year, list, activities, now),
     games: new Set(own.filter(a => a.status !== 'PLANS').map(a => a.gameId)).size,
     firstDone: done.length - again, replayed: again, platinums: own.filter(a => a.hasPlatinum).length,
     bestMonth: month ? { month: month[0] + 1, hours: sum(month[1], s => s.hours), sessions: month[1].length, top } : null,
@@ -94,8 +129,11 @@ export function recapCommands(sessions: () => SessionView[], games: () => GameVi
     let made: SessionView[] | undefined;
     sessions = () => (made ??= bigYear(games(), now()));
   }
+  const byMonth = mode === 'months' || mode === 'half' || mode === 'long' ? () => monthsYear(mode, games(), now()) : null;
+  if (byMonth) sessions = () => byMonth().sessions;
   // The mock has no month entries of its own: one for each month played, and one year filled in by hand.
   const activities = (): MockActivity[] => {
+    if (byMonth) return byMonth().activities;
     const known = new Map(games().map(g => [g.id, g]));
     const made = group(sessions(), s => `${s.gameId} ${new Date(s.day).getFullYear()} ${new Date(s.day).getMonth()}`).flatMap(([, own]) => {
       const g = known.get(own[0].gameId), d = new Date(own[0].day);

@@ -30,6 +30,10 @@
   .rc-on-outro:has(.ph-story) > h2 { grid-column: 2; grid-row: 2; }
   .rc-on-outro:has(.ph-story) > .ph-outro-actions { grid-column: 2; grid-row: 3; }
   .rc-on-outro:has(.ph-story) > .rc-status { grid-column: 2; grid-row: 4; }
+  /* two rows of months in a third of the height of a phone held upright */
+  .ph-recap .rc-on-platformMonths { gap: var(--space-2); padding-block: var(--space-1); }
+  .ph-recap .rc-pm li { gap: 2px; padding: var(--space-1); }
+  .ph-recap .rc-pm .ico svg { width: 20px; height: 20px; }
 }
 
 @media (orientation: portrait) {
@@ -77,6 +81,13 @@
   .ph-recap .rc-platforms .rc-name { font-size: calc(var(--u) * 4.6 * var(--row)); }
   .ph-recap .rc-platforms .rc-value { font-size: calc(var(--u) * 4 * var(--row)); }
   .ph-recap .rc-platforms .rc-bar { height: calc(var(--u) * 2.6 * var(--row)); }
+
+  .ph-recap .rc-pm { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 2.4); width: 100%; }
+  .ph-recap .rc-pm li { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 2) calc(var(--u) * 1.2); }
+  .ph-recap .rc-pm small { font-size: calc(var(--u) * 3.6); }
+  .ph-recap .rc-pm .ico svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+  .ph-recap .rc-pm .rc-name { font-size: calc(var(--u) * 3.8); }
+  .ph-recap .rc-pm .rc-value { font-size: calc(var(--u) * 3.8); }
 
   /* one stamp a line, its word beside it */
   .ph-recap .rc-seals { flex-direction: column; gap: calc(var(--u) * 5); width: 100%; max-width: 360px; }

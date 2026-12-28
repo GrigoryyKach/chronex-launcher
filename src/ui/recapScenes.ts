@@ -1,4 +1,4 @@
-// The ten screens of the Year in Review. Each builds its own content and starts its own animations and
+// The screens of the Year in Review. Each builds its own content and starts its own animations and
 // sounds up front, so leaving a screen ends all of it.
 import { now, type Recap } from '../api.ts';
 import { h, icon } from '../dom.ts';
@@ -346,6 +346,35 @@ function platforms(st: Stage): Node[] {
   return [eyebrow(list.length === 5 ? 'recap.top5Platforms' : 'recap.topPlatforms'), h('ol', { class: `rc-platforms ${list.length < 3 ? 'few' : ''}` }, ...rows)];
 }
 
+function platformMonths(st: Stage): Node[] {
+  const { r } = st;
+  const short = new Intl.DateTimeFormat(lang, { month: 'short' });
+  // A colour of its own for each place of the year's top; the rest are neutral.
+  const places = r.topPlatforms.map(p => p.name);
+  const cells = r.platformMonths.map((m, i) => {
+    const at = 200 + i * 110;
+    if (i % 3 === 0) st.play('rank', at, 2 ** (SCALE[i / 3] / 12));
+    const place = m ? places.indexOf(m.name) : -1;
+    const cell = h('li', { class: m ? `pm${place < 0 ? 'x' : place}` : 'none' },
+      h('small', {}, capital(short.format(new Date(2024, i, 1)).replace('.', ''))),
+      m && icon(platformIcon(m.name)), m && title(m.name),
+      m && h('span', { class: 'rc-value num' }, m.hours > 0 ? hoursShort(m.hours) : plural('recap.games', m.games)));
+    enter(cell, at, 'translateY(24px) scale(0.9)');
+    return cell;
+  });
+  const won = new Map<string, number>();
+  for (const m of r.platformMonths) if (m) won.set(m.name, (won.get(m.name) ?? 0) + 1);
+  const most = Math.max(...won.values());
+  const leaders = [...won.keys()].filter(name => won.get(name) === most);
+  const sum = rich(`recap.${leaders.length > 1 ? 'monthsEach' : 'monthsOf'}.${new Intl.PluralRules(lang).select(most)}` as Key, {
+    name: leaders.length > 3 ? t('recap.tie') : new Intl.ListFormat(lang).format(leaders),
+    n: figure(most),
+    total: figure([...won.values()].reduce((a, b) => a + b, 0)),
+  });
+  enter(sum, 1700);
+  return [eyebrow('recap.platformMonths'), h('ol', { class: 'rc-pm' }, ...cells), sum];
+}
+
 function milestones(st: Stage): Node[] {
   const { r } = st;
   const stamps: [keyof typeof icons, number, Key, string][] = [['sparkles', r.firstDone, 'recap.first', 'done'], ['repeat', r.replayed, 'recap.replayed', 'time'], ['trophy', r.platinums, 'recap.platinums', 'gold']];
@@ -504,4 +533,4 @@ function outro(st: Stage): Node[] {
   return [sparks, h('div', { class: 'rc-outro' }, holder, words)];
 }
 
-export const SCENES: Record<Screen, (st: Stage) => Node[]> = { intro, sessions, hours, games, platforms, milestones, month, day, clock, outro };
+export const SCENES: Record<Screen, (st: Stage) => Node[]> = { intro, sessions, hours, games, platforms, platformMonths, milestones, month, day, clock, outro };

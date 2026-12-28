@@ -19,6 +19,7 @@ import { phoneIcons } from './icons.ts';
 
 const SOUNDS: Sound[] = ['recap', 'turn', 'figure', 'rank', 'wrap'];
 const LASTS = 7000; // a screen's time; the last one stays
+const LONGER: Partial<Record<Screen, number>> = { platformMonths: 11000 }; // twelve cells to read
 const HOLD = 250;
 
 /** The card on the first screen; with no year to show, none. */
@@ -164,7 +165,7 @@ async function show(years: RecapYear[], year: number): Promise<void> {
     // With reduced motion the pages wait to be turned.
     clock = undefined;
     if (!calm() && id !== 'outro') {
-      const mine = clock = animate(bars.children[at].firstElementChild!, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: LASTS });
+      const mine = clock = animate(bars.children[at].firstElementChild!, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: LONGER[id] ?? LASTS });
       mine.finished.then(() => { if (clock === mine && dialog.open) step(1); }, () => {});
     }
     if (document.hidden || held) pause(held);

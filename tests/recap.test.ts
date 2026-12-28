@@ -53,3 +53,12 @@ test("the year's line leaves out an unfinished week that would look like a fall"
   assert.deepEqual(lineWeeks([5, 6, 1], 2026, new Date(2026, 0, 21)), [5, 6, 1]); // its seventh day
   assert.deepEqual(lineWeeks([5, 6, 1], 2025, thursday), [5, 6, 1]);
 });
+
+test('the platform of the month is shown when two different ones win a month', () => {
+  const act = (month: number, platforms: string[], status: MockActivity['status'] = 'PLAYING', gameId = 'a'): MockActivity => ({ gameId, year: 2025, month, status, platforms, hasPlatinum: false });
+  const now = new Date(2026, 4, 1).getTime();
+  assert.ok(!screens(recapOf(2025, [], [act(1, ['PC']), act(2, ['PC']), act(3, ['PS5'], 'PLANS')], now)).includes('platformMonths'));
+  const r = recapOf(2025, [s('a', 2025, 1, 3, 4)], [act(1, ['PC']), act(2, ['PS5'])], now);
+  assert.deepEqual(r.platformMonths.slice(0, 3), [{ name: 'PC', hours: 0, games: 1 }, { name: 'PS5', hours: 4, games: 1 }, null]);
+  assert.deepEqual(screens(r).filter(x => x.startsWith('platform')), ['platforms', 'platformMonths']);
+});

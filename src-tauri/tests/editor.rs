@@ -396,3 +396,65 @@ fn sessions_are_counted_by_the_week_of_the_year() {
     assert_eq!(going.weeks, [0, 0, 0]);
     assert_eq!(recap::recap(&lib, 2024, ms(2024, 1, 2, 12)).weeks.iter().sum::<usize>(), 4);
 }
+
+/// An activity of a month with its own platforms.
+fn on(game: &str, month: u32, status: &str, platforms: &[&str]) -> Value {
+    json!({ "id": format!("{game}-{month}"), "gameId": game, "year": 2025, "month": month, "status": status, "platforms": platforms })
+}
+
+#[test]
+fn each_month_has_its_platform() {
+    let lib = json!({
+        "settings": { "defaultPlatform": "Steam Deck" },
+        "sessions": [
+            // January: one long game beats two short ones.
+            session("1", "a", ms(2025, 1, 5, 12), 5.0),
+            session("2", "b", ms(2025, 1, 6, 12), 1.0),
+            session("3", "c", ms(2025, 1, 7, 12), 1.0),
+            // February: 6 h of a game on two platforms are 3 h each, and 4 h on a third beat them.
+            session("4", "two", ms(2025, 2, 5, 12), 6.0),
+            session("5", "a", ms(2025, 2, 6, 12), 4.0),
+            // March: no record of the month, so the game's latest platforms; "gone" has none at all.
+            session("6", "b", ms(2025, 3, 5, 12), 2.0),
+            session("7", "gone", ms(2025, 3, 6, 12), 3.0),
+            // June: equal hours, more games win.
+            session("8", "a", ms(2025, 6, 5, 12), 2.0),
+            session("9", "b", ms(2025, 6, 6, 12), 1.0),
+            session("10", "c", ms(2025, 6, 7, 12), 1.0),
+            // July: equal in everything, the first met stays.
+            session("11", "a", ms(2025, 7, 5, 12), 2.0),
+            session("12", "b", ms(2025, 7, 6, 12), 2.0),
+            // The border of two months.
+            session("13", "a", ms(2025, 8, 31, 23), 1.0),
+            session("14", "b", ms(2025, 9, 1, 1), 1.0),
+        ],
+        "activities": [
+            on("a", 1, "PLAYING", &["PS5"]), on("b", 1, "PLAYING", &["PC"]), on("c", 1, "PLAYING", &["PC"]),
+            on("two", 2, "PLAYING", &["PC", "Mobile"]), on("a", 2, "PLAYING", &["PS5"]),
+            // April and May: no sessions; records count different games, plans not at all.
+            on("a", 4, "DONE", &["PS4"]), on("b", 4, "PLAYING", &["PC"]), on("c", 4, "DROPPED", &["PC"]),
+            on("a", 5, "PLANS", &["PC"]),
+            on("a", 6, "PLAYING", &["PS5"]), on("b", 6, "PLAYING", &["PC"]), on("c", 6, "PLAYING", &["PC"]),
+            on("a", 7, "PLAYING", &["PS5"]), on("b", 7, "PLAYING", &["PC"]),
+            on("a", 8, "PLAYING", &["PS5"]), on("b", 9, "PLAYING", &["PC"]),
+            // A month still to come is empty, whatever is written there.
+            on("a", 12, "PLAYING", &["PC"]),
+        ]
+    });
+    let months = recap::recap(&lib, 2025, ms(2025, 10, 15, 12)).platform_months;
+    let got: Vec<_> = months.iter().map(|m| m.as_ref().map(|m| (m.name.as_str(), m.hours, m.games))).collect();
+    assert_eq!(got, [
+        Some(("PS5", 5.0, 1)),
+        Some(("PS5", 4.0, 1)),
+        Some(("Steam Deck", 3.0, 1)),
+        Some(("PC", 0.0, 2)),
+        None,
+        Some(("PC", 2.0, 2)),
+        Some(("PS5", 2.0, 1)),
+        Some(("PS5", 1.0, 1)),
+        Some(("PC", 1.0, 1)),
+        None,
+        None,
+        None,
+    ]);
+}

@@ -153,6 +153,7 @@ export interface Recap {
   mostPlayed: { gameId: string; hours: number; longest: number } | null;
   topGames: GameHours[];
   topPlatforms: { name: string; games: number }[];
+  platformMonths: ({ name: string; hours: number; games: number } | null)[]; // from January
   games: number; firstDone: number; replayed: number; platinums: number;
   bestMonth: { month: number; hours: number; sessions: number; top: GameHours | null } | null;
   months: number[];

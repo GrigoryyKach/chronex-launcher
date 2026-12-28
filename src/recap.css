@@ -150,6 +150,23 @@ dialog.recap::backdrop { background: var(--void); }
 .rc-platforms .rc-bar i { border-radius: 99px; }
 .rc-platforms .rc-rank { grid-row: span 2; }
 
+/* the platform of each month: two halves of the year */
+.rc-pm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(var(--u) * 1.2); width: min(100%, clamp(600px, calc(var(--u) * 72), 1200px)); padding: 0; list-style: none; }
+.rc-pm li { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); min-width: 0; padding: calc(var(--u) * 1.4) var(--space-2); border: 1px solid color-mix(in srgb, var(--w) 45%, transparent); border-top: 4px solid var(--w); border-radius: var(--radius-l); background: color-mix(in srgb, var(--w) 14%, var(--panel)); }
+.pm0 { --w: #7c8cff; }
+.pm1 { --w: #f5c518; }
+.pm2 { --w: #22c55e; }
+.pm3 { --w: #f97316; }
+.pm4 { --w: #ec4899; }
+.pmx { --w: #9a9aa8; }
+.rc-pm li.none { border: 1px dashed var(--line-hi); background: transparent; }
+.rc-pm small { color: var(--ink-soft); font-size: clamp(12px, calc(var(--u) * 1.4), 22px); }
+.rc-pm li.none small { color: var(--ink-2); }
+.rc-pm .ico { color: var(--w); }
+.rc-pm .ico svg { width: clamp(24px, calc(var(--u) * 3.4), 60px); height: clamp(24px, calc(var(--u) * 3.4), 60px); }
+.rc-pm .rc-name { min-height: 2.5em; overflow-wrap: break-word; font-size: clamp(13px, calc(var(--u) * 1.6), 28px); }
+.rc-pm .rc-value { font-size: clamp(12px, calc(var(--u) * 1.5), 26px); }
+
 .rc-seals { display: flex; justify-content: center; gap: calc(var(--u) * 5); padding: 0; list-style: none; }
 .rc-seals li { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); width: clamp(160px, calc(var(--u) * 17), 300px); }
 .rc-seals li.done { --tone: var(--done); }

@@ -312,7 +312,7 @@ pub fn month_activity<'a>(lib: &'a Value, game_id: &str, month: (i64, i64)) -> O
 }
 
 /// `platformsFor` of the site: the newest list of the game, else the default.
-fn platforms_for(lib: &Value, game_id: &str) -> Vec<Value> {
+pub(crate) fn platforms_for(lib: &Value, game_id: &str) -> Vec<Value> {
     latest_platforms(list(lib, "activities").iter().filter(|a| str_of(a, "gameId") == game_id)).unwrap_or_else(|| {
         let default = lib.get("settings").and_then(|s| s.get("defaultPlatform")).and_then(Value::as_str);
         vec![json!(default.unwrap_or("PC"))]

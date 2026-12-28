@@ -116,6 +116,15 @@ pub struct Platform {
     pub games: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlatformMonth {
+    pub name: String,
+    /// Its share of the month's sessions; 0 where the month has none.
+    pub hours: f64,
+    /// Different games.
+    pub games: usize,
+}
+
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Month {
     /// 1-12.
@@ -153,6 +162,8 @@ pub struct Recap {
     pub most_played: Option<Played>,
     pub top_games: Vec<Hours>,
     pub top_platforms: Vec<Platform>,
+    /// The platform most played in each month, from January.
+    pub platform_months: [Option<PlatformMonth>; 12],
     pub games: usize,
     pub first_done: usize,
     pub replayed: usize,
@@ -224,6 +235,53 @@ fn games_played(acts: &[&Value], year: i32) -> usize {
         .map(|a| lib::str_of(a, "gameId"))
         .collect::<HashSet<_>>()
         .len()
+}
+
+/// By hours where the month has sessions (a game on several platforms splits them evenly), else by the
+/// different games of its records. A tie goes to more games, then to the platform met first.
+fn platform_months(merged: &Value, acts: &[&Value], sessions: &[Session], year: i32, today: NaiveDate) -> [Option<PlatformMonth>; 12] {
+    fn names(list: Option<&Value>) -> impl Iterator<Item = &str> {
+        list.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
+    }
+    fn add<'a>(found: &mut Vec<(String, f64, HashSet<&'a str>)>, name: &str, game: &'a str, hours: f64) {
+        let i = found.iter().position(|p| p.0 == name).unwrap_or_else(|| {
+            found.push((name.into(), 0.0, HashSet::new()));
+            found.len() - 1
+        });
+        found[i].1 += hours;
+        found[i].2.insert(game);
+    }
+    std::array::from_fn(|i| {
+        let month = i as u32 + 1;
+        if (year, month) > (today.year(), today.month()) {
+            return None;
+        }
+        let at = (i64::from(year), i64::from(month));
+        let mut found = Vec::new();
+        for s in sessions.iter().filter(|s| s.hours > 0.0 && local(s.date).month() == month) {
+            let record = lib::month_activity(merged, s.game_id, at).and_then(|a| a.get("platforms"));
+            let mut on: Vec<String> = names(record).map(String::from).collect();
+            if on.is_empty() {
+                on = lib::platforms_for(merged, s.game_id).iter().filter_map(Value::as_str).map(String::from).collect();
+            }
+            for name in &on {
+                add(&mut found, name, s.game_id, s.hours / on.len() as f64);
+            }
+        }
+        if found.is_empty() {
+            for a in acts.iter().filter(|a| lib::year_month(a) == at && lib::str_of(a, "status") != "PLANS") {
+                for name in names(a.get("platforms")) {
+                    add(&mut found, name, lib::str_of(a, "gameId"), 0.0);
+                }
+            }
+        }
+        // Shares of a third must not differ by the order they were added in.
+        let key = |p: &(String, f64, HashSet<&str>)| ((p.1 * 1e6).round() as i64, p.2.len());
+        found
+            .into_iter()
+            .reduce(|best, p| if key(&p) > key(&best) { p } else { best })
+            .map(|(name, hours, games)| PlatformMonth { name, hours, games: games.len() })
+    })
 }
 
 pub fn recap(merged: &Value, year: i32, now: i64) -> Recap {
@@ -317,6 +375,7 @@ pub fn recap(merged: &Value, year: i32, now: i64) -> Recap {
         most_played,
         top_games,
         top_platforms: platforms.into_iter().take(TOP).map(|(name, games)| Platform { name: name.into(), games: games.len() }).collect(),
+        platform_months: platform_months(merged, &acts, &sessions, year, today),
         games: games_played(&acts, year),
         first_done: this_year.len() - replayed,
         replayed,
