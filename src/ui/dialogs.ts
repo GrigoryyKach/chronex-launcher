@@ -1,6 +1,6 @@
 // Native <dialog>: focus trap and Esc come with it.
 import { api, now, type GameView, type Picked, type SessionView, type Status } from '../api.ts';
-import { h } from '../dom.ts';
+import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
 import { date, duration, t, time, tn } from '../i18n.ts';
 import { errorText, go, goBack, openGame, run, titleOf, toast, ui } from '../store.ts';
@@ -176,28 +176,39 @@ async function toJpeg(file: File): Promise<string> {
   }
 }
 
-/** Link, file or nothing, with a 2:3 preview. `value()` is what to save. */
-export function coverField(initial: string): { el: HTMLElement; value: () => string } {
+/**
+ * A 2:3 tile that picks a picture file, with a field for a link. `value()` is what to save; `suggest` shows
+ * the picture that will be there if nothing is chosen.
+ */
+export function coverField(initial: string): { el: HTMLElement; value: () => string; suggest: (url: string) => void } {
   let value = initial;
-  const preview = h('div', { class: 'preview' });
-  const note = h('p', { class: 'hint', role: 'status' });
-  const link = h('input', { type: 'url', 'data-k': 'cover-url', autocomplete: 'off', spellcheck: 'false', maxlength: 2000, placeholder: 'https://', value: initial.startsWith('data:') ? '' : initial });
+  let offered = '';
+  const art = h('span', { class: 'cover-art' });
+  const note = h('p', { class: 'cover-note', role: 'status' });
+  const link = h('input', { type: 'url', 'data-k': 'cover-url', autocomplete: 'off', spellcheck: 'false', maxlength: 2000, value: initial.startsWith('data:') ? '' : initial });
   const file = h('input', { type: 'file', accept: 'image/*', 'data-k': 'cover-input', hidden: true });
-  const remove = button('cover-remove', t('cover.remove'), () => { link.value = ''; set(''); file.value = ''; }, { cls: 'ghost' });
+  const tile = h('button', { type: 'button', class: 'cover-tile', 'data-k': 'cover-file', onclick: () => file.click() }, art);
+  const remove = button('cover-remove', t('cover.remove'), () => { link.value = ''; file.value = ''; set(''); tile.focus(); }, { cls: 'square cover-remove', icon: icons.close, iconOnly: true });
 
   const set = (next: string) => {
     value = next;
-    remove.disabled = !next;
-    note.textContent = /^data:image\/(jpeg|png|webp);/.test(next) ? t('cover.fromFile') : '';
-    preview.replaceChildren(h('span', {}, t('cover.none')));
-    if (!next) return;
-    const img = h('img', { src: next, alt: t('cover.preview') });
+    const shown = next || offered;
+    remove.hidden = !next;
+    note.textContent = '';
+    link.placeholder = /^data:image\/(jpeg|png|webp);/.test(next) ? t('cover.fromFile') : 'https://';
+    tile.setAttribute('aria-label', t(shown ? 'cover.change' : 'cover.add'));
+    art.replaceChildren(icon(icons.image), h('span', {}, t('cover.add')));
+    if (!shown) return;
+    const img = h('img', { src: shown, alt: '' });
     img.addEventListener('error', () => {
-      if (value !== next) return;
+      if ((value || offered) !== shown) return;
       img.remove();
+      // a suggested picture that is not there leaves the tile empty, without a word
+      if (!value) return;
+      art.replaceChildren();
       note.textContent = t('cover.broken');
     });
-    preview.append(img);
+    art.append(img);
   };
   link.addEventListener('input', () => set(link.value.trim()));
   file.addEventListener('change', async () => {
@@ -212,40 +223,60 @@ export function coverField(initial: string): { el: HTMLElement; value: () => str
   });
   set(initial);
   return {
-    el: h('div', { class: 'cover-field' }, preview,
-      h('div', {},
-        h('label', { class: 'field' }, h('span', {}, t('cover.link')), link),
-        h('div', { class: 'actions' }, button('cover-file', t('cover.file'), () => file.click(), { icon: icons.image }), remove),
-        file, note)),
+    el: h('div', { class: 'cover-field' },
+      h('div', { class: 'cover-slot' }, tile, remove, note),
+      h('label', { class: 'field' }, h('span', {}, t('cover.link')), link),
+      file),
     value: () => value,
+    suggest: url => { offered = url; set(value); },
   };
 }
 
 /** `withFile`: the desktop's launch file; a phone launches nothing. */
 export function addGameDialog(withFile = true): void {
   let picked: Picked | null = null;
-  const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off' });
+  const name = h('input', { type: 'text', 'data-k': 'add-name', maxlength: 200, autocomplete: 'off', oninput: () => name.removeAttribute('aria-invalid') });
   const steamRow = toggle('add-via-steam', true, () => {}, t('file.steam'));
   const viaSteam = steamRow.querySelector('input')!;
-  steamRow.hidden = true;
-  const fileName = h('p', { class: 'muted' }, t('add.fileOptional'));
   const error = h('p', { class: 'error', role: 'alert' });
   const picture = coverField('');
-  const choose = button('add-file', t('add.file'), async () => {
+  const fileText = h('span', { class: 'file-text' });
+  const choose = button('add-file', t('add.choose'), async () => {
     const next = await run(api.pickFile());
     if (!next) return;
-    picked = next;
-    fileName.textContent = next.launch.path;
-    steamRow.hidden = !next.launch.steam;
+    drawFile(next);
     if (!name.value.trim()) name.value = next.suggestedTitle;
+    name.removeAttribute('aria-invalid');
     name.focus();
-  }, { icon: icons.file });
+  });
+  const unpick = button('add-file-remove', t('add.unpick'), () => { drawFile(null); choose.focus(); }, { cls: 'ghost square', icon: icons.close, iconOnly: true });
+  const drawFile = (next: Picked | null) => {
+    picked = next;
+    const path = next?.launch.path ?? '';
+    fileText.title = path;
+    fileText.replaceChildren(...(path
+      ? [h('strong', {}, path.split(/[\\/]/).pop()!), h('small', {}, path)]
+      : [h('span', { class: 'muted' }, t('add.noFile'))]));
+    choose.querySelector('span')!.textContent = t(path ? 'file.change' : 'add.choose');
+    unpick.hidden = !path;
+    steamRow.hidden = !next?.launch.steam;
+    // A Steam game gets this cover by itself when none is chosen: shown before saving.
+    const steam = next?.steamAppId ?? '';
+    picture.suggest(/^\d+$/.test(steam) ? `https://cdn.akamai.steamstatic.com/steam/apps/${steam}/library_600x900.jpg` : '');
+  };
+  drawFile(null);
   const save = h('button', { type: 'submit', class: 'btn primary', 'data-k': 'add-save' }, t('add.save'));
 
   const submit = async (e: Event) => {
     e.preventDefault();
     const title = name.value.trim();
-    if (!title) { error.textContent = t('add.needName'); focusEnd(name); return; }
+    if (!title) {
+      error.textContent = t('add.needName');
+      name.setAttribute('aria-invalid', 'true');
+      focusEnd(name);
+      return;
+    }
+    error.textContent = '';
     save.disabled = true;
     try {
       const id = await api.addGame(title, picked?.token, !!picked?.launch.steam && viaSteam.checked, picked?.steamAppId, picture.value() || undefined);
@@ -257,10 +288,17 @@ export function addGameDialog(withFile = true): void {
     }
   };
 
+  const cancel = button('add-cancel', t('add.cancel'), () => leave());
   const dialog: HTMLDialogElement = open(t('add.title'),
     h('form', { onsubmit: submit, novalidate: true },
-      withFile && h('div', { class: 'field' }, choose, fileName),
-      h('label', { class: 'field' }, h('span', {}, t('add.name')), name),
-      steamRow, picture.el, error,
-      h('div', { class: 'actions end' }, button('add-cancel', t('add.cancel'), () => dialog.close()), save)));
+      picture.el,
+      h('div', { class: 'add-main' },
+        h('label', { class: 'field add-title' }, h('span', {}, t('add.name')), name),
+        withFile && h('div', { class: 'field', role: 'group', 'aria-label': t('file.title') },
+          h('span', {}, t('file.title'), ' ', h('small', { class: 'muted' }, t('add.optional'))),
+          h('div', { class: 'add-file' }, icon(icons.file), fileText, unpick, choose)),
+        withFile && steamRow),
+      h('div', { class: 'actions end' }, error, cancel, save)));
+  dialog.classList.add('add-window');
+  const leave = guard(dialog, () => !!(name.value.trim() || picked || picture.value()));
 }

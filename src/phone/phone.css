@@ -194,8 +194,11 @@
 .phone .platinum-switch { justify-content: space-between; }
 .phone .platinum-switch .switch { flex: 1; justify-content: flex-start; }
 .phone .cover-field { grid-template-columns: 96px minmax(0, 1fr); }
-.phone .cover-field .actions { flex-direction: column; flex-wrap: nowrap; }
-.phone .cover-field .actions > .btn { flex: none; align-self: stretch; }
+.phone .cover-slot > .cover-remove { width: 44px; min-height: 44px; top: 0; right: 0; }
+.phone .add-window form { grid-template-columns: minmax(0, 1fr); }
+.phone .add-window .cover-field { grid-template-columns: 112px minmax(0, 1fr); }
+.phone .add-window .btn { min-height: 44px; }
+.phone .add-window form > .actions > .error { flex: 1 0 100%; min-height: 1.5em; }
 .phone .field > input { width: 100%; }
 .phone dialog.calendar { width: min(360px, calc(100% - 16px)); padding: var(--space-4) var(--space-3); }
 .phone .calendar-grid .btn { min-height: 44px; }
