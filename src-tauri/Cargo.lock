@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "chronex-launcher"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "base64 0.22.1",
  "chrono",
