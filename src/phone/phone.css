@@ -358,6 +358,10 @@
 .phone .ph-grid { padding-inline: var(--space-3); }
 /* 11. its own layer: scrolling moves painted pixels */
 .ph-lib-scroll { will-change: transform; }
+/* with nothing found the message has all the room under the order line */
+.ph-lib-scroll:has(> .none) { display: grid; grid-template-rows: auto minmax(min-content, 1fr); }
+.ph-lib-scroll:has(> .none) > .ph-order { box-sizing: border-box; width: 100%; }
+.ph-lib-scroll > .none { min-height: 0; }
 
 /* the randomizer: what is pressed stays by the thumb */
 .ph-home-keys { display: flex; gap: var(--space-1); }

@@ -465,7 +465,8 @@ dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidde
 .card-play:active { transform: translateY(1px); }
 .card-play:disabled { background: var(--line-hi); color: var(--ink); cursor: not-allowed; }
 .card:hover .card-play, .card:focus-within .card-play { opacity: 1; }
-.none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-6) var(--space-5); }
+/* nothing matched: in the middle of the room the grid would have filled */
+.library-scroll > .none, .ph-lib-scroll > .none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); min-height: 100%; padding: var(--space-5); text-align: center; }
 
 /* settings */
 .settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
