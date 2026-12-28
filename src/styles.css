@@ -146,7 +146,9 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .banner > .art:has(.blank) { position: relative; flex: 1; min-height: 0; }
 .feature-stage > .art:has(.blank) { position: relative; order: 1; flex: 1; align-self: stretch; min-width: 30%; }
 .art img { width: 100%; height: 100%; object-fit: cover; }
-.art img.dim { filter: brightness(0.5); object-position: 50% 30%; }
+/* The image itself only waits to be copied. The copy is wider than its frame: a blur fades at the edges. */
+.art img.dim { visibility: hidden; }
+.art canvas.dim { position: absolute; inset: -64px; width: calc(100% + 128px); height: calc(100% + 128px); object-fit: cover; object-position: 50% 30%; filter: blur(40px) saturate(1.2) brightness(var(--dim, 0.5)); }
 
 /* recent games: the latest one wide, the rest as covers */
 .recent { --h: 168px; display: flex; gap: var(--space-3); height: var(--h); }
@@ -159,10 +161,10 @@ h2 { font-size: var(--text-m); font-weight: 600; }
 .plate-note { font-size: var(--text-s); color: var(--ink-2); }
 .plate-note.live { color: var(--time-ink); }
 .feature-stage > .cover { position: absolute; top: var(--space-2); right: var(--space-2); width: auto; height: calc(100% - var(--space-4)); box-shadow: 0 4px 16px var(--scrim); }
-.feature-stage:not(:has(img.dim)) > .cover { display: none; }
-.feature-stage:has(img.dim) > .plate { max-width: calc(100% - (var(--h) - var(--space-4)) * 2 / 3 - var(--space-2) * 3); }
+.feature-stage:not(:has(.dim)) > .cover { display: none; }
+.feature-stage:has(.dim) > .plate { max-width: calc(100% - (var(--h) - var(--space-4)) * 2 / 3 - var(--space-2) * 3); }
 .feature:hover .art img, .feature:hover .cover, .recent-item:hover .cover { filter: brightness(1.15); }
-.feature:hover .art img.dim { filter: brightness(0.65); }
+.feature:hover .art .dim { --dim: 0.65; }
 .feature:active, .recent-item:active { transform: translateY(1px); }
 
 /* one line of figures */

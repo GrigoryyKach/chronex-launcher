@@ -68,7 +68,15 @@ export function cover(g: GameView, titled = false): HTMLElement {
   return box;
 }
 
-/** Picture behind a game: Steam's wide art, else the cover dimmed, else the blank tile. */
+/** The cover as a background: a copy a few pixels wide, so no letter of it survives and there is
+ *  little to blur (styles.css smooths it). */
+function soft(img: HTMLImageElement): HTMLCanvasElement {
+  const copy = h('canvas', { class: 'dim', width: '10', height: '15' });
+  copy.getContext('2d')?.drawImage(img, 0, 0, 10, 15);
+  return copy;
+}
+
+/** Picture behind a game: Steam's wide art, else the cover's colours, else the blank tile. */
 export function art(g: GameView): HTMLElement {
   const box = h('div', { class: 'art', 'aria-hidden': 'true', 'data-keep': `${g.id} ${g.steamAppId} ${g.coverUrl}` });
   const hero = g.steamAppId && /^\d+$/.test(g.steamAppId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamAppId}/library_hero.jpg` : '';
@@ -77,8 +85,9 @@ export function art(g: GameView): HTMLElement {
     const source = sources.shift();
     if (!source) return void box.append(blankCover());
     const img = picture(source.src, { class: source.cls }, next);
-    if (img) box.append(img);
-    else next();
+    if (!img) return next();
+    if (source.cls === 'dim') img.addEventListener('load', () => img.replaceWith(soft(img)));
+    box.append(img);
   };
   next();
   return box;
