@@ -3,7 +3,7 @@ import { money } from '../achievements.ts';
 import { api, now, type GameDetail, type GameView, type Status } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { clock, date, duration, lang, monthName, t } from '../i18n.ts';
+import { hoursShort, clock, date, lang, monthName, t } from '../i18n.ts';
 import { cached, chooseFile, goBack, go, run, ui } from '../store.ts';
 import { beatBlock } from './beat.ts';
 import { art, button, cover, toggle } from './bits.ts';
@@ -25,7 +25,7 @@ export function gameView(g: GameView): HTMLElement {
         h('div', { class: 'headline' },
           h('h1', { class: g.title.length > 34 ? 'long' : '', title: g.title }, g.title),
           gone ? h('p', { class: 'error' }, t('file.gone'))
-            : h('p', { class: 'muted' }, `${duration(g.hours)} · ${g.lastPlayedAt ? t('dash.last', { date: date(g.lastPlayedAt) }) : t('game.never')}`)),
+            : h('p', { class: 'muted' }, `${hoursShort(g.hours)} · ${g.lastPlayedAt ? t('dash.last', { date: date(g.lastPlayedAt) }) : t('game.never')}`)),
         key(g)))),
     h('div', { class: 'page-col game-cols' },
       h('div', { class: 'game-main' }, status(g), statCards(g), lastNote(g), history(g)),
@@ -85,7 +85,7 @@ export function facts(g: GameView): HTMLElement {
   const cash = (n: number) => money(n, lang, ui.state!.currency);
   const pair = (label: string, value: string | Node, cls = '') => h('div', {}, h('dt', {}, label), h('dd', { class: cls }, value));
   return h('dl', { class: 'facts' },
-    pair(t('game.hours'), duration(g.hours), 'time'),
+    pair(t('game.hours'), hoursShort(g.hours), 'time'),
     pair(t('game.price'), g.price > 0 ? cash(g.price) : t('price.free')),
     // Under a minute played, a price per hour says nothing (the site's threshold).
     g.price > 0 && pair(t('game.perHour'), g.hours >= 1 / 60 ? cash(g.price / g.hours) : '—'),

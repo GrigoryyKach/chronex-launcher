@@ -1203,12 +1203,16 @@ export function tn(key: 'missing.title' | 'days' | 'sessions' | 'counted' | 'lev
   return text.replace('{n}', String(n));
 }
 
-/** 3.34 -> "3 h 20 min" */
+/** 107.46 -> "107.5 h", 108 -> "108 h", in the language's own numbers. */
+export const hoursTenths = (hours: number) => `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(hours)} ${t('unit.h')}`;
+
+/** 3.34 -> "3 h 20 min"; from 100 hours in tenths, so no half hour is lost. */
 export function duration(hours: number): string {
   const total = Math.round(hours * 60);
   const hh = Math.floor(total / 60), mm = total % 60;
   if (!hh) return `${mm} ${t('unit.min')}`;
-  return mm && hh < 100 ? `${hh} ${t('unit.h')} ${mm} ${t('unit.min')}` : `${hh} ${t('unit.h')}`;
+  if (hh >= 100) return hoursTenths(hours);
+  return mm ? `${hh} ${t('unit.h')} ${mm} ${t('unit.min')}` : `${hh} ${t('unit.h')}`;
 }
 
 export function clock(ms: number): string {
@@ -1235,5 +1239,5 @@ export const monthYear = (ts: number) => new Intl.DateTimeFormat(lang, { month: 
 export const month = (ts: number) => new Intl.DateTimeFormat(lang, { month: 'short' }).format(ts);
 /** 0 = Monday; 1 January 2024 was one. */
 export const weekdayName = (i: number) => new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(new Date(2024, 0, 1 + i));
-/** For the large figures: whole hours once minutes stop mattering. */
-export const hoursShort = (hours: number) => (hours < 10 ? duration(hours) : `${new Intl.NumberFormat(lang).format(Math.round(hours))} ${t('unit.h')}`);
+/** For the large figures and everything that stands beside them: tenths once minutes stop mattering. */
+export const hoursShort = (hours: number) => (hours < 10 ? duration(hours) : hoursTenths(hours));

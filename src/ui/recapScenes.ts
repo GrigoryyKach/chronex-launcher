@@ -414,7 +414,7 @@ function month(st: Stage): Node[] {
   const total = h('p', { class: 'rc-value rc-total num' }, count(best.hours, hoursShort, 1100));
   enter(total, 1200);
   const lines: HTMLElement[] = [];
-  if (best.top) lines.push(rich('recap.monthTop', { game: st.game(best.top.gameId).title, time: duration(best.top.hours) }));
+  if (best.top) lines.push(rich('recap.monthTop', { game: st.game(best.top.gameId).title, time: hoursShort(best.top.hours) }));
   lines.push(h('p', { class: 'rc-text' }, plural('recap.monthSessions', best.sessions)));
   lines.forEach((l, i) => enter(l, 1500 + i * 200));
   const row = h('div', { class: 'rc-row' }, h('div', { class: 'rc-lines' }, ...lines));

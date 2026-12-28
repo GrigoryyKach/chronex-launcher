@@ -1,5 +1,5 @@
 // The phone's own words. Everything it shares with the window comes from ../i18n.ts.
-import { duration, lang, reword, t, type Lang } from '../i18n.ts';
+import { duration, hoursTenths, lang, reword, type Lang } from '../i18n.ts';
 
 reword('en', {
     'clear.snapshot': 'The current library is saved as a snapshot inside the app.',
@@ -95,5 +95,5 @@ const dicts: Record<Lang, Record<Key, string>> = { en, ru, uk };
 export const p = (key: Key, params: Record<string, string | number> = {}) =>
   dicts[lang][key].replace(/\{(\w+)\}/g, (m, name) => String(params[name] ?? m));
 
-/** A card's hours: whole ones from the first hour, so the line stays one line. */
-export const cardHours = (hours: number) => (hours < 1 ? duration(hours) : `${Math.round(hours)} ${t('unit.h')}`);
+/** A card's hours: no minutes from the first hour, so the line stays one line. */
+export const cardHours = (hours: number) => (hours < 1 ? duration(hours) : hoursTenths(hours));

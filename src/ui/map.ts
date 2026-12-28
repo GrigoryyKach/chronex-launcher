@@ -2,13 +2,13 @@
 import { api, now, type Dashboard, type GameHours } from '../api.ts';
 import { level, periodDays, step, timerParts, weekdayOf, withTimer, type Period } from '../days.ts';
 import { h } from '../dom.ts';
-import { duration, fullDate, hoursShort, month, t, tn, weekdayName } from '../i18n.ts';
+import { fullDate, hoursShort, month, t, tn, weekdayName } from '../i18n.ts';
 import { cached, gameOf, go, openGame, today, ui } from '../store.ts';
 import { gameRow, select } from './bits.ts';
 import { gameMenu } from './menus.ts';
 import { hideTip, showTip } from './tip.ts';
 
-const dayText = (day: number, hours: number) => `${fullDate(day)}: ${hours ? duration(hours) : t('map.none')}`;
+const dayText = (day: number, hours: number) => `${fullDate(day)}: ${hours ? hoursShort(hours) : t('map.none')}`;
 
 export function playMap(data: Dashboard): HTMLElement {
   const at = now();
@@ -110,5 +110,5 @@ export function dayDetail(day: number, total: number): HTMLElement {
     h('h3', {}, dayText(day, total)),
     answer === 'error' ? h('p', { class: 'hint' }, t('dash.error'))
       : !list ? h('div', { class: 'skeleton short' })
-        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', duration(x.hours), () => openGame(g.id), gameMenu(g)); })));
+        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', hoursShort(x.hours), () => openGame(g.id), gameMenu(g)); })));
 }

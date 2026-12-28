@@ -3,7 +3,7 @@ import { now, type Dashboard } from '../api.ts';
 import { graphPoints, monthStart, smooth, ticks, withTimer, type Period, type Point } from '../days.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { dayOf, duration, fullDate, hoursShort, lang, month as monthShort, monthName, monthYear, t, tn } from '../i18n.ts';
+import { dayOf, fullDate, hoursShort, lang, month as monthShort, monthName, monthYear, t, tn } from '../i18n.ts';
 import { go, ui } from '../store.ts';
 import { select } from './bits.ts';
 import { dayDetail } from './map.ts';
@@ -43,7 +43,7 @@ export function playGraph(data: Dashboard): HTMLElement {
 
   const name = (p: Point) => (month ? fullDate(p.start) : monthYear(p.start));
   const point = (p: Point & { hours: number }, i: number) => {
-    const text = `${name(p)}: ${p.hours ? duration(p.hours) : t('map.none')}`;
+    const text = `${name(p)}: ${p.hours ? hoursShort(p.hours) : t('map.none')}`;
     const dot = h('i', { class: 'graph-dot', 'aria-hidden': 'true' });
     dot.style.top = `${y(p.hours)}%`;
     const tip = (e: Event) => showTip({ currentTarget: (e.currentTarget as Element).firstElementChild } as unknown as Event, text);
