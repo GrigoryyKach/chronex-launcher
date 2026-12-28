@@ -16,7 +16,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
+import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, TimeFormat, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -279,6 +279,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
+  timeFormat: (params.get('tf') as TimeFormat) || 'decimal',
   version: '0.9.12', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
   sync: {
@@ -531,7 +532,7 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   achievements: () => achievements,
   streak_days: () => streak().days,
-  set_currency: ({ currency }) => { state.currency = currency; },
+  set_setting: ({ key, value }) => { Object.assign(state, { [key]: value }); },
   achievements_seen: ({ ids }) => { state.achievements = summary(state.achievements.fresh.filter(a => !ids.includes(a.id))); },
   level_seen: () => { seen = Math.max(seen ?? 1, level().level); },
   add_scan_folder: () => {

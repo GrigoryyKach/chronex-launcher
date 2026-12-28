@@ -774,28 +774,29 @@ impl Engine {
         stats::dashboard(&merged, self.watcher.now(), recent)
     }
 
-    /// The currency of the site's settings. A change is one more operation for the file; nothing else of
-    /// the settings is touched.
-    pub fn set_currency(&mut self, currency: &str) -> Result<(), &'static str> {
-        if !lib::CURRENCIES.contains(&currency) {
+    /// One of the site's settings (`lib::SETTINGS`). A change is one more operation for the file; nothing
+    /// else of the settings is touched.
+    pub fn set_setting(&mut self, key: &str, value: &str) -> Result<(), &'static str> {
+        if !lib::values_of(key).is_some_and(|all| all.contains(&value)) {
             return Err("failed");
         }
         let merged = self.merged();
-        if lib::currency(&merged) == currency {
+        if lib::setting(&merged, key) == value {
             return Ok(());
         }
         // A change that has not left this computer is replaced, keeping what the file had before it.
-        let unsent = |op: &Op| matches!(op.change, Change::SetCurrency { .. }) && self.never_sent(op);
+        let unsent = |op: &Op| matches!(&op.change, Change::SetSetting { key: of, .. } if of == key) && self.never_sent(op);
         let before = self.ops.iter().find(|op| unsent(op)).and_then(|op| match &op.change {
-            Change::SetCurrency { from, .. } => Some(from.clone()),
+            Change::SetSetting { from, .. } => Some(from.clone()),
             _ => None,
         });
         let replaced: HashSet<String> = self.ops.iter().filter(|op| unsent(op)).map(|op| op.id().to_string()).collect();
         // Chosen back: nothing is left to send.
-        let back = before.as_ref().is_some_and(|from| lib::currency_code(from.as_str()) == currency);
-        let then = (!back).then(|| Change::SetCurrency {
-            from: before.unwrap_or_else(|| lib::raw_currency(&merged)),
-            to: currency.into(),
+        let back = before.as_ref().is_some_and(|from| lib::known_value(key, from.as_str()) == value);
+        let then = (!back).then(|| Change::SetSetting {
+            key: key.into(),
+            from: before.unwrap_or_else(|| lib::raw_setting(&merged, key)),
+            to: value.into(),
             at: self.watcher.now(),
             id: uuid::Uuid::new_v4().to_string(),
         });
@@ -804,9 +805,9 @@ impl Engine {
         Ok(())
     }
 
-    /// Is there anything to make a file on Drive of? A currency or a blocklist of an empty launcher is not.
+    /// Is there anything to make a file on Drive of? A setting or a blocklist of an empty launcher is not.
     pub fn has_content(&self) -> bool {
-        let settings_only = |op: &Op| matches!(op.change, Change::SetCurrency { .. } | Change::Blocklist { .. });
+        let settings_only = |op: &Op| matches!(op.change, Change::SetSetting { .. } | Change::Blocklist { .. });
         self.library.is_some() || self.ops.iter().any(|op| op.pending() && !settings_only(op))
     }
 

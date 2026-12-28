@@ -1,8 +1,8 @@
 // The phone's settings: one page of cards. What a phone has no use for (window, tray, autostart, game
 // folders, Steam and IGDB keys, the data folder) is not here at all.
-import { api, THEMES, type AppState, type Currency, type Settings } from '../api.ts';
+import { api, THEMES, type AppState, type Currency, type Settings, type TimeFormat } from '../api.ts';
 import { h, icon } from '../dom.ts';
-import { date, t, time } from '../i18n.ts';
+import { duration, date, t, time } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { prepare, setSoundPrefs, soundPrefs, voices } from '../sound.ts';
 import { errorText, go, importFile, run, signIn, toast, ui } from '../store.ts';
@@ -70,9 +70,12 @@ export function settingsScreen(): HTMLElement {
       card('general', t('set.tab.general'),
         line(t('set.language'), select({ 'data-k': 'language', onchange: (e: Event) => set({ language: (e.target as HTMLSelectElement).value as Settings['language'] }) },
           ...([['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська']] as const).map(([v, name]) => h('option', { value: v, selected: s.settings.language === v, lang: v }, name)))),
-        line(t('set.currency'), select({ 'data-k': 'currency', onchange: (e: Event) => void run(api.setCurrency((e.target as HTMLSelectElement).value as Currency)) },
+        line(t('set.currency'), select({ 'data-k': 'currency', onchange: (e: Event) => void run(api.setSetting('currency', (e.target as HTMLSelectElement).value as Currency)) },
           ...([['USD', 'USD $'], ['UAH', 'UAH ₴'], ['EUR', 'EUR €']] as const).map(([v, name]) => h('option', { value: v, selected: s.currency === v }, name)))),
         h('p', { class: 'hint' }, t('set.currencyText')),
+        line(t('set.timeFormat'), select({ 'data-k': 'time-format', onchange: (e: Event) => void run(api.setSetting('timeFormat', (e.target as HTMLSelectElement).value as TimeFormat)) },
+          ...(['decimal', 'hm'] as const).map(v => h('option', { value: v, selected: s.timeFormat === v }, duration(39.7, v))))),
+        h('p', { class: 'hint' }, t('set.timeFormatText')),
         toggle('note-prompt', s.settings.notePrompt, on => set({ notePrompt: on }), t('set.notePrompt')),
         // A phone has no map, so here the choice is the graph or nothing.
         toggle('playtime-graph', s.settings.playtime === 'graph', on => set({ playtime: on ? 'graph' : 'map' }), t('set.playtimeGraph'))),

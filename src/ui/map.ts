@@ -2,13 +2,13 @@
 import { api, now, type Dashboard, type GameHours } from '../api.ts';
 import { level, periodDays, step, timerParts, weekdayOf, withTimer, type Period } from '../days.ts';
 import { h } from '../dom.ts';
-import { fullDate, hoursShort, month, t, tn, weekdayName } from '../i18n.ts';
+import { fullDate, duration, month, t, tn, weekdayName } from '../i18n.ts';
 import { cached, gameOf, go, openGame, today, ui } from '../store.ts';
 import { gameRow, select } from './bits.ts';
 import { gameMenu } from './menus.ts';
 import { hideTip, showTip } from './tip.ts';
 
-const dayText = (day: number, hours: number) => `${fullDate(day)}: ${hours ? hoursShort(hours) : t('map.none')}`;
+const dayText = (day: number, hours: number) => `${fullDate(day)}: ${hours ? duration(hours) : t('map.none')}`;
 
 export function playMap(data: Dashboard): HTMLElement {
   const at = now();
@@ -71,7 +71,7 @@ export function playMap(data: Dashboard): HTMLElement {
     h('div', { class: 'block-head' },
       h('div', { class: 'block-title' },
         h('h2', {}, t('map.title')),
-        h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: hoursShort(sum), days: tn('days', inView.length) }) : t('map.empty'))),
+        h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: duration(sum), days: tn('days', inView.length) }) : t('map.empty'))),
       select({ 'data-k': 'period', 'aria-label': t('map.period'), onchange: (e: Event) => {
         const v = (e.target as HTMLSelectElement).value;
         go({ period: v === 'last' ? 'last' : Number(v), day: 0 });
@@ -110,5 +110,5 @@ export function dayDetail(day: number, total: number): HTMLElement {
     h('h3', {}, dayText(day, total)),
     answer === 'error' ? h('p', { class: 'hint' }, t('dash.error'))
       : !list ? h('div', { class: 'skeleton short' })
-        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', hoursShort(x.hours), () => openGame(g.id), gameMenu(g)); })));
+        : h('ul', {}, ...list.map(x => { const g = gameOf(x.gameId); return g && gameRow(`dg-${g.id}`, g, '', duration(x.hours), () => openGame(g.id), gameMenu(g)); })));
 }

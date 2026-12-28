@@ -1,9 +1,9 @@
 // Settings: a sidebar with a search and tabs; the search shows the working settings themselves.
-import { api, THEMES, type AppState, type Currency, type Settings } from '../api.ts';
+import { api, THEMES, type AppState, type Currency, type Settings, type TimeFormat } from '../api.ts';
 import { addFolder, missingFolders, scanPressed } from './scan.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, t, time, type Key } from '../i18n.ts';
+import { duration, date, t, time, type Key } from '../i18n.ts';
 import { prepare, setSoundPrefs, soundPrefs, voices } from '../sound.ts';
 import { errorText, go, importFile, run, signIn, toast, ui } from '../store.ts';
 import { button, select, toggle } from './bits.ts';
@@ -61,9 +61,13 @@ function items(s: AppState, full: boolean): Item[] {
       select({ 'data-k': 'language', 'aria-label': t('set.language'), onchange: (e: Event) => set({ language: (e.target as HTMLSelectElement).value as Settings['language'] }) },
         ...([['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська']] as const).map(([v, name]) => h('option', { value: v, selected: s.settings.language === v, lang: v }, name)))] },
     { tab: 'general', find: 'find.currency', title: t('set.currency'), body: [
-      select({ 'data-k': 'currency', 'aria-label': t('set.currency'), onchange: (e: Event) => void run(api.setCurrency((e.target as HTMLSelectElement).value as Currency)) },
+      select({ 'data-k': 'currency', 'aria-label': t('set.currency'), onchange: (e: Event) => void run(api.setSetting('currency', (e.target as HTMLSelectElement).value as Currency)) },
         ...([['USD', 'USD $'], ['UAH', 'UAH ₴'], ['EUR', 'EUR €']] as const).map(([v, name]) => h('option', { value: v, selected: s.currency === v }, name))),
       h('p', { class: 'muted' }, t('set.currencyText'))] },
+    { tab: 'general', find: 'find.timeFormat', title: t('set.timeFormat'), body: [
+      select({ 'data-k': 'time-format', 'aria-label': t('set.timeFormat'), onchange: (e: Event) => void run(api.setSetting('timeFormat', (e.target as HTMLSelectElement).value as TimeFormat)) },
+        ...(['decimal', 'hm'] as const).map(v => h('option', { value: v, selected: s.timeFormat === v }, duration(39.7, v)))),
+      h('p', { class: 'muted' }, t('set.timeFormatText'))] },
     { tab: 'general', find: 'find.tray', title: t('set.window'), body: [setting('close-to-tray', 'closeToTray', t('set.closeToTray'))] },
     { tab: 'general', find: 'find.autostart', title: t('set.startup'), body: [setting('autostart', 'autostart', t('set.autostart')), h('p', { class: 'muted' }, t('set.autostartText'))] },
     { tab: 'games', find: 'find.notes', title: t('set.notes'), body: [setting('note-prompt', 'notePrompt', t('set.notePrompt'))] },

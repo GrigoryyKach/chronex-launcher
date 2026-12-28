@@ -3,7 +3,7 @@
 import type { GameView } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
 import { match, narrow, platformsOf, type Price } from '../filters.ts';
-import { t } from '../i18n.ts';
+import { duration, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { gameOf, go, live, openGame, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover, select, statusClass, statusText } from '../ui/bits.ts';
@@ -11,7 +11,7 @@ import { addGameDialog, open } from '../ui/dialogs.ts';
 import { found, yearFilter } from '../ui/library.ts';
 import { gameMenu } from '../ui/menus.ts';
 import { emptyScreen } from './empty.ts';
-import { cardHours, p } from './i18n.ts';
+import { p } from './i18n.ts';
 import { phoneIcons } from './icons.ts';
 import { rollButton } from './roll.ts';
 
@@ -30,7 +30,7 @@ function card(g: GameView): HTMLElement {
       cover(g),
       h('span', { class: 'card-title' }, g.title),
       h('span', { class: 'card-meta' },
-        h('span', { class: 'num' }, cardHours(g.hours)),
+        h('span', { class: 'num' }, duration(g.hours)),
         ui.state!.timer?.gameId === g.id
           ? h('span', { class: 'live' }, icon(icons.timer))
           : h('span', { class: statusClass(g) }, statusText(g)))));

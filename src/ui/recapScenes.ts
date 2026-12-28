@@ -2,7 +2,7 @@
 // sounds up front, so leaving a screen ends all of it.
 import { now, type Recap } from '../api.ts';
 import { h, icon } from '../dom.ts';
-import { dayOf, duration, hoursShort, lang, t, type Key } from '../i18n.ts';
+import { dayOf, duration, lang, t, type Key } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { grid, lineWeeks, nonstop, squares, type Screen } from '../recap.ts';
 import type { Sound } from '../sound.ts';
@@ -293,8 +293,8 @@ function hours(st: Stage): Node[] {
     : rest ? t('recap.and', { a: plural('recap.days', days), b: plural('recap.hourWord', rest) }) : plural('recap.days', days);
   // The figure grows with the squares; the room of the final one is taken at once.
   const shown = h('span', { class: 'rc-count', 'aria-hidden': 'true' });
-  const value = calm() ? h('span', {}, hoursShort(total)) : h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, hoursShort(total)), shown);
-  const fill = daySquares(total, 350, part => { shown.textContent = hoursShort(part === 1 ? total : total * part); });
+  const value = calm() ? h('span', {}, duration(total)) : h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, duration(total)), shown);
+  const fill = daySquares(total, 350, part => { shown.textContent = duration(part === 1 ? total : total * part); });
   const head = h('div', { class: 'rc-hero' }, h('p', { class: 'rc-big num' }, value), h('p', { class: 'rc-label' }, t(days ? 'recap.nonstop' : 'recap.outOfDay', { time })));
   enter(head, 120, 'scale(0.6)', 620, spring);
   enter(fill, 200);
@@ -319,7 +319,7 @@ function games(st: Stage): Node[] {
     const first = i === 0;
     const row = h('li', { class: first ? 'rc-first' : '' },
       h('span', { class: 'rc-rank num' }, String(i + 1)), art(st, x.gameId), title(g.title),
-      h('span', { class: 'rc-value num' }, hoursShort(x.hours)), h('span', { class: 'rc-bar', 'aria-hidden': 'true' }, bar));
+      h('span', { class: 'rc-value num' }, duration(x.hours)), h('span', { class: 'rc-bar', 'aria-hidden': 'true' }, bar));
     enter(row, at(i), first ? 'translateY(60px) scale(0.5)' : 'translateY(60px)', first ? 800 : 480, spring);
     return row;
   });
@@ -358,7 +358,7 @@ function platformMonths(st: Stage): Node[] {
     const cell = h('li', { class: m ? `pm${place < 0 ? 'x' : place}` : 'none' },
       h('small', {}, capital(short.format(new Date(2024, i, 1)).replace('.', ''))),
       m && icon(platformIcon(m.name)), m && title(m.name),
-      m && h('span', { class: 'rc-value num' }, m.hours > 0 ? hoursShort(m.hours) : plural('recap.games', m.games)));
+      m && h('span', { class: 'rc-value num' }, m.hours > 0 ? duration(m.hours) : plural('recap.games', m.games)));
     enter(cell, at, 'translateY(24px) scale(0.9)');
     return cell;
   });
@@ -411,10 +411,10 @@ function month(st: Stage): Node[] {
   st.play('figure', 1350);
   const name = h('p', { class: 'rc-month' }, capital(monthName(best.month)));
   enter(name, 1100, 'scale(0.7)', 600, spring);
-  const total = h('p', { class: 'rc-value rc-total num' }, count(best.hours, hoursShort, 1100));
+  const total = h('p', { class: 'rc-value rc-total num' }, count(best.hours, duration, 1100));
   enter(total, 1200);
   const lines: HTMLElement[] = [];
-  if (best.top) lines.push(rich('recap.monthTop', { game: st.game(best.top.gameId).title, time: hoursShort(best.top.hours) }));
+  if (best.top) lines.push(rich('recap.monthTop', { game: st.game(best.top.gameId).title, time: duration(best.top.hours) }));
   lines.push(h('p', { class: 'rc-text' }, plural('recap.monthSessions', best.sessions)));
   lines.forEach((l, i) => enter(l, 1500 + i * 200));
   const row = h('div', { class: 'rc-row' }, h('div', { class: 'rc-lines' }, ...lines));

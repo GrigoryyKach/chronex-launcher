@@ -54,8 +54,17 @@ pub enum Change {
     /// `from`: the status of the month of `at` when the user chose, if that month had one.
     #[serde(rename_all = "camelCase")]
     SetStatus { game_id: String, status: String, from: Option<String>, at: i64, id: String },
-    /// `settings.currency` of the file. `from`: what was there when the user chose (null: nothing).
-    SetCurrency { from: Value, to: String, at: i64, id: String },
+    /// One of `SETTINGS`, a field of the file's `settings`. `from`: what was there when the user chose
+    /// (null: nothing). Journals written when the currency was the only one name neither.
+    #[serde(alias = "setCurrency")]
+    SetSetting {
+        #[serde(default = "currency_key")]
+        key: String,
+        from: Value,
+        to: String,
+        at: i64,
+        id: String,
+    },
     /// `deleteGameSession` of the site.
     #[serde(rename_all = "camelCase")]
     DeleteSession { session_id: String, game_id: String, at: i64, id: String },
@@ -121,7 +130,7 @@ impl Op {
         match &self.change {
             Change::AddSession { session_id, .. } => session_id,
             Change::AddGame { game, .. } => str_of(game, "id"),
-            Change::SteamUpdate { id, .. } | Change::Blocklist { id, .. } | Change::EditGame { id, .. } | Change::SetStatus { id, .. } | Change::SetCurrency { id, .. } | Change::DeleteSession { id, .. } | Change::DeleteGame { id, .. } | Change::SetNote { id, .. } => id,
+            Change::SteamUpdate { id, .. } | Change::Blocklist { id, .. } | Change::EditGame { id, .. } | Change::SetStatus { id, .. } | Change::SetSetting { id, .. } | Change::DeleteSession { id, .. } | Change::DeleteGame { id, .. } | Change::SetNote { id, .. } => id,
         }
     }
 
@@ -136,7 +145,7 @@ impl Op {
             | Change::DeleteGame { game_id, .. }
             | Change::SetNote { game_id, .. } => game_id,
             Change::AddGame { game, .. } => str_of(game, "id"),
-            Change::SetCurrency { .. } | Change::Blocklist { .. } => "",
+            Change::SetSetting { .. } | Change::Blocklist { .. } => "",
         }
     }
 
@@ -150,26 +159,36 @@ impl Op {
     }
 }
 
-/// The currencies of the site.
-pub const CURRENCIES: [&str; 3] = ["USD", "UAH", "EUR"];
+/// The settings of the site that are changed here too, each with its values; the first stands for a
+/// missing or unknown one.
+pub const SETTINGS: [(&str, &[&str]); 2] = [("currency", &["USD", "UAH", "EUR"]), ("timeFormat", &["decimal", "hm"])];
 
-/// The code in use for what a file says: without a known one it is dollars.
-pub fn currency_code(raw: Option<&str>) -> &'static str {
-    CURRENCIES.into_iter().find(|c| raw == Some(*c)).unwrap_or(CURRENCIES[0])
+fn currency_key() -> String {
+    "currency".into()
 }
 
-pub fn raw_currency(lib: &Value) -> Value {
-    lib.get("settings").and_then(|s| s.get("currency")).cloned().unwrap_or(Value::Null)
+pub fn values_of(key: &str) -> Option<&'static [&'static str]> {
+    SETTINGS.iter().find(|s| s.0 == key).map(|s| s.1)
 }
 
-pub fn currency(lib: &Value) -> &'static str {
-    currency_code(raw_currency(lib).as_str())
+/// The value in use for what a file says.
+pub fn known_value(key: &str, raw: Option<&str>) -> &'static str {
+    let values = values_of(key).unwrap_or(&[""]);
+    values.iter().copied().find(|v| raw == Some(*v)).unwrap_or(values[0])
+}
+
+pub fn raw_setting(lib: &Value, key: &str) -> Value {
+    lib.get("settings").and_then(|s| s.get(key)).cloned().unwrap_or(Value::Null)
+}
+
+pub fn setting(lib: &Value, key: &str) -> &'static str {
+    known_value(key, raw_setting(lib, key).as_str())
 }
 
 /// Written where the file still has the old value, or where the file was saved before the change: a later
 /// choice on the site stays. Only this one field is touched.
-fn set_currency(lib: &mut Value, from: &Value, to: &str, at: i64) -> bool {
-    let now = raw_currency(lib);
+fn set_setting(lib: &mut Value, key: &str, from: &Value, to: &str, at: i64) -> bool {
+    let now = raw_setting(lib, key);
     if now.as_str() == Some(to) || (now != *from && lib.get("exportedAt").and_then(Value::as_f64).is_some_and(|t| t > at as f64)) {
         return false;
     }
@@ -180,7 +199,7 @@ fn set_currency(lib: &mut Value, from: &Value, to: &str, at: i64) -> bool {
     }
     // Something that is not an object is not ours to replace.
     let Some(settings) = settings.as_object_mut() else { return false };
-    settings.insert("currency".into(), json!(to));
+    settings.insert(key.into(), json!(to));
     true
 }
 
@@ -624,7 +643,7 @@ pub fn apply(lib: &mut Value, op: &Op) -> bool {
         Change::EditGame { game_id, at, changes, activities, .. } => edit_game(lib, game_id, *at, changes, activities),
         Change::SetNote { session_id, from, to, at, .. } => set_note(lib, session_id, from.as_deref(), to, *at),
         Change::SetStatus { game_id, status, from, at, id } => set_status(lib, id, game_id, status, from.as_deref(), *at),
-        Change::SetCurrency { from, to, at, .. } => set_currency(lib, from, to, *at),
+        Change::SetSetting { key, from, to, at, .. } => set_setting(lib, key, from, to, *at),
         Change::DeleteSession { session_id, game_id, at, .. } => delete_session(lib, session_id, game_id, *at),
         Change::DeleteGame { game_id, session_ids, .. } => {
             let gone = has(lib, "games", game_id) && !has_new_session(lib, game_id, session_ids);

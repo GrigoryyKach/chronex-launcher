@@ -3,7 +3,7 @@ import './phone.css';
 import { api, now, onImporting, onNotice, onState, type AppState } from '../api.ts';
 import { midnight } from '../days.ts';
 import { h, icon, morph } from '../dom.ts';
-import { clock, setLang, t } from '../i18n.ts';
+import { clock, setLang, setTimeFormat, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { gameOf, go, goBack, invalidate, live, openGame, readHash, run, setRender, setToast, titleOf, ui, type View } from '../store.ts';
 import { achievementsView } from '../ui/achievements.ts';
@@ -77,7 +77,7 @@ let told = false; // "updated to …" is said once
 
 function render(): void {
   const s = ui.state;
-  if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
+  if (s) { setLang(s.settings.language); setTimeFormat(s.timeFormat); document.documentElement.dataset.theme = s.settings.theme; }
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
   const busy = loading();
   const main = h('main', {}, screen());

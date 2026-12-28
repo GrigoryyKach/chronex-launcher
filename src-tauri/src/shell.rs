@@ -175,6 +175,8 @@ struct StateView {
     achievements: Summary,
     streak: StreakView,
     currency: &'static str,
+    #[serde(rename = "timeFormat")]
+    time_format: &'static str,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -210,7 +212,8 @@ fn state_view(handle: &AppHandle) -> StateView {
         level: engine.level(&merged),
         achievements: engine.achievement_summary(&merged),
         streak: StreakView { current: streak.current, longest: streak.longest, freezes: streak.freezes, today: streak.today },
-        currency: crate::library::currency(&merged),
+        currency: crate::library::setting(&merged, "currency"),
+        time_format: crate::library::setting(&merged, "timeFormat"),
         timer: engine.timer(),
         sync: SyncView {
             configured: app.auth.configured(),
@@ -274,6 +277,7 @@ struct Texts {
     kept: &'static str,
     hour: &'static str,
     minute: &'static str,
+    point: &'static str,
 }
 
 #[cfg(desktop)]
@@ -289,6 +293,7 @@ fn texts(language: &str) -> Texts {
             resumed: "Игра снова запущена, новый таймер",
             kept: "Игра не удалена, на сайте в ней есть новые сессии",
             hour: "ч",
+            point: ",",
             minute: "мин",
         },
         "uk" => Texts {
@@ -301,6 +306,7 @@ fn texts(language: &str) -> Texts {
             resumed: "Гру знову запущено, новий таймер",
             kept: "Гру не видалено, на сайті в ній є нові сесії",
             hour: "год",
+            point: ",",
             minute: "хв",
         },
         _ => Texts {
@@ -313,16 +319,22 @@ fn texts(language: &str) -> Texts {
             resumed: "Game is running again, new timer",
             kept: "Game not deleted, the site has new sessions of it",
             hour: "h",
+            point: ".",
             minute: "min",
         },
     }
 }
 
 #[cfg(desktop)]
-fn duration_text(minutes: i64, t: &Texts) -> String {
-    match minutes / 60 {
-        0 => format!("{minutes} {}", t.minute),
-        h => format!("{h} {} {} {}", t.hour, minutes % 60, t.minute),
+fn duration_text(minutes: i64, hm: bool, t: &Texts) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, _) => format!("{minutes} {}", t.minute),
+        (h, 0) if hm => format!("{h} {}", t.hour),
+        (h, m) if hm => format!("{h} {} {m} {}", t.hour, t.minute),
+        _ => {
+            let tenths = (minutes as f64 / 6.0).round() / 10.0;
+            format!("{} {}", tenths.to_string().replace('.', t.point), t.hour)
+        }
     }
 }
 
@@ -331,13 +343,16 @@ fn system_notice(handle: &AppHandle, notice: &Notice) {
     let app = handle.state::<App>();
     let visible = handle.get_webview_window("main").is_some_and(|w| !w.is_minimized().unwrap_or(false));
     if !visible {
-        let t = texts(&app.engine.lock().unwrap().settings.language);
+        let (t, hm) = {
+            let engine = app.engine.lock().unwrap();
+            (texts(&engine.settings.language), crate::library::setting(&engine.merged(), "timeFormat") == "hm")
+        };
         let title = notice.params.get("title").and_then(|v| v.as_str()).unwrap_or_default();
         let body = match notice.code {
             "session_saved" => {
                 let minutes = (notice.params["hours"].as_f64().unwrap_or(0.0) * 60.0).round() as i64;
                 let xp = notice.params["xp"].as_u64().unwrap_or(0);
-                Some(format!("{}: {title}, {} · +{xp} XP", t.saved, duration_text(minutes, &t)))
+                Some(format!("{}: {title}, {} · +{xp} XP", t.saved, duration_text(minutes, hm, &t)))
             }
             "not_detected" => Some(format!("{}: {title}", t.not_detected)),
             "resumed" => Some(format!("{}: {title}", t.resumed)),
@@ -1401,8 +1416,8 @@ async fn streak_days(app: State<'_, App>) -> CmdResult<Vec<StreakDay>> {
 }
 
 #[tauri::command]
-async fn set_currency(handle: AppHandle, currency: String) -> CmdResult {
-    with(&handle, |e| e.set_currency(&currency))
+async fn set_setting(handle: AppHandle, key: String, value: String) -> CmdResult {
+    with(&handle, |e| e.set_setting(&key, &value))
 }
 
 #[cfg(desktop)]
@@ -1634,7 +1649,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state, game_sessions, all_sessions, add_game, start_timer, stop_timer, discard_timer, import_file, sign_in, sign_out, sync_now,
             resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
-            delete_game, level_seen, achievements, achievements_seen, streak_days, set_currency, export_backup, game_detail, set_note, note_asked,
+            delete_game, level_seen, achievements, achievements_seen, streak_days, set_setting, export_backup, game_detail, set_note, note_asked,
             game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,
             #[cfg(desktop)]
             pick_file,

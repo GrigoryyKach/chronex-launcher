@@ -74,6 +74,8 @@ export interface Found {
 }
 export const THEMES = ['chronex', 'onyx', 'ember', 'aurora', 'sakura', 'synthwave'] as const;
 export type Currency = 'USD' | 'UAH' | 'EUR';
+/** `settings.timeFormat` of the site. */
+export type TimeFormat = 'decimal' | 'hm';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export interface Achievement {
   id: string; // 'collector:1' — theme and step, as on the site
@@ -109,6 +111,7 @@ export interface AppState {
   achievements: { earned: number; total: number; fresh: Achievement[] };
   streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
   currency: Currency;
+  timeFormat: TimeFormat;
 }
 export interface LevelView {
   level: number; xp: number; need: number; sessions: number;
@@ -223,7 +226,7 @@ export const api = {
   clearLibrary: () => call('clear_library'),
   levelSeen: () => call('level_seen'),
   streakDays: () => call<StreakDay[]>('streak_days'),
-  setCurrency: (currency: Currency) => call('set_currency', { currency }),
+  setSetting: (key: 'currency' | 'timeFormat', value: Currency | TimeFormat) => call('set_setting', { key, value }),
   achievements: () => call<Achievement[]>('achievements'),
   achievementsSeen: (ids: string[]) => call('achievements_seen', { ids }),
   deleteSession: (sessionId: string) => call('delete_session', { sessionId }),

@@ -2,7 +2,7 @@
 import { api, type AppState, type BeatFound, type GameView, type IgdbAccount } from '../api.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { hoursShort, t, type Key } from '../i18n.ts';
+import { duration, t, type Key } from '../i18n.ts';
 import { errorText, go, run, ui } from '../store.ts';
 import { button } from './bits.ts';
 import { open } from './dialogs.ts';
@@ -10,7 +10,7 @@ import { open } from './dialogs.ts';
 const redraw = () => go({});
 const focusOn = (k: string) => document.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus({ preventScroll: true });
 export const MARKS = [['main', 'beat.main'], ['extra', 'beat.extra'], ['full', 'beat.full']] as const;
-export const value = (n: number | undefined) => (n ? hoursShort(n) : '—');
+export const value = (n: number | undefined) => (n ? duration(n) : '—');
 
 const finding = new Set<string>();
 async function find(gameId: string): Promise<void> {
@@ -27,7 +27,7 @@ export function scale(g: GameView): HTMLElement | false {
   const top = Math.max(0, ...MARKS.map(([k]) => g.beat?.[k] ?? 0));
   if (!top) return false;
   const percent = (n: number) => `${Math.min(100, (n / top) * 100)}%`;
-  return h('div', { class: 'beat-scale', role: 'img', 'aria-label': t('beat.played', { hours: hoursShort(g.hours), of: hoursShort(top) }) },
+  return h('div', { class: 'beat-scale', role: 'img', 'aria-label': t('beat.played', { hours: duration(g.hours), of: duration(top) }) },
     h('span', { class: 'beat-fill', style: `width:${percent(g.hours)}` }),
     ...MARKS.filter(([k]) => g.beat![k] && g.beat![k]! < top).map(([k]) => h('span', { class: 'beat-tick', 'data-k': `tick-${k}`, style: `left:${percent(g.beat![k]!)}` })));
 }

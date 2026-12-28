@@ -1,7 +1,7 @@
 // The first screen: what was played last, the year, the numbers, then the lists. No map of days; the graph if chosen.
 import { api, type Dashboard, type GameView } from '../api.ts';
 import { h } from '../dom.ts';
-import { date, t } from '../i18n.ts';
+import { duration, date, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { cached, go, invalidate, openGame, render, ui } from '../store.ts';
 import { button, cover, LOGO } from '../ui/bits.ts';
@@ -13,7 +13,7 @@ import { levelChip } from '../ui/level.ts';
 import { streakChip } from '../ui/streak.ts';
 import { emptyScreen } from './empty.ts';
 import { rollButton } from './roll.ts';
-import { cardHours, p } from './i18n.ts';
+import { p } from './i18n.ts';
 
 function logo(): HTMLElement {
   const span = h('span', { class: 'ph-logo', role: 'img', 'aria-label': 'Chronex', 'data-keep': 'logo' });
@@ -57,7 +57,7 @@ function recentGames(): HTMLElement {
       h('button', { type: 'button', class: 'card-open', 'data-k': `last-${g.id}`, onclick: () => openGame(g.id) },
         cover(g, true),
         h('span', { class: 'card-title' }, g.title),
-        h('span', { class: `card-meta ${live(g) ? 'live' : ''}` }, live(g) ? t('key.running') : g.lastPlayedAt ? `${date(g.lastPlayedAt)} · ${cardHours(g.hours)}` : cardHours(g.hours)))))));
+        h('span', { class: `card-meta ${live(g) ? 'live' : ''}` }, live(g) ? t('key.running') : g.lastPlayedAt ? `${date(g.lastPlayedAt)} · ${duration(g.hours)}` : duration(g.hours)))))));
 }
 
 export function dashboardScreen(): HTMLElement {

@@ -1,6 +1,6 @@
 // The picture that is saved: the site's share card (1080×1350 at 1.5) in the colours of the current theme.
 import { api, type Recap } from '../api.ts';
-import { duration, hoursShort, t } from '../i18n.ts';
+import { duration, t } from '../i18n.ts';
 import { fontsReady } from './fx.ts';
 import { LOGO, MARK } from './bits.ts';
 import { monthName, PERIOD_COLORS, PERIODS } from './recapScenes.ts';
@@ -29,7 +29,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   const top = r.topGames.filter(g => g.gameId !== heroId).slice(0, 4);
   const ids = [heroId, ...top.map(g => g.gameId)];
   const words = [t('recap.title'), t('recap.card.gameOfYear'), t('recap.card.topGames'), t('recap.card.favoriteTime'), ...ids.map(id => game(id).title), '0123456789·%',
-    hoursShort(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
+    duration(r.hours), duration(r.hours), monthName(r.bestMonth?.month ?? 1), ...PERIODS.map(p => t(`recap.${p}`)), ...r.topPlatforms.map(p => p.name)].join(' ');
   const [images] = await Promise.all([Promise.all(ids.map(picture)), fontsReady(words)]);
 
   const css = getComputedStyle(document.documentElement);
@@ -159,7 +159,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   ctx.restore();
 
   const bottom = heroY + heroH;
-  const hero = hoursShort(r.mostPlayed?.hours ?? r.topGames[0].hours);
+  const hero = duration(r.mostPlayed?.hours ?? r.topGames[0].hours);
   const size = fit(hero, 800, 80, col, 36);
   write(hero, PAD - 2, bottom, c('ink'));
   font(800, 46);
@@ -204,7 +204,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
   // numbers
   const done = r.firstDone + r.replayed;
   const cells = [
-    { value: hoursShort(r.hours), label: t('recap.card.totalHours'), wide: 1.8 },
+    { value: duration(r.hours), label: t('recap.card.totalHours'), wide: 1.8 },
     { value: String(r.sessions), label: t('recap.card.sessions'), wide: 1 },
     { value: String(r.games), label: t('recap.card.games'), wide: 1 },
     ...(done ? [{ value: String(done), label: t('recap.card.completed'), wide: 1 }] : []),
@@ -235,7 +235,7 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
       font(700, 28);
       write(String(i + 2), PAD, row + 36, c('ink-2'));
       art(images[i + 1], PAD + 44, row + 2, 36, 54, 8);
-      const hours = hoursShort(g.hours);
+      const hours = duration(g.hours);
       font(700, 28);
       write(hours, right, row + 26, c('ink'), 'right');
       const room = right - ctx.measureText(hours).width - 28 - textX;
@@ -251,16 +251,20 @@ export async function drawCard(r: Recap, game: Game): Promise<HTMLCanvasElement 
 
   // facts
   const facts = [
-    r.bestMonth && { label: t('recap.card.bestMonth'), value: monthName(r.bestMonth.month).replace(/^./, m => m.toUpperCase()), extra: hoursShort(r.bestMonth.hours) },
+    r.bestMonth && { label: t('recap.card.bestMonth'), value: monthName(r.bestMonth.month).replace(/^./, m => m.toUpperCase()), extra: duration(r.bestMonth.hours) },
     r.longestSession && { label: t('recap.card.longest'), value: duration(r.longestSession.hours), extra: game(r.longestSession.gameId).title },
     r.topPlatforms[0] && { label: t('recap.card.platform'), value: r.topPlatforms[0].name, extra: '' },
   ].filter(f => !!f);
-  // The longest session names its game, so its column is the wide one.
-  const shares = facts.map(f => (f === facts[0] && r.bestMonth ? 1 : f.extra ? 1.6 : 0.9));
-  const share = INNER / shares.reduce((n, x) => n + x, 0);
+  // Each column is as wide as its words; the longest session names its game, which can be cut, so it
+  // takes what the others leave.
+  const width = (text: string, weight: number, px: number) => (font(weight, px), ctx.measureText(text).width);
+  const natural = facts.map(f => Math.ceil(Math.max(width(f.label, 500, 22),
+    width(f.value, 700, 32) + (f.extra ? 12 + width(`· ${f.extra}`, 500, 24) : 0))) + 1);
+  const long = facts.findIndex(f => f.label === t('recap.card.longest'));
+  const spare = INNER - 24 * (facts.length - 1) - natural.reduce((n, w, i) => n + (i === long ? 0 : w), 0);
   let at = PAD;
   facts.forEach((f, i) => {
-    const max = shares[i] * share - 24;
+    const max = i === long ? spare : natural[i];
     fit(f.label, 500, 22, max, 13);
     write(f.label, at, factsY + 20, c('ink-2'));
     const vs = fit(f.value, 700, 32, max, 16);

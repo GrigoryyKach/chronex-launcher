@@ -2,7 +2,7 @@
 import { money } from '../achievements.ts';
 import { api, now, type GameView } from '../api.ts';
 import { h } from '../dom.ts';
-import { clock, date, hoursShort, t } from '../i18n.ts';
+import { clock, date, duration, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { goBack, run, ui } from '../store.ts';
 import { MARKS, scale, value } from '../ui/beat.ts';
@@ -53,7 +53,7 @@ export function gameScreen(g: GameView): HTMLElement {
             h('p', { class: 'muted' }, g.lastPlayedAt ? t('dash.last', { date: date(g.lastPlayedAt) }) : t('game.never'))))),
       h('div', { class: 'ph-col' },
         h('dl', { class: 'ph-figures' },
-          figure(t('game.hours'), hoursShort(g.hours)),
+          figure(t('game.hours'), duration(g.hours)),
           figure(t('game.rating'), g.rating === undefined ? '—' : `${g.rating} / 10`),
           figure(t('game.perHour'), price || '—')),
         h('section', { class: 'status', 'aria-label': t('game.status') }, ...statusChoice(g)),

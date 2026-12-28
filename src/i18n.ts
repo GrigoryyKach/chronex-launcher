@@ -1,3 +1,5 @@
+import type { TimeFormat } from './api.ts';
+
 export type Lang = 'en' | 'ru' | 'uk';
 
 const en = {
@@ -222,6 +224,7 @@ const en = {
   'set.window': 'Window', 'set.hide': 'When a game starts', 'set.hideOnPlay': 'Hide the launcher when a game or a timer starts', 'set.hideWhere': 'Where it goes',
   'set.tray': 'To the tray', 'set.minimize': 'To the taskbar',
   'set.currency': 'Currency', 'set.currencyText': 'It changes on the site too. The sums are not converted.',
+  'set.timeFormat': 'Time format', 'set.timeFormatText': 'It changes on the site too.',
   'set.theme': 'Theme', 'set.find': 'Search settings', 'set.found': 'Search results', 'set.nothing': 'No setting matches "{query}".',
   'set.tab.integrations': 'Integrations', 'svc.label': 'Services', 'svc.on': 'Connected', 'svc.off': 'Not set up', 'igdb.how': 'How to get the keys',
   'set.exportText': 'Your library as a file, the same one the site opens.', 'set.export': 'Download the file', 'set.exported': 'Saved to Downloads: {name}', 'set.reveal': 'Show in folder', 'set.savedGone': 'The saved file is no longer in Downloads.',
@@ -264,7 +267,7 @@ const en = {
   'scan.link': 'Link to a game…', 'scan.new': 'Add as new', 'scan.bindTo': 'Link to “{title}”', 'scan.bindIt': 'Link to it', 'scan.replaces': 'replaces {file}', 'scan.bound': 'Linked to “{title}”', 'scan.added': 'Added “{title}”',
   'set.tab.general': 'General', 'set.tab.games': 'Games and timer', 'set.tab.appearance': 'Appearance', 'set.tab.sound': 'Sound', 'set.tab.data': 'Sync and data', 'set.tab.about': 'About',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Onyx', 'theme.ember': 'Ember', 'theme.aurora': 'Aurora', 'theme.sakura': 'Sakura', 'theme.synthwave': 'Synthwave',
-  'find.language': 'locale translation english russian ukrainian', 'find.currency': 'money price dollar hryvnia euro', 'find.tray': 'close minimize tray background quit',
+  'find.language': 'locale translation english russian ukrainian', 'find.timeFormat': 'hours minutes decimal duration', 'find.currency': 'money price dollar hryvnia euro', 'find.tray': 'close minimize tray background quit',
   'find.games': 'minimize tray hide collapse timer play taskbar', 'find.theme': 'theme color colour palette dark look appearance', 'find.sound': 'volume mute audio noise',
   'update.ready': 'Version {version} is available', 'update.go': 'Update', 'update.download': 'Download', 'update.later': 'Later', 'update.again': 'Try again', 'update.manual': 'Download manually', 'update.loading': 'Downloading: {done} of {total} MB', 'update.loadingSome': 'Downloading: {done} MB', 'update.installing': 'Installing, the launcher will reopen by itself', 'update.afterGame': 'You can update after the game', 'update.label': 'Update', 'update.progress': 'Downloading the update', 'update.check': 'Check for updates', 'update.checking': 'Checking…', 'update.latest': 'You have the latest version', 'update.done': 'The launcher has been updated to {version}', 'err.playing': 'Stop the game or the timer first, then update.', 'update.notChecked': 'Could not check.', 'err.update_network': 'No connection to GitHub. Check the internet.', 'err.update_signature': 'The downloaded file failed its check and was not installed.', 'err.update_failed': 'The update did not work.', 'err.update_off': 'Updates will work after the first public release', 'err.update_none': 'No published release was found. Try later.', 'update.readySize': 'Version {version} is available · {total} MB', 'update.percent': 'Downloading: {percent}% of {total} MB', 'update.cancel': 'Cancel', 'update.continue': 'Continue', 'update.permission': 'To update itself, the app needs one permission: “Allow from this source”. Android will open that screen now.', 'update.installingPhone': 'Installing, the app will close', 'update.afterTimer': 'Stop the timer first', 'err.update_space': 'Not enough free space on the phone.', 'err.update_refused': 'The installation was not allowed.',
   'find.drive': 'google drive sync cloud sign in account auto backup automatic', 'find.backup': 'import file json backup restore', 'find.data': 'folder delete clear erase reset library', 'find.support': 'donate qr author thanks', 'find.about': 'version license site update',
@@ -615,6 +618,7 @@ const ru: Dict = {
   'set.window': 'Окно', 'set.hide': 'При запуске игры', 'set.hideOnPlay': 'Сворачивать лаунчер при запуске игры или таймера', 'set.hideWhere': 'Куда сворачивать',
   'set.tray': 'В трей', 'set.minimize': 'На панель задач',
   'set.currency': 'Валюта', 'set.currencyText': 'Меняется и на сайте. Суммы не пересчитываются.',
+  'set.timeFormat': 'Формат времени', 'set.timeFormatText': 'Меняется и на сайте.',
   'set.theme': 'Тема', 'set.find': 'Поиск настроек', 'set.found': 'Результаты поиска', 'set.nothing': 'По запросу «{query}» настроек нет.',
   'set.tab.integrations': 'Интеграции', 'svc.label': 'Сервисы', 'svc.on': 'Подключено', 'svc.off': 'Не настроено', 'igdb.how': 'Как получить ключи',
   'set.exportText': 'Ваша библиотека файлом, тем же, что открывает сайт.', 'set.export': 'Скачать файл', 'set.exported': 'Сохранено в «Загрузки»: {name}', 'set.reveal': 'Показать в папке', 'set.savedGone': 'Сохранённого файла в «Загрузках» уже нет.',
@@ -657,7 +661,7 @@ const ru: Dict = {
   'scan.link': 'Привязать к игре…', 'scan.new': 'Добавить как новую', 'scan.bindTo': 'Привязать к “{title}”', 'scan.bindIt': 'Привязать к ней', 'scan.replaces': 'заменит {file}', 'scan.bound': 'Привязано к “{title}”', 'scan.added': 'Добавлена “{title}”',
   'set.tab.general': 'Общие', 'set.tab.games': 'Игра и таймер', 'set.tab.appearance': 'Оформление', 'set.tab.sound': 'Звук', 'set.tab.data': 'Синхронизация и данные', 'set.tab.about': 'О программе',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Оникс', 'theme.ember': 'Уголь', 'theme.aurora': 'Сияние', 'theme.sakura': 'Сакура', 'theme.synthwave': 'Синтвейв',
-  'find.language': 'язык перевод английский русский украинский', 'find.currency': 'деньги валюта цена доллар гривна евро', 'find.tray': 'закрыть свернуть трей фон выход',
+  'find.language': 'язык перевод английский русский украинский', 'find.timeFormat': 'часы минуты десятичный длительность', 'find.currency': 'деньги валюта цена доллар гривна евро', 'find.tray': 'закрыть свернуть трей фон выход',
   'find.games': 'свернуть скрыть трей таймер запуск панель задач', 'find.theme': 'тема цвет палитра оформление тёмная вид', 'find.sound': 'громкость звук аудио тишина',
   'update.ready': 'Доступна версия {version}', 'update.go': 'Обновить', 'update.download': 'Скачать', 'update.later': 'Позже', 'update.again': 'Ещё раз', 'update.manual': 'Скачать вручную', 'update.loading': 'Скачиваем: {done} из {total} МБ', 'update.loadingSome': 'Скачиваем: {done} МБ', 'update.installing': 'Устанавливаем, лаунчер откроется сам', 'update.afterGame': 'Можно обновить после игры', 'update.label': 'Обновление', 'update.progress': 'Скачивание обновления', 'update.check': 'Проверить обновления', 'update.checking': 'Проверяем…', 'update.latest': 'У вас последняя версия', 'update.done': 'Лаунчер обновлён до {version}', 'err.playing': 'Сначала остановите игру или таймер, потом обновите.', 'update.notChecked': 'Не удалось проверить.', 'err.update_network': 'Нет связи с GitHub. Проверьте интернет.', 'err.update_signature': 'Скачанный файл не прошёл проверку и не установлен.', 'err.update_failed': 'Не получилось обновить.', 'err.update_off': 'Обновления заработают после первого публичного выпуска', 'err.update_none': 'Опубликованного выпуска не нашлось. Попробуйте позже.', 'update.readySize': 'Доступна версия {version} · {total} МБ', 'update.percent': 'Скачиваем: {percent} % из {total} МБ', 'update.cancel': 'Отмена', 'update.continue': 'Продолжить', 'update.permission': 'Чтобы приложение обновляло себя, нужно одно разрешение — «Разрешить из этого источника». Сейчас Android откроет этот экран.', 'update.installingPhone': 'Устанавливаем, приложение закроется', 'update.afterTimer': 'Сначала остановите таймер', 'err.update_space': 'На телефоне не хватает места.', 'err.update_refused': 'Установка не разрешена.',
   'find.drive': 'гугл диск синхронизация облако вход аккаунт автобэкап резервная копия автоматически', 'find.backup': 'импорт файл json копия восстановить', 'find.data': 'папка удалить очистить стереть сбросить библиотеку', 'find.support': 'донат qr автор спасибо', 'find.about': 'версия лицензия сайт обновление',
@@ -1017,6 +1021,7 @@ const uk: Dict = {
   'set.window': 'Вікно', 'set.hide': 'Під час запуску гри', 'set.hideOnPlay': 'Згортати лаунчер під час запуску гри або таймера', 'set.hideWhere': 'Куди згортати',
   'set.tray': 'У трей', 'set.minimize': 'На панель завдань',
   'set.currency': 'Валюта', 'set.currencyText': 'Змінюється і на сайті. Суми не перераховуються.',
+  'set.timeFormat': 'Формат часу', 'set.timeFormatText': 'Змінюється і на сайті.',
   'set.theme': 'Тема', 'set.find': 'Пошук налаштувань', 'set.found': 'Результати пошуку', 'set.nothing': 'За запитом «{query}» налаштувань немає.',
   'set.tab.integrations': 'Інтеграції', 'svc.label': 'Сервіси', 'svc.on': 'Підключено', 'svc.off': 'Не налаштовано', 'igdb.how': 'Як отримати ключі',
   'set.exportText': 'Ваша бібліотека файлом, тим самим, що відкриває сайт.', 'set.export': 'Завантажити файл', 'set.exported': 'Збережено в «Завантаження»: {name}', 'set.reveal': 'Показати в папці', 'set.savedGone': 'Збереженого файлу в «Завантаженнях» уже немає.',
@@ -1059,7 +1064,7 @@ const uk: Dict = {
   'scan.link': "Прив’язати до гри…", 'scan.new': 'Додати як нову', 'scan.bindTo': "Прив’язати до “{title}”", 'scan.bindIt': "Прив’язати до неї", 'scan.replaces': 'замінить {file}', 'scan.bound': "Прив’язано до “{title}”", 'scan.added': 'Додано “{title}”',
   'set.tab.general': 'Загальні', 'set.tab.games': 'Гра і таймер', 'set.tab.appearance': 'Оформлення', 'set.tab.sound': 'Звук', 'set.tab.data': 'Синхронізація та дані', 'set.tab.about': 'Про програму',
   'theme.chronex': 'Chronex', 'theme.onyx': 'Онікс', 'theme.ember': 'Жар', 'theme.aurora': 'Сяйво', 'theme.sakura': 'Сакура', 'theme.synthwave': 'Синтвейв',
-  'find.language': 'мова переклад англійська російська українська', 'find.currency': 'гроші валюта ціна долар гривня євро', 'find.tray': 'закрити згорнути трей фон вихід',
+  'find.language': 'мова переклад англійська російська українська', 'find.timeFormat': 'години хвилини десятковий тривалість', 'find.currency': 'гроші валюта ціна долар гривня євро', 'find.tray': 'закрити згорнути трей фон вихід',
   'find.games': 'згорнути сховати трей таймер запуск панель завдань', 'find.theme': 'тема колір палітра оформлення темна вигляд', 'find.sound': 'гучність звук аудіо тиша',
   'update.ready': 'Доступна версія {version}', 'update.go': 'Оновити', 'update.download': 'Завантажити', 'update.later': 'Пізніше', 'update.again': 'Ще раз', 'update.manual': 'Завантажити вручну', 'update.loading': 'Завантажуємо: {done} з {total} МБ', 'update.loadingSome': 'Завантажуємо: {done} МБ', 'update.installing': 'Встановлюємо, лаунчер відкриється сам', 'update.afterGame': 'Можна оновити після гри', 'update.label': 'Оновлення', 'update.progress': 'Завантаження оновлення', 'update.check': 'Перевірити оновлення', 'update.checking': 'Перевіряємо…', 'update.latest': 'У вас остання версія', 'update.done': 'Лаунчер оновлено до {version}', 'err.playing': 'Спочатку зупиніть гру або таймер, потім оновіть.', 'update.notChecked': 'Не вдалося перевірити.', 'err.update_network': 'Немає зв’язку з GitHub. Перевірте інтернет.', 'err.update_signature': 'Завантажений файл не пройшов перевірку і не встановлений.', 'err.update_failed': 'Не вдалося оновити.', 'err.update_off': 'Оновлення запрацюють після першого публічного випуску', 'err.update_none': 'Опублікованого випуску не знайдено. Спробуйте пізніше.', 'update.readySize': 'Доступна версія {version} · {total} МБ', 'update.percent': 'Завантажуємо: {percent} % з {total} МБ', 'update.cancel': 'Скасувати', 'update.continue': 'Продовжити', 'update.permission': 'Щоб застосунок оновлював себе, потрібен один дозвіл — «Дозволити з цього джерела». Зараз Android відкриє цей екран.', 'update.installingPhone': 'Встановлюємо, застосунок закриється', 'update.afterTimer': 'Спочатку зупиніть таймер', 'err.update_space': 'На телефоні бракує місця.', 'err.update_refused': 'Встановлення не дозволено.',
   'find.drive': 'гугл диск синхронізація хмара вхід акаунт автобекап резервна копія автоматично', 'find.backup': 'імпорт файл json копія відновити', 'find.data': 'папка видалити очистити стерти скинути бібліотеку', 'find.support': 'донат qr автор дякую', 'find.about': 'версія ліцензія сайт оновлення',
@@ -1200,16 +1205,20 @@ export function tn(key: 'missing.title' | 'days' | 'sessions' | 'counted' | 'lev
   return text.replace('{n}', String(n));
 }
 
-/** 107.46 -> "107.5 h", 108 -> "108 h", in the language's own numbers. */
-export const hoursTenths = (hours: number) => `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(hours)} ${t('unit.h')}`;
+let timeFormat: TimeFormat = 'decimal';
+export const setTimeFormat = (next: TimeFormat) => void (timeFormat = next);
 
-/** 3.34 -> "3 h 20 min"; from 100 hours in tenths, so no half hour is lost. */
-export function duration(hours: number): string {
+/** The one way a length of play is written. Under an hour in minutes; then as the settings shared with
+ *  the site say: "107.5 h" or "107 h 30 min". */
+export function duration(hours: number, format: TimeFormat = timeFormat): string {
   const total = Math.round(hours * 60);
-  const hh = Math.floor(total / 60), mm = total % 60;
-  if (!hh) return `${mm} ${t('unit.min')}`;
-  if (hh >= 100) return hoursTenths(hours);
-  return mm ? `${hh} ${t('unit.h')} ${mm} ${t('unit.min')}` : `${hh} ${t('unit.h')}`;
+  const number = (n: number) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
+  // A line may break between the hours and the minutes, never between a number and its unit.
+  const unit = (n: string | number, key: 'unit.h' | 'unit.min') => `${n}\u00a0${t(key)}`;
+  if (total < 60) return unit(total, 'unit.min');
+  if (format !== 'hm') return unit(number(hours), 'unit.h');
+  const rest = total % 60;
+  return `${unit(number((total - rest) / 60), 'unit.h')}${rest ? ` ${unit(rest, 'unit.min')}` : ''}`;
 }
 
 export function clock(ms: number): string {
@@ -1236,5 +1245,3 @@ export const monthYear = (ts: number) => new Intl.DateTimeFormat(lang, { month: 
 export const month = (ts: number) => new Intl.DateTimeFormat(lang, { month: 'short' }).format(ts);
 /** 0 = Monday; 1 January 2024 was one. */
 export const weekdayName = (i: number) => new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(new Date(2024, 0, 1 + i));
-/** For the large figures and everything that stands beside them: tenths once minutes stop mattering. */
-export const hoursShort = (hours: number) => (hours < 10 ? duration(hours) : hoursTenths(hours));

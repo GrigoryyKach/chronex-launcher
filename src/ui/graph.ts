@@ -3,7 +3,7 @@ import { now, type Dashboard } from '../api.ts';
 import { graphPoints, monthStart, smooth, ticks, withTimer, type Period, type Point } from '../days.ts';
 import { h, icon } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { dayOf, fullDate, hoursShort, lang, month as monthShort, monthName, monthYear, t, tn } from '../i18n.ts';
+import { dayOf, fullDate, duration, lang, month as monthShort, monthName, monthYear, t, tn } from '../i18n.ts';
 import { go, ui } from '../store.ts';
 import { select } from './bits.ts';
 import { dayDetail } from './map.ts';
@@ -43,7 +43,7 @@ export function playGraph(data: Dashboard): HTMLElement {
 
   const name = (p: Point) => (month ? fullDate(p.start) : monthYear(p.start));
   const point = (p: Point & { hours: number }, i: number) => {
-    const text = `${name(p)}: ${p.hours ? hoursShort(p.hours) : t('map.none')}`;
+    const text = `${name(p)}: ${p.hours ? duration(p.hours) : t('map.none')}`;
     const dot = h('i', { class: 'graph-dot', 'aria-hidden': 'true' });
     dot.style.top = `${y(p.hours)}%`;
     const tip = (e: Event) => showTip({ currentTarget: (e.currentTarget as Element).firstElementChild } as unknown as Event, text);
@@ -99,10 +99,10 @@ export function playGraph(data: Dashboard): HTMLElement {
     h('div', { class: 'block-head' },
       h('div', { class: 'block-title' },
         h('h2', {}, title),
-        h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: hoursShort(sum), days: tn('days', inView.length) }) : t('graph.empty'))),
+        h('p', { class: 'muted' }, inView.length ? t('map.sum', { hours: duration(sum), days: tn('days', inView.length) }) : t('graph.empty'))),
       h('div', { class: 'graph-choice' },
         h('p', { class: 'graph-best' }, !!best && h('span', {}, icon(icons.flame),
-          t('graph.best', { name: month ? dayOf(best.start) : period === 'last' ? monthYear(best.start) : monthName(new Date(best.start).getMonth() + 1), hours: hoursShort(best.hours) }))),
+          t('graph.best', { name: month ? dayOf(best.start) : period === 'last' ? monthYear(best.start) : monthName(new Date(best.start).getMonth() + 1), hours: duration(best.hours) }))),
         choose('period', t('map.period'), v => ({ period: v === 'last' ? 'last' : Number(v), graphMonth: 0 }), [
           h('option', { value: 'last', selected: period === 'last' }, t('map.last')),
           ...years.map(n => h('option', { value: n, selected: period === n }, n))]),

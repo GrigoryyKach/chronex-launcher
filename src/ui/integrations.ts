@@ -2,7 +2,7 @@
 import { api, type AppState, type Blocked, type Status, type SteamAccount, type SteamItem, type SteamReview } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, hoursShort, t, tn, type Key } from '../i18n.ts';
+import { date, duration, t, tn, type Key } from '../i18n.ts';
 import { pageSlots } from '../pages.ts';
 import { allIncluded, change, choices, included, named, result, shared, start, unplayedSkipped, type Pick } from '../steam.ts';
 import { cached, errorText, go, run, toast, ui } from '../store.ts';
@@ -181,9 +181,9 @@ function card(item: SteamItem): HTMLElement {
       h('span', { class: 'steam-name' },
         h('span', { title: item.name }, item.name),
         h('span', { class: 'muted' }, local
-          ? t('steam.compare', { local: hoursShort(local.hours), steam: hoursShort(item.hours) })
-          : [hoursShort(item.hours), item.lastPlayedAt ? date(item.lastPlayedAt) : ''].filter(Boolean).join(' · ')))),
-    local && h('p', { class: 'steam-result' }, t('steam.result', { hours: hoursShort(result(item, p)) })),
+          ? t('steam.compare', { local: duration(local.hours), steam: duration(item.hours) })
+          : [duration(item.hours), item.lastPlayedAt ? date(item.lastPlayedAt) : ''].filter(Boolean).join(' · ')))),
+    local && h('p', { class: 'steam-result' }, t('steam.result', { hours: duration(result(item, p)) })),
     local?.byTitle && h('p', { class: 'hint' }, t('steam.byTitle')),
     h('div', { class: 'steam-foot' },
       select({ 'data-k': `st-${id}`, 'aria-label': t('steam.statusOf', { name: item.name }), onchange: (e: Event) => set(id, { status: (e.target as HTMLSelectElement).value as Status }) },

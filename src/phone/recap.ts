@@ -4,7 +4,7 @@ import '../recap.css';
 import './recap.css';
 import { api, type Recap, type RecapYear } from '../api.ts';
 import { h } from '../dom.ts';
-import { hoursShort, t } from '../i18n.ts';
+import { duration, t } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import { screens, type Screen } from '../recap.ts';
 import { prepare, voices, type Sound } from '../sound.ts';
@@ -27,7 +27,7 @@ export function recapBand(): HTMLElement | false {
   const years = cached<RecapYear[]>('recap-years', api.recapYears);
   if (!Array.isArray(years) || !years.length) return false;
   const last = years[0];
-  const facts = [last.hours > 0 && hoursShort(last.hours), last.games > 0 && plural('recap.games', last.games)].filter(Boolean).join(' · ');
+  const facts = [last.hours > 0 && duration(last.hours), last.games > 0 && plural('recap.games', last.games)].filter(Boolean).join(' · ');
   return h('section', { class: 'ph-recap-band', 'aria-label': t('recap.title') },
     h('div', { class: 'ph-recap-words' }, h('h2', {}, t('recap.title')), h('span', { class: 'ph-recap-year num' }, last.year), h('p', { class: 'num' }, facts)),
     h('div', { class: 'actions' },
@@ -43,7 +43,7 @@ async function openRecap(choose: boolean): Promise<void> {
     h('div', { class: 'recap-years' }, ...years.map(y => h('button', {
       type: 'button', class: 'recap-year', 'data-k': `recap-year-${y.year}`,
       onclick: () => { picker.close(); void show(years, y.year); },
-    }, h('strong', { class: 'num' }, String(y.year)), y.hours > 0 && h('span', { class: 'num' }, hoursShort(y.hours)), h('span', {}, plural('recap.games', y.games))))),
+    }, h('strong', { class: 'num' }, String(y.year)), y.hours > 0 && h('span', { class: 'num' }, duration(y.hours)), h('span', {}, plural('recap.games', y.games))))),
     h('div', { class: 'sheet-foot' }, button('recap-cancel', t('add.cancel'), () => picker.close(), { cls: 'big' })));
   picker.classList.add('sheet');
 }

@@ -3,7 +3,7 @@ import { api, now, onImporting, onNotice, onState, windowAction, type AppState }
 import { midnight } from './days.ts';
 import { h, icon, morph } from './dom.ts';
 import { icons } from './icons.ts';
-import { clock, setLang, t, time, type Key } from './i18n.ts';
+import { clock, setLang, setTimeFormat, t, time, type Key } from './i18n.ts';
 import { achievementsView } from './ui/achievements.ts';
 import { gameOf, go, goBack, invalidate, openGame, readHash, setRender, setToast, toast, titleOf, ui, live } from './store.ts';
 import { button, LOGO } from './ui/bits.ts';
@@ -120,7 +120,7 @@ let told = false; // "updated to …" is said once
 
 function render(): void {
   const s = ui.state;
-  if (s) { setLang(s.settings.language); document.documentElement.dataset.theme = s.settings.theme; }
+  if (s) { setLang(s.settings.language); setTimeFormat(s.timeFormat); document.documentElement.dataset.theme = s.settings.theme; }
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#app [data-k]')?.dataset.k;
 
   // The search shows the key fields too; anywhere else what was typed into them is erased.

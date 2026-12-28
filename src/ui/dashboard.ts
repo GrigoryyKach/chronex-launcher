@@ -4,7 +4,7 @@ import { api, now, type Dashboard, type GameView, type OnThisDay, type Yearly } 
 import { change, withTimer } from '../days.ts';
 import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, duration, hoursShort, lang, t, time } from '../i18n.ts';
+import { date, duration, lang, t, time } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, live, openGame, render, ui } from '../store.ts';
 import { recapBand } from './recap.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
@@ -74,7 +74,7 @@ export function numbers(data: Dashboard): HTMLElement {
   };
   return h('dl', { class: 'numbers' },
     item('played', t('num.played'), plain(data.played), [t('num.active', { n: plain(data.active) })]),
-    yearly('hours', hours, hoursShort, 'time'),
+    yearly('hours', hours, duration, 'time'),
     yearly('done', data.done, plain, 'done'),
     yearly('dropped', data.dropped, plain, 'dropped'),
     item('spent', t('num.spent'), cash(data.spent, 0), [data.perHour !== null && t('num.perHour', { value: cash(data.perHour, data.perHour < 100 ? 1 : 0) })]),
@@ -95,7 +95,7 @@ export function mostPlayed(data: Dashboard): HTMLElement {
   }, t(all ? 'top.all' : 'top.year'));
   return block('top', t('top.title'), h('div', { class: 'choice', role: 'group', 'aria-label': t('top.title') }, choice(false), choice(true)),
     list.length
-      ? h('ul', { class: 'rows' }, ...list.map(x => { const g = gameOf(x.gameId); return g ? gameRow(`top-${g.id}`, g, '', hoursShort(x.hours), () => openGame(g.id), gameMenu(g), x.hours / max) : null; }))
+      ? h('ul', { class: 'rows' }, ...list.map(x => { const g = gameOf(x.gameId); return g ? gameRow(`top-${g.id}`, g, '', duration(x.hours), () => openGame(g.id), gameMenu(g), x.hours / max) : null; }))
       : h('p', { class: 'hint' }, t('top.empty')));
 }
 
