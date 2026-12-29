@@ -7,6 +7,7 @@ import { lang, t } from '../i18n.ts';
 import { blocks, coverUrl, FAMILIES, inFamily, owned, type Family } from '../releases.ts';
 import { errorText, go, openGame, render, toast, ui } from '../store.ts';
 import { button, cover } from './bits.ts';
+import { narrow } from './narrow.ts';
 import { open } from './dialogs.ts';
 
 function load(): void {
@@ -18,6 +19,25 @@ function load(): void {
 }
 
 const list = (): Releases | undefined => (typeof ui.releases === 'object' ? ui.releases : undefined);
+
+/** How far each half of the library was scrolled, for the way back through the switch. */
+const places: Partial<Record<'library' | 'releases', number>> = {};
+
+/** "My games | Releases": the same control, in the same place, on both halves of the library. */
+export function libSwitch(): HTMLElement {
+  const half = (view: 'library' | 'releases', label: string) => h('button', {
+    type: 'button', class: 'seg', 'data-k': `lib-${view}`, 'aria-pressed': String(ui.view === view),
+    onclick: () => {
+      if (ui.view === view) return;
+      const box = () => document.querySelector<HTMLElement>('main [data-scroll]');
+      places[ui.view as 'library'] = box()?.scrollTop ?? 0;
+      go({ view });
+      const next = box();
+      if (next) next.scrollTop = places[view] ?? 0;
+    },
+  }, label);
+  return h('div', { class: 'segmented two lib-switch', role: 'group', 'aria-label': t('nav.library') }, half('library', t('lib.mine')), half('releases', t('nav.releases')));
+}
 
 /** A date of the file is a calendar day, not a moment: read and written in UTC, so no zone moves it. */
 function written(date: string, options: Intl.DateTimeFormatOptions): string {
@@ -115,7 +135,11 @@ export function releasesList(grid: string): (HTMLElement | false)[] {
 }
 
 export function releasesView(): HTMLElement {
-  return h('section', { class: 'library releases' },
-    h('div', { class: 'toolbar' }, h('div', { class: 'tabs-row' }, h('h1', {}, t('rel.title')), familyFilter('filters'))),
+  return h('div', { class: 'library releases' },
+    h('div', { class: 'toolbar' },
+      h('h1', { class: 'sr' }, t('rel.title')),
+      // where the library has its year, the room is kept, so the switch does not move
+      h('div', { class: 'tabs-row' }, familyFilter('filters') ?? h('div', { class: 'filters' }),
+        h('div', { class: 'tabs-end' }, libSwitch(), !narrow.matches && h('span', { class: 'year-room', 'aria-hidden': 'true' })))),
     h('div', { class: 'library-scroll', 'data-scroll': 'releases' }, ...releasesList('grid')));
 }

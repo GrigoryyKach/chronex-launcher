@@ -10,6 +10,7 @@ import { button, cover, select, statusClass, statusText } from '../ui/bits.ts';
 import { addGameDialog, open } from '../ui/dialogs.ts';
 import { found, yearFilter } from '../ui/library.ts';
 import { gameMenu } from '../ui/menus.ts';
+import { libSwitch } from '../ui/releases.ts';
 import { emptyScreen } from './empty.ts';
 import { p } from './i18n.ts';
 import { phoneIcons } from './icons.ts';
@@ -42,9 +43,19 @@ function scrolled(e: Event): void {
   box.querySelector('.ph-grid')?.append(...shown.slice(limit, limit += MORE).map(card));
 }
 
+/** The first line of both halves of the library: the switch, the dice and "Add". */
+export function libTitle(heading: string): HTMLElement {
+  const any = ui.state!.games.length > 0;
+  return h('div', { class: 'ph-title' },
+    h('h1', { class: 'sr' }, heading),
+    libSwitch(),
+    any && rollButton(),
+    any && button('add', t('lib.add'), () => addGameDialog(false), { cls: 'primary', icon: icons.plus }));
+}
+
 export function libraryScreen(): HTMLElement {
   const games = ui.state!.games;
-  if (!games.length) return emptyScreen();
+  if (!games.length) return h('div', { class: 'ph-screen' }, h('header', { class: 'ph-bar ph-lib-head' }, libTitle(t('nav.library'))), emptyScreen());
   const scoped = narrow(games, ui);
   const list = found(scoped);
   shown = list;
@@ -60,10 +71,7 @@ export function libraryScreen(): HTMLElement {
   const down = (ui.sort === 'title') === ui.reversed;
   return h('div', { class: 'ph-screen' },
     h('header', { class: 'ph-bar ph-lib-head' },
-      h('div', { class: 'ph-title' },
-        h('h1', {}, t('nav.library')),
-        rollButton(),
-        button('add', t('lib.add'), () => addGameDialog(false), { cls: 'primary', icon: icons.plus })),
+      libTitle(t('nav.library')),
       h('div', { class: 'ph-find' },
         h('label', { class: 'search' }, icon(icons.search), h('input', {
           type: 'search', 'data-k': 'search', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', value: ui.query,

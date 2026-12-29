@@ -78,14 +78,15 @@ function running(s: AppState): HTMLElement | null {
 }
 
 function topbar(s: AppState | null): HTMLElement {
-  const tab = (view: 'dashboard' | 'library' | 'releases' | 'achievements') => h('button', {
-    type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined, onclick: () => go({ view, query: '', back: [] }),
+  // The coming releases are the library's other half: its tab stays lit there, and leads back to "My games".
+  const tab = (view: 'dashboard' | 'library' | 'achievements') => h('button', {
+    type: 'button', class: 'tab', 'data-k': `tab-${view}`, 'aria-current': ui.view === view || (view === 'library' && ui.view === 'releases') ? 'page' : undefined, onclick: () => go({ view, query: '', back: [] }),
   }, t(`nav.${view}`));
   // Two equal sides around the search keep it in the middle of the window.
   return h('header', { class: `topbar ${s?.timer ? 'timing' : ''}`, 'data-tauri-drag-region': true },
     h('div', { class: 'top-side', 'data-tauri-drag-region': true },
       h('div', { class: 'brand', 'data-tauri-drag-region': true }, logo()),
-      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'), tab('releases'), tab('achievements')),
+      h('nav', { class: 'tabs', 'aria-label': t('nav.label') }, tab('dashboard'), tab('library'), tab('achievements')),
       s && button('roll', t('roll.title'), () => openRandomizer(), { cls: 'ghost tool', icon: icons.dices, iconOnly: true, disabled: !s.games.length })),
     search(),
     h('div', { class: 'top-side end', 'data-tauri-drag-region': true },

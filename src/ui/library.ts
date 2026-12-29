@@ -7,6 +7,8 @@ import { pageSlots, ROWS } from '../pages.ts';
 import { gameOf, go, openGame, run, ui, type Filter, type Sort } from '../store.ts';
 import { button, cover, select, statusClass, statusText } from './bits.ts';
 import { addGameDialog } from './dialogs.ts';
+import { narrow as tight } from './narrow.ts';
+import { libSwitch } from './releases.ts';
 import { emptyView } from './empty.ts';
 import { gameMenu } from './menus.ts';
 
@@ -35,7 +37,13 @@ export function found(games = narrowed()): GameView[] {
 
 export function libraryView(): HTMLElement {
   const games = ui.state!.games;
-  if (!games.length) return emptyView();
+  // With no games the switch is still there: the releases are how the first one may come.
+  if (!games.length) {
+    return h('div', { class: 'library' },
+      h('div', { class: 'toolbar' }, h('div', { class: 'tabs-row' }, h('div', { class: 'filters' }),
+        h('div', { class: 'tabs-end' }, libSwitch(), !tight.matches && h('span', { class: 'year-room', 'aria-hidden': 'true' })))),
+      emptyView());
+  }
   const scoped = narrowed();
   const list = found(scoped);
   // `ui.first` is the game that keeps its place when the width, and with it the page size, changes.
@@ -49,7 +57,9 @@ export function libraryView(): HTMLElement {
       // the counts keep the width of the whole library's, so choosing a filter moves nothing
       h('div', { class: 'tabs-row' }, h('div', { class: 'filters', role: 'group', 'aria-label': t('lib.filter'), style: `--digits: ${String(games.length).length}ch` }, ...FILTERS.map(f => h('button', {
         type: 'button', class: 'filter', 'data-k': `filter-${f}`, 'data-st': f === 'all' || f === 'ready' ? undefined : f, 'aria-pressed': String(ui.filter === f), onclick: () => go({ filter: f }),
-      }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))), yearFilter(games)),
+      }, h('span', {}, label(f), h('span', { class: 'count' }, scoped.filter(match[f]).length))))), h('div', { class: 'tabs-end' }, libSwitch(), !tight.matches && yearFilter(games))),
+      // a narrow window has no room beside the statuses: the year starts the second line
+      tight.matches && yearFilter(games),
       narrowing(games),
       // sorting and "Add" wrap as one, so neither is left alone on a line
       h('div', { class: 'tools' }, h('div', { class: 'sorting' },

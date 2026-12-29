@@ -31,8 +31,8 @@ const corner = unlocks();
 app.replaceChildren(root, h('div', { class: 'corner' }, corner, toasts));
 defineMedals();
 
-const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.releases' | 'nav.achievements' | 'nav.settings'][] = [
-  ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'], ['releases', phoneIcons.releases, 'nav.releases'],
+const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.achievements' | 'nav.settings'][] = [
+  ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'],
   ['achievements', icons.trophy, 'nav.achievements'], ['settings', icons.settings, 'nav.settings'],
 ];
 
@@ -40,7 +40,7 @@ const toTop = () => root.querySelector('main [data-scroll]')?.scrollTo({ top: 0,
 
 function nav(): HTMLElement {
   return h('nav', { class: 'ph-nav', 'aria-label': t('nav.label') }, ...TABS.map(([view, glyph, key]) => h('button', {
-    type: 'button', 'data-k': `tab-${view}`, 'aria-current': ui.view === view ? 'page' : undefined,
+    type: 'button', 'data-k': `tab-${view}`, 'aria-current': ui.view === view || (view === 'library' && ui.view === 'releases') ? 'page' : undefined,
     onclick: () => (ui.view === view ? toTop() : go({ view, query: '', back: [] })),
   }, icon(glyph), h('span', {}, t(key)))));
 }

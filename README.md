@@ -184,7 +184,7 @@ file, so they are shown without a connection too.
 
 ## Releases
 
-The **Releases** tab (on the computer and the phone) shows what comes out in the next three months, and what came out in the last week: covers by month, the day (or the month, when no day is announced yet) and the platforms. Pressing a game asks whether to add it to the library; a game the library has already is marked and opens its page.
+**Releases** is the other half of the library (the **My games | Releases** switch, on the computer and the phone). It shows what comes out in the next three months, and what came out in the last week: covers by month, the day (or the month, when no day is announced yet) and the platforms. Pressing a game asks whether to add it to the library; a game the library has already is marked and opens its page.
 
 The data is [IGDB](https://www.igdb.com)'s. The launcher does not ask IGDB and needs no keys for this page: `.github/workflows/upcoming.yml` collects the list once a day (`tools/upcoming.mjs`: up to 120 of the most awaited games) and publishes it as `upcoming.json` in the branch `upcoming`. The launcher reads that file only when the page is opened, at most every six hours, and keeps a copy to show without a network.
 

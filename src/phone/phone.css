@@ -28,7 +28,7 @@
 .ph-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; width: 100%; max-width: 640px; margin: 0 auto; padding: var(--space-2) var(--side) 0; }
 .ph-title h1 { font: 600 var(--text-xl) var(--font-display); }
 .ph-bottom { flex: none; border-top: 1px solid var(--line); background: var(--paper-deep); }
-.ph-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); }
+.ph-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); }
 .ph-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 58px; padding: var(--space-1) 2px; border: 0; background: transparent; color: var(--ink-2); font: 500 0.6875rem/1.2 var(--font-body); cursor: pointer; }
 .ph-nav button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-nav .ico { justify-content: center; width: 56px; height: 28px; align-items: center; border-radius: 14px; transition: background-color var(--dur-short) var(--ease); }
@@ -120,8 +120,7 @@
 /* coming releases: a month's name over its covers */
 .ph-rel-scroll .rel-block h2, .ph-rel-scroll .rel-source { max-width: 900px; margin-inline: auto; padding-inline: var(--space-3); }
 .ph-rel-scroll .rel-source { padding-bottom: var(--space-5); }
-.ph-bar:has(+ .ph-rel-scroll) > .ph-title { max-width: none; }
-/* 300 plain cards need no skipping, and estimated heights would lose the place on the way back. */
+/* at most a few hundred plain cards need no skipping, and estimated heights would lose the place on the way back. */
 .phone .ph-rel-scroll .ph-grid .card { content-visibility: visible; }
 
 /* a game's page */
@@ -331,7 +330,6 @@
 .ph-recent .card-meta, .ph-recent .card-title { white-space: normal; overflow-wrap: anywhere; }
 .ph-title h1 { min-width: 0; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-title > .btn { flex: 0 1 auto; }
-.ph-lib-head .ph-title { flex-wrap: wrap; }
 .phone .ach-chip :is(span, strong), .phone .ach-near :is(h3, p, strong, span) { white-space: normal; text-overflow: clip; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
 .phone .ach-chips { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .phone .actions > .btn { flex-basis: 160px; }
@@ -353,13 +351,8 @@
 .phone .numbers .big, .phone .numbers .note > span, .phone .otd-tag { white-space: normal; }
 .ph-outro-actions > .btn:not(.primary) { flex-basis: 100%; }
 /* 10. tabs share the width, and a long name gets what it needs */
-.ph-nav { grid-template-columns: repeat(5, minmax(max-content, 1fr)); column-gap: 4px; padding-inline: 2px; }
+.ph-nav { grid-template-columns: repeat(4, minmax(max-content, 1fr)); column-gap: 6px; padding-inline: 4px; }
 .ph-nav button { padding-inline: 0; }
-/* five tabs on the narrowest phones: each takes what its word needs */
-@media (max-width: 340px) {
-  .ph-nav { grid-template-columns: repeat(5, minmax(0, auto)); }
-  .ph-nav .ico { width: 44px; }
-}
 /* 9. few platforms, and the two days: cards that fill a tall screen */
 @media (orientation: portrait) {
   .ph-recap .rc-platforms:not(:has(li:nth-child(4))) { gap: calc(var(--u) * 5); }
@@ -385,7 +378,10 @@
 /* the randomizer: what is pressed stays by the thumb */
 .ph-home-keys { display: flex; gap: var(--space-1); }
 .phone .ph-roll { flex: none; color: var(--ink-2); }
-.ph-lib-head .ph-title > h1 { flex: 1; }
+.ph-lib-head .ph-title { flex-wrap: nowrap; gap: var(--space-2); }
+.ph-title > .lib-switch.segmented.two { flex: 1 1 0; min-width: 0; max-width: 15rem; margin-right: auto; }
+.ph-title > .btn.square, .ph-title > .ph-roll { flex: none; }
+.phone .ph-title .lib-switch .seg { min-height: 44px; flex-direction: row; padding: 0 var(--space-2); font-size: var(--text-s); line-height: 1.15; text-align: center; }
 .ph-lib-head { container-type: inline-size; }
 @container (max-width: 27em) {
   .phone .ph-title > .btn.primary { width: 44px; flex: none; padding: 0; }
