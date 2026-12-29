@@ -40,6 +40,13 @@ test('an entry has these fields and nothing else', () => {
   assert.throws(() => idsOf([{ id: 1, name: 'Horror' }], 'name', [/^erotic$/], 'themes'), /themes/);
 });
 
+test('platforms come in a fixed order, the rest after them as they were', () => {
+  const names = ['Mac', 'Switch', 'XONE', 'Linux', 'Switch 2', 'PS4', 'Series X|S', 'PS5', 'PC'];
+  const game = { id: 1, name: 'A', first_release_date: at('2027-02-14'), release_dates: [{ date: at('2027-02-14'), date_format: 1 }],
+    cover: { image_id: 'co1' }, platforms: names.map(abbreviation => ({ abbreviation })) };
+  assert.deepEqual(entry(game, formats, new Map()).platforms, ['PC', 'PS5', 'PS4', 'Series X|S', 'XONE', 'Switch 2', 'Switch', 'Mac', 'Linux']);
+});
+
 /** IGDB and Twitch in one: `count` games, and the reference tables. */
 function standIn(count, seen) {
   const day = Math.floor(Date.now() / 86_400_000) * 86_400 + 30 * 86_400;
@@ -88,6 +95,12 @@ test('a whole run writes the file, and fails without one on a short answer', asy
   assert.ok(!good.file.games.find(g => g.id === 5).steamAppId);
   assert.match(good.seen.find(s => s.name === 'games').body, /game_type = \(1,3,4,5\) & version_parent = null/);
   assert.equal(good.seen.filter(s => s.name === 'popularity_primitives').length, 2);
+
+  assert.match(good.stdout, /^28 games passed the filters$/m);
+  assert.match(good.stdout, /^hypes: 28 games above 0\n top 15:\n  Game 30=30$/m);
+  assert.match(good.stdout, /^ 5 smallest:\n  Game 7=7$/m);
+  assert.match(good.stdout, /^popularity "Want to Play": 1 games above 0\n top 15:\n  Game 3=0\.5$/m);
+  assert.match(good.stdout, /^popularity "Most Wishlisted Upcoming": 1 games/m);
 
   const short = await run(10);
   assert.equal(short.code, 1);

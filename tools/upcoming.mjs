@@ -12,6 +12,9 @@ const PAGE = 500; // IGDB's largest answer
 const PACE = 260; // ms; IGDB allows four requests a second
 const DAY = 86_400;
 
+const PLATFORMS = ['PC', 'PS5', 'PS4', 'Series X|S', 'XONE', 'Switch 2', 'Switch']; // first, in this order
+const SIGNS = ['Want to Play', 'Most Wishlisted Upcoming']; // IGDB's popularity kinds
+
 const plain = text => String(text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** The ids of a reference table's rows, found by name. A renamed row stops the run instead of thinning the list. */
@@ -51,6 +54,13 @@ export function choose(games, signs, limit = KEEP) {
     .slice(0, limit);
 }
 
+/** For the run's log, to judge the choice: how many games have this sign, the strongest and the weakest of them. */
+function report(sign, games, values) {
+  const rows = games.map(g => [String(g.name).trim().replace(/\s+/g, ' '), values.get(g.id) ?? 0]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  const lines = list => list.map(([name, value]) => `  ${name}=${value}`);
+  console.log([`${sign}: ${rows.length} games above 0`, ' top 15:', ...lines(rows.slice(0, 15)), ' 5 smallest:', ...lines(rows.slice(-5))].join('\n'));
+}
+
 /** One game as the file has it; null without a name, a usable cover or a date. */
 export function entry(game, formats, steam) {
   const date = dateOf(game, formats);
@@ -58,6 +68,8 @@ export function entry(game, formats, steam) {
   const name = String(game.name ?? '').trim();
   if (!date || !name || !/^[a-z0-9_]{1,40}$/.test(cover ?? '')) return null;
   const platforms = [...new Set((game.platforms ?? []).map(p => String(p.abbreviation || p.name || '').trim()).filter(Boolean))];
+  const rank = p => (PLATFORMS.indexOf(p) + 1) || PLATFORMS.length + 1;
+  platforms.sort((a, b) => rank(a) - rank(b)); // stable: the rest keep their order
   const steamAppId = steam.get(game.id);
   return { id: game.id, name, date, cover, platforms, ...(steamAppId ? { steamAppId } : {}) };
 }
@@ -95,7 +107,12 @@ export async function collect(ask, now = Date.now()) {
   // A platform's own release may be cancelled too; the list need not have such a status.
   const cancelled = (await table('release_date_statuses')).find(r => /^cancell?ed$/.test(plain(r.name)))?.id ?? -1;
   const formats = { day: dateFormats[0], month: dateFormats[1], cancelled };
-  const signTypes = (await table('popularity_types')).filter(r => ['wanttoplay', 'mostwishlistedupcoming'].includes(plain(r.name)));
+  const popularity = await table('popularity_types');
+  const signTypes = SIGNS.flatMap(name => {
+    const type = popularity.find(r => plain(r.name) === plain(name));
+    if (!type) console.log(`popularity "${name}": not found in IGDB`);
+    return type ? [type] : [];
+  });
 
   const today = Math.floor(now / 1000 / DAY) * DAY;
   const where = [`first_release_date >= ${today - DAYS_BACK * DAY}`, `first_release_date < ${today + (DAYS_AHEAD + 1) * DAY}`,
@@ -109,6 +126,8 @@ export async function collect(ask, now = Date.now()) {
     if (page.length < PAGE) break;
   }
   const wanted = games.filter(g => g.game_status !== cancelledGame && !(g.themes ?? []).includes(erotic) && entry(g, formats, new Map()));
+  console.log(`${wanted.length} games passed the filters`);
+  report('hypes', wanted, new Map(wanted.map(g => [g.id, g.hypes ?? 0])));
 
   const signs = [];
   for (const type of signTypes) {
@@ -118,6 +137,7 @@ export async function collect(ask, now = Date.now()) {
       for (const r of rows) values.set(r.game_id, Math.max(Number(r.value) || 0, values.get(r.game_id) ?? 0));
     }
     signs.push(values);
+    report(`popularity "${type.name}"`, wanted, values);
   }
   const chosen = choose(wanted, signs);
 
