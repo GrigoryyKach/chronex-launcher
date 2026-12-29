@@ -1,10 +1,11 @@
 // What the screens share: the last AppState, where the user is, and how a command reports an error.
-import { api, now, type AppState, type Rarity } from './api.ts';
+import { api, now, type AppState, type Rarity, type Releases } from './api.ts';
 import { midnight, type Period } from './days.ts';
 import type { Price, Tab } from './filters.ts';
+import type { Family } from './releases.ts';
 import { t, type Key } from './i18n.ts';
 
-export type View = 'dashboard' | 'library' | 'achievements' | 'game' | 'settings';
+export type View = 'dashboard' | 'library' | 'releases' | 'achievements' | 'game' | 'settings';
 export type Filter = Tab;
 export type Sort = 'last' | 'hours' | 'title';
 interface Origin { view: View; selected: string; query: string; first: number; scroll: number; focus?: string }
@@ -40,6 +41,9 @@ export const ui = {
   achShow: 'all' as 'all' | 'earned' | 'locked',
   achNew: [] as string[], // told together: marked until the page is left
   achFlash: '', // the one pressed in the corner
+  releases: undefined as Releases | 'none' | 'offline' | undefined, // none: not published; offline: and no copy
+  releasesAsked: false, // on this visit to the page
+  family: '' as Family | '', // the releases' platform
   finishing: false, // a first Done is on its way to its ceremony: the level window waits
 };
 
@@ -53,7 +57,7 @@ export const setRender = (fn: () => void) => { render = fn; };
 export function readHash(): void {
   const [view, query] = location.hash.slice(1).split('?');
   const p = new URLSearchParams(query);
-  ui.view = view === 'library' || view === 'achievements' || view === 'settings' || view === 'game' ? view : 'dashboard';
+  ui.view = view === 'library' || view === 'releases' || view === 'achievements' || view === 'settings' || view === 'game' ? view : 'dashboard';
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
@@ -74,6 +78,7 @@ export function go(patch: Partial<typeof ui>): void {
   if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
   if (ui.view !== 'settings') ui.find = '';
   if (ui.view !== 'library') ui.platformsOpen = false;
+  if (ui.view !== 'releases') ui.releasesAsked = false;
   const p = new URLSearchParams();
   if (ui.view === 'settings') p.set('tab', ui.tab);
   if (ui.view === 'settings' && ui.tab === 'integrations' && ui.service) p.set('service', ui.service);

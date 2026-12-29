@@ -9,6 +9,7 @@
 //! - `update`  - a newer release on GitHub: checked, downloaded, installed;
 //! - `nimvoro` - what differs in a copy that NIMVORO installed;
 //! - `portable` - a copy no setup made replaces its own program;
+//! - `upcoming` - the coming releases, a file collected once a day and kept beside the data;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
 //! - `shell`   - commands, window and tray;
 //! - `phone`, `phone_auth`, `update_android` - what Android has instead: the bridge to the Kotlin plugin
@@ -41,6 +42,7 @@ mod shell;
 pub mod stats;
 pub mod steam;
 pub mod sync;
+pub mod upcoming;
 #[cfg_attr(target_os = "android", path = "update_android.rs")]
 mod update;
 pub mod watch;

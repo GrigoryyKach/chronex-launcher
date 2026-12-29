@@ -470,6 +470,28 @@ dialog.otd-window[open] { display: flex; flex-direction: column; overflow: hidde
 /* nothing matched: in the middle of the room the grid would have filled */
 .library-scroll > .none, .ph-lib-scroll > .none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); min-height: 100%; padding: var(--space-5); text-align: center; }
 
+/* coming releases: the library's frame, cut into months */
+.releases .tabs-row { align-items: center; flex-wrap: wrap; }
+.releases h1 { font: 600 var(--text-xl) var(--font-display); }
+.releases .library-scroll > :is(.rel-block, .rel-source) { padding-inline: calc(max(var(--space-5), (100% - 1600px) / 2)); }
+.releases .rel-block > .grid { padding-inline: 0; margin-inline: calc(-1 * var(--space-1)); }
+.rel-block h2 { margin-block: var(--space-2) var(--space-3); font: 600 var(--text-l) var(--font-display); }
+.rel-card .card-meta { flex-direction: column; gap: 0; }
+.rel-card .card-meta > span { overflow: hidden; text-overflow: ellipsis; }
+.rel-mine { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--action); }
+.rel-mine .ico svg { width: 14px; height: 14px; }
+.rel-card.owned .cover { box-shadow: inset 0 0 0 2px var(--action); }
+.rel-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); padding-block: var(--space-4); font-size: var(--text-xs); color: var(--ink-2); }
+.rel-source .btn.link .ico svg { width: 14px; height: 14px; }
+.rel-loading > .skeleton { list-style: none; aspect-ratio: 2 / 3; }
+.releases .rel-loading { padding-inline: calc(max(var(--space-5), (100% - 1600px) / 2)); }
+.releases .library-scroll > .none, .ph-rel-scroll > .none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); min-height: 70%; padding: var(--space-5); text-align: center; }
+.rel-about { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
+.rel-about > .cover { width: min(220px, 60%); }
+.rel-about h3 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.rel-about p { margin: 0; }
+.rel-platforms { color: var(--ink-2); font-size: var(--text-s); }
+
 /* settings */
 .settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .settings > .page { display: flex; flex-direction: column; }
@@ -733,16 +755,24 @@ dialog.add-window { width: min(660px, calc(100% - 32px)); }
   .key { max-width: none; }
 }
 
-/* three tabs beside a centred search: a narrow window gives up the word beside the mark, not the search */
-@media (max-width: 1280px) {
-  .brand { margin-right: var(--space-2); }
+/* four tabs beside a centred search: a narrow window gives up the word beside the mark, not the search */
+@media (max-width: 1700px) {
   .tab { padding: 0 var(--space-3); }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1560px) {
   .logo, .logo svg { width: 24px; }
+  .brand { margin-right: var(--space-2); }
+}
+@media (max-width: 1280px) {
+  .tab { padding: 0 var(--space-2); font-size: var(--text-s); }
+}
+@media (max-width: 1100px) {
+  .topbar .tab { padding: 0 6px; }
+  .topbar [data-k='roll'] { width: 36px; padding: 0; }
+  .topbar { --search: 160px; }
   .brand { margin-right: 0; }
   .tab { padding: 0 var(--space-2); font-size: var(--text-s); }
-  .top-side { gap: var(--space-1); padding-left: var(--space-3); }
+  .top-side { gap: var(--space-1); padding-left: var(--space-2); }
 }
 
 /* the running timer needs the room of the sync text */
@@ -770,7 +800,6 @@ dialog.add-window { width: min(660px, calc(100% - 32px)); }
   .btn.win { width: 40px; }
   /* the timer chip keeps the clock; the title stays for a screen reader and in the tooltip */
   .running-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  .tab { padding: 0 var(--space-3); }
   .recent { --h: 138px; }
   .numbers > div { padding: 0 var(--space-3); }
   .numbers .big { font-size: var(--text-xl); }

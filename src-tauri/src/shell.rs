@@ -27,6 +27,7 @@ use crate::igdb::{Igdb, IgdbAccount, Times};
 #[cfg(desktop)]
 use crate::steam::{Blocked, Imported, Steam, SteamAccount, SteamChoice, SteamReview};
 use crate::update::{self, UpdateView};
+use crate::upcoming::{Releases, Upcoming};
 use crate::{launch, watch};
 #[cfg(desktop)]
 use serde::Deserialize;
@@ -88,6 +89,7 @@ pub(crate) struct App {
     pub(crate) engine: Mutex<Engine>,
     auth: Auth,
     drive: Drive,
+    upcoming: Upcoming,
     #[cfg(desktop)]
     steam: Steam,
     #[cfg(desktop)]
@@ -1584,6 +1586,17 @@ async fn open_support() -> CmdResult {
     launch::open(SUPPORT_URL)
 }
 
+#[tauri::command]
+async fn upcoming(app: State<'_, App>) -> CmdResult<Releases> {
+    app.upcoming.get().await
+}
+
+/// The releases page names its source.
+#[tauri::command]
+async fn open_igdb_site() -> CmdResult {
+    launch::open("https://www.igdb.com/")
+}
+
 // ───────────────────────── start ─────────────────────────
 
 pub fn run() {
@@ -1651,6 +1664,7 @@ pub fn run() {
             resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
             delete_game, level_seen, achievements, achievements_seen, streak_days, set_setting, export_backup, game_detail, set_note, note_asked,
             game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,
+            upcoming, open_igdb_site,
             #[cfg(desktop)]
             pick_file,
             #[cfg(desktop)]
@@ -1738,6 +1752,7 @@ pub fn run() {
                 engine: Mutex::new(engine),
                 auth,
                 drive: Drive::google(),
+                upcoming: Upcoming::system(data::data_dir()),
                 #[cfg(desktop)]
                 steam: Steam::system(data::data_dir()),
                 #[cfg(desktop)]

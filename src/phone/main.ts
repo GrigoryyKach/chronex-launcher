@@ -20,6 +20,7 @@ import { phoneIcons } from './icons.ts';
 import { dashboardScreen } from './dashboard.ts';
 import { gameScreen } from './game.ts';
 import { libraryScreen } from './library.ts';
+import { releasesScreen } from './releases.ts';
 import { settingsScreen } from './settings.ts';
 
 const app = document.getElementById('app')!;
@@ -30,8 +31,8 @@ const corner = unlocks();
 app.replaceChildren(root, h('div', { class: 'corner' }, corner, toasts));
 defineMedals();
 
-const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.achievements' | 'nav.settings'][] = [
-  ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'],
+const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.releases' | 'nav.achievements' | 'nav.settings'][] = [
+  ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'], ['releases', phoneIcons.releases, 'nav.releases'],
   ['achievements', icons.trophy, 'nav.achievements'], ['settings', icons.settings, 'nav.settings'],
 ];
 
@@ -68,6 +69,7 @@ function screen(): HTMLElement {
   }
   if (ui.view === 'settings') return settingsScreen();
   if (ui.view === 'library') return libraryScreen();
+  if (ui.view === 'releases') return releasesScreen();
   if (ui.view === 'achievements') return achievementsView();
   const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
   return game ? gameScreen(game) : dashboardScreen();

@@ -182,6 +182,21 @@ ID and Client Secret (kept encrypted on this computer, sent to Twitch only). Gam
 Steam ID or exact title; a wrong or missing one is chosen by hand. The times are kept in the library and its backup
 file, so they are shown without a connection too.
 
+## Releases
+
+The **Releases** tab (on the computer and the phone) shows what comes out in the next three months, and what came out in the last week: covers by month, the day (or the month, when no day is announced yet) and the platforms. Pressing a game asks whether to add it to the library; a game the library has already is marked and opens its page.
+
+The data is [IGDB](https://www.igdb.com)'s. The launcher does not ask IGDB and needs no keys for this page: `.github/workflows/upcoming.yml` collects the list once a day (`tools/upcoming.mjs`: up to 300 of the most awaited games) and publishes it as `upcoming.json` in the branch `upcoming`. The launcher reads that file only when the page is opened, at most every six hours, and keeps a copy to show without a network.
+
+The workflow needs a [Twitch application](https://api-docs.igdb.com/#getting-started) in the repository secrets; without them it does nothing and the page says the list is not available yet:
+
+```sh
+gh secret set TWITCH_CLIENT_ID
+gh secret set TWITCH_CLIENT_SECRET
+```
+
+GitHub switches scheduled workflows off after 60 days without activity in the repository; enable it again on the Actions tab.
+
 ## Streak
 
 The flame in the top bar shows the days in a row, as on the website: a day counts from 30 minutes of play, and every

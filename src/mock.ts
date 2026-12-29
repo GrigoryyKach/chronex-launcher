@@ -16,7 +16,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Currency, TimeFormat, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
+import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Releases, Currency, TimeFormat, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -595,7 +595,14 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   resolve_missing: () => { state.sync.missing = []; },
   set_settings: ({ settings }) => { state.settings = { ...settings, scanFolders: state.settings.scanFolders }; },
-  open_data_folder: () => {}, open_site: () => {}, open_support: () => {},
+  open_data_folder: () => {}, open_site: () => {}, open_support: () => {}, open_igdb_site: () => {},
+  // The coming releases: ?rel=none|offline|loading|empty|pc|shrink (PC only from the second visit), by the mock's own clock.
+  upcoming: () => {
+    const kind = params.get('rel');
+    if (kind === 'none' || kind === 'offline') throw kind === 'none' ? 'upcoming_none' : 'upcoming_network';
+    if (kind === 'loading') return new Promise(() => {});
+    return releases(kind === 'shrink' && calls.filter(c => c[0] === 'upcoming').length > 1 ? 'pc' : kind);
+  },
 };
 
 let scanStopped = false;
@@ -616,7 +623,24 @@ function found(): Scan {
   return { found: many, bound: 0, missing };
 }
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release'];
+/** Made up, but for two the demo library has, so that the mark can be seen. */
+function releases(kind: string | null): Releases {
+  const names = ['Vellum II', 'Hollow Peak: The Descent', 'Mothlight', 'A Very Long Name of a Game That Does Not Fit on One Line', 'Cinder Atlas', 'Tidewater', 'Nine Lanterns', 'Orbit Rush', 'Paper Kingdoms', 'Salt & Iron', 'Glass Harbor', 'Frostline'];
+  const platforms = [['PC', 'PS5', 'Series X|S'], ['PC'], ['Switch 2', 'Switch'], ['PS5'], ['iOS', 'Android'], ['PC', 'Mac', 'Linux']];
+  const count = kind === 'empty' ? 0 : Number(params.get('relmany')) || 30;
+  const day = (i: number) => {
+    const d = new Date(midnight(now(), 5 - Math.round(i * 95 / count)));
+    const text = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return i % 7 === 6 ? text.slice(0, 7) : text;
+  };
+  const games = Array.from({ length: count }, (_, i) => ({
+    id: i + 1, date: day(i), cover: `co${i}`, platforms: kind === 'pc' ? ['PC'] : platforms[i % platforms.length],
+    name: i === 8 && state.games[0] ? state.games[0].title : i < names.length ? names[i] : `${names[i % names.length]} ${Math.floor(i / names.length) + 1}`,
+  }));
+  return { updated: now() - 5 * HOUR, games };
+}
+
+const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release', 'upcoming', 'open_igdb_site'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

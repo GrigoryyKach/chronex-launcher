@@ -12,6 +12,10 @@ export interface LaunchView {
   watchable: boolean;
   steam: boolean; viaSteam: boolean;
 }
+/** A coming release, as src-tauri/src/upcoming.rs passes it on. `date`: a day, or a month alone. */
+export interface Release { id: number; name: string; date: string; cover: string; platforms: string[]; steamAppId?: string }
+export interface Releases { updated: number; games: Release[] }
+
 export interface GameView {
   id: string; title: string; coverUrl: string; steamAppId?: string;
   status: Status;
@@ -248,6 +252,8 @@ export const api = {
   openDataFolder: () => call('open_data_folder'),
   openSite: () => call('open_site'),
   openSupport: () => call('open_support'),
+  upcoming: () => call<Releases>('upcoming'),
+  openIgdbSite: () => call('open_igdb_site'),
   steamAccount: () => call<SteamAccount>('steam_account'),
   steamFetch: (steamId: string, key?: string) => call<SteamReview>('steam_fetch', { steamId, key }),
   steamImport: (choices: SteamChoice[]) => call<{ added: number; updated: number }>('steam_import', { choices }),
