@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 const URL: &str = "https://raw.githubusercontent.com/GrigoryyKach/chronex-launcher/upcoming/upcoming.json";
-/// The collector keeps 300 games, some 60 KB.
+/// The collector keeps 120 games, some 25 KB.
 const MAX_BYTES: usize = 1024 * 1024;
 const MAX_GAMES: usize = 600;
 const FRESH: Duration = Duration::from_secs(6 * 60 * 60);

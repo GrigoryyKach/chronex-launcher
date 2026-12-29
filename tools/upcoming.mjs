@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const DAYS_BACK = 7, DAYS_AHEAD = 92;
-const KEEP = 300;
+const KEEP = 120;
 const LEAST = 20; // fewer is a broken answer, not a quiet quarter
 const PAGE = 500; // IGDB's largest answer
 const PACE = 260; // ms; IGDB allows four requests a second
