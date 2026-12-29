@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { duration, setLang, setTimeFormat } from '../src/i18n.ts';
+import { duration, setLang, setTimeFormat, wholeHours } from '../src/i18n.ts';
 
 Object.assign(globalThis, { document: { documentElement: {} } });
 
@@ -23,6 +23,15 @@ test('one format of hours, as the settings say', () => {
   setLang('uk');
   assert.equal(said(39.7), '39 год 42 хв');
   assert.equal(said(39.7, 'decimal'), '39,7 год');
+  setTimeFormat('decimal');
+});
+
+test('the total of the dashboard is in whole hours, rounded down, in either format', () => {
+  setLang('en');
+  for (const format of ['decimal', 'hm'] as const) {
+    setTimeFormat(format);
+    assert.deepEqual([0.5, 1, 1.99, 2.9999999, 11452 + 51 / 60].map(h => wholeHours(h).replace('\u00a0', ' ')), ['30 min', '1 h', '1 h', '3 h', '11,452 h']);
+  }
   setTimeFormat('decimal');
 });
 

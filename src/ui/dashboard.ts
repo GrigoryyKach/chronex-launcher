@@ -4,7 +4,7 @@ import { api, now, type Dashboard, type GameView, type OnThisDay, type Yearly } 
 import { change, withTimer } from '../days.ts';
 import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
-import { date, duration, lang, t, time } from '../i18n.ts';
+import { date, duration, lang, t, time, wholeHours } from '../i18n.ts';
 import { cached, gameOf, go, invalidate, live, openGame, render, ui } from '../store.ts';
 import { recapBand } from './recap.ts';
 import { art, button, cover, gameRow, statusText } from './bits.ts';
@@ -74,7 +74,7 @@ export function numbers(data: Dashboard): HTMLElement {
   };
   return h('dl', { class: 'numbers' },
     item('played', t('num.played'), plain(data.played), [t('num.active', { n: plain(data.active) })]),
-    yearly('hours', hours, duration, 'time'),
+    yearly('hours', hours, wholeHours, 'time'),
     yearly('done', data.done, plain, 'done'),
     yearly('dropped', data.dropped, plain, 'dropped'),
     item('spent', t('num.spent'), cash(data.spent, 0), [data.perHour !== null && t('num.perHour', { value: cash(data.perHour, data.perHour < 100 ? 1 : 0) })]),

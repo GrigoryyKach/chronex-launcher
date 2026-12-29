@@ -1221,6 +1221,12 @@ export function duration(hours: number, format: TimeFormat = timeFormat): string
   return `${unit(number((total - rest) / 60), 'unit.h')}${rest ? ` ${unit(rest, 'unit.min')}` : ''}`;
 }
 
+/** The dashboard's total: whole hours, rounded down, whatever the settings say; under an hour in minutes. */
+export function wholeHours(hours: number): string {
+  const full = Math.floor(Math.round(hours * 60) / 60); // by minutes: a sum of 2.9999999 h is 3
+  return full ? `${new Intl.NumberFormat(lang).format(full)}\u00a0${t('unit.h')}` : duration(hours);
+}
+
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
