@@ -10,7 +10,7 @@ import { gameOf, go, goBack, invalidate, openGame, readHash, setRender, setToast
 import { button, LOGO } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
-import { avatar, profileView } from './ui/profile.ts';
+import { levelTip, avatar, profileView } from './ui/profile.ts';
 import { streakChip, streakPanel } from './ui/streak.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
@@ -139,7 +139,7 @@ function render(): void {
     header.querySelectorAll<HTMLElement>('.top-side > :not(.wins), .search').forEach(el => (el.inert = true));
   }
   const plate = s && updatePlate(s);
-  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), plate,
+  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), s && levelTip(s.level), plate,
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library'))));
   morph(root, next);
   // The pages end above the notice, so their last rows and buttons can be reached.
@@ -196,7 +196,7 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); searchBox().focus(); searchBox().select(); return; }
   if (ui.view !== 'game' || e.ctrlKey || e.metaKey || document.querySelector('dialog')) return;
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'checkbox';
-  if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Escape' && !typing && !e.defaultPrevented)) { e.preventDefault(); goBack(); }
+  if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Escape' && !typing && !e.defaultPrevented && !document.querySelector('[popover]:popover-open'))) { e.preventDefault(); goBack(); }
 });
 addEventListener('hashchange', () => { readHash(); render(); });
 

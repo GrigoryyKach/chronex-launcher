@@ -35,7 +35,6 @@ export const ui = {
   columns: 7, // covers in a row, measured after each draw
   back: [] as Origin[],
   from: 'profile' as View, // what the settings were opened from: the phone's Back goes there
-  ruleOpen: false, // "how the level grows" on the profile
   missingOpen: false,
   signingIn: false,
   importing: false,
@@ -82,7 +81,6 @@ export function go(patch: Partial<typeof ui>): void {
   if (ui.view !== 'settings') ui.find = '';
   if (ui.view !== 'library') ui.platformsOpen = false;
   if (ui.view !== 'releases') ui.releasesAsked = false;
-  if (ui.view !== 'profile') ui.ruleOpen = false;
   const p = new URLSearchParams();
   if (ui.view === 'settings') p.set('tab', ui.tab);
   if (ui.view === 'settings' && ui.tab === 'integrations' && ui.service) p.set('service', ui.service);

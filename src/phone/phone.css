@@ -420,7 +420,7 @@
 
 /* see main.ts: webviews without popover */
 .no-popover .streak-panel { display: none; }
-.no-popover[data-panel='streak-panel'] .streak-panel { display: block; box-shadow: 0 0 0 100vmax var(--scrim); }
+.no-popover[data-panel='streak-panel'] #streak-panel, .no-popover[data-panel='level-tip'] #level-tip { z-index: 20; display: block; box-shadow: 0 0 0 100vmax var(--scrim); }
 
 /* Webviews before 120 know neither `mask` with `exclude`: the card's rim would cover the cover. */
 .phone .card-front::after { -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }

@@ -10,7 +10,7 @@ import { achievementsView } from '../ui/achievements.ts';
 import { closeMenu } from '../ui/menu.ts';
 import { button } from '../ui/bits.ts';
 import { defineMedals } from '../ui/medal.ts';
-import { avatar, pictures, profileParts } from '../ui/profile.ts';
+import { levelTip, avatar, pictures, profileParts } from '../ui/profile.ts';
 import { interrupts, loading, missingBanner, notice, toaster } from '../ui/shared.ts';
 import { streakPanel } from '../ui/streak.ts';
 import { unlocks } from '../ui/unlock.ts';
@@ -94,7 +94,7 @@ function render(): void {
   const main = h('main', {}, screen());
   const bottom = h('div', { class: 'ph-bottom' }, s && timerBar(s), nav());
   if (busy) main.inert = bottom.inert = true;
-  morph(root, h('div', {}, s && missingBanner(s), main, s && updatePlate(s), bottom, s && streakPanel(s.streak),
+  morph(root, h('div', {}, s && missingBanner(s), main, s && updatePlate(s), bottom, s && streakPanel(s.streak), s && levelTip(s.level),
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library')))));
   if (s?.updatedFrom && !told) { told = true; toaster(toasts)(t('update.done', { version: s.version }), false); }
   if (focused && !document.querySelector('dialog')) {

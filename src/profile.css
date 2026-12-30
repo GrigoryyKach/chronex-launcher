@@ -21,57 +21,66 @@
 .btn.pf-edit { position: absolute; top: var(--space-3); right: var(--space-3); background: var(--plate); border-color: transparent; }
 .btn.pf-edit:hover { background: var(--panel-hi); }
 
-.pf-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, 320px); align-items: start; gap: var(--space-3) var(--space-4); padding: 0 var(--space-5) var(--space-4); }
-.avatar.pf-avatar { position: relative; width: 112px; height: 112px; margin-top: -48px; border: 4px solid var(--panel); font-size: 3rem; }
+/* The level starts at the third column of the grid below, where the right cards' content does. */
+.pf-head { display: grid; grid-template-columns: auto minmax(0, 1fr) calc(50% - var(--space-5)); align-items: center; grid-template-rows: minmax(56px, auto); gap: var(--space-4); padding: var(--space-3) var(--space-4) var(--space-4); }
+.avatar.pf-avatar { position: relative; width: 112px; height: 112px; margin-top: calc(-48px - var(--space-3)); border: 4px solid var(--panel); font-size: 3rem; }
 .pf-avatar .ico svg { width: 52px; height: 52px; }
-.pf-who { min-width: 0; padding-top: var(--space-3); }
+.pf-who { min-width: 0; }
 .pf-name { font: 600 var(--text-2xl)/1.2 var(--font-display); overflow-wrap: anywhere; }
-.pf-level { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-3); min-width: 0; }
-.pf-level-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
+.pf-level { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pf-level-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
 .pf-level-head strong { font: 600 var(--text-l) var(--font-display); }
+.pf-level-head .level-xp { margin-left: auto; }
 .pf-level .level-bar { height: 8px; border-radius: 4px; }
-.pf-how { display: flex; align-items: center; gap: var(--space-1); align-self: flex-start; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink-2); font: var(--text-s) var(--font-body); cursor: pointer; }
-.pf-how:hover { color: var(--ink); }
-.pf-how .ico { display: flex; }
-.pf-how .ico svg { width: 14px; height: 14px; }
-.pf-how[aria-expanded='true'] .ico { rotate: 180deg; }
+.pf-info { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink-2); cursor: pointer; }
+.pf-info:hover { color: var(--ink); background: var(--panel-hi); }
+.pf-info .ico { display: flex; }
+.pf-info .ico svg { width: 16px; height: 16px; }
+.level-tip:popover-open { font-size: var(--text-s); }
+html:not(.phone) .streak-panel.level-tip { top: var(--tip-y); left: var(--tip-x); right: auto; width: 280px; }
 
-.pf-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: var(--space-4); }
-.pf-sums { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.pf-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.pf-group > h2 { color: var(--ink-2); }
-.pf-love > .pf-game, .pf-love > .pf-unrated { flex: 1; }
-.pf-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
-.pf-numbers > div { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.pf-numbers dt { order: 2; color: var(--ink-2); font-size: var(--text-xs); line-height: 1.3; overflow-wrap: break-word; }
-.pf-numbers dd { order: 1; margin: 0; font: 600 var(--text-xl)/1.3 var(--font-display); }
-.pf-numbers dd.pf-note { order: 3; color: var(--ink-2); font: var(--text-xs)/1.3 var(--font-body); }
-.pf-link { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--action); font: inherit; cursor: pointer; }
-/* the whole cell answers */
-.pf-link::after { content: ''; position: absolute; inset: -4px; border-radius: var(--radius); }
-.pf-link:hover::after { background: color-mix(in srgb, var(--action) 10%, transparent); }
-.pf-link .ico { display: flex; }
-
-.pf-game { display: flex; align-items: center; gap: var(--space-4); min-width: 0; width: 100%; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); color: var(--ink); font: var(--text-m) var(--font-body); text-align: left; }
-button.pf-game { cursor: pointer; }
-button.pf-game:hover { background: var(--panel-hi); border-color: var(--line-hi); }
-.pf-game > .cover { flex: none; width: 56px; }
-.pf-love .pf-game > .cover { width: 120px; }
-.pf-game-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pf-game-title { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.pf-love .pf-game-title { font: 600 var(--text-l)/1.3 var(--font-display); margin-bottom: var(--space-2); -webkit-line-clamp: 3; }
-.pf-game-line { color: var(--ink-2); font-size: var(--text-s); }
-.pf-game-line:empty { display: none; }
-.pf-game-line strong { font: 600 var(--text-xl) var(--font-display); }
+/* One grid of four columns for everything under the card; every block is the same kind of box. */
+.pf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; gap: var(--space-4); }
+.pf-box { position: relative; grid-column: span 4; min-width: 0; padding: var(--space-4) 0; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); }
+.pf-box > h2 { padding: 0 var(--space-4); color: var(--ink-2); font-size: var(--text-s); line-height: 18px; }
+.pf-game { grid-column: span 2; display: grid; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'head head' 'cover body'; gap: var(--space-2) var(--space-3); padding: var(--space-4); }
+.pf-game > h2 { grid-area: head; padding: 0; }
+.pf-game > .cover { grid-area: cover; align-self: center; width: 64px; }
+.pf-body { grid-area: body; align-self: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-gone .pf-body { grid-column: 1 / -1; min-height: 96px; justify-content: center; }
+.pf-love { grid-row: span 2; grid-template-columns: 192px minmax(0, 1fr); grid-template-areas: 'cover head' 'cover body'; column-gap: var(--space-4); }
+.pf-love:is(.pf-unrated, .pf-gone) { grid-template-areas: 'head head' 'cover body'; }
+.pf-love > .cover { align-self: stretch; width: 100%; height: 100%; min-height: 288px; aspect-ratio: auto; }
+.pf-love .pf-body { align-self: start; padding-top: var(--space-2); gap: var(--space-1); }
+.pf-love.pf-gone .pf-body { min-height: 268px; }
+/* The whole card answers: the title's button is stretched over it. */
+.pf-open { padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 var(--text-m)/1.3 var(--font-body); text-align: left; cursor: pointer; }
+.pf-open > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.pf-love .pf-open { font: 600 var(--text-l)/1.3 var(--font-display); margin-bottom: var(--space-2); }
+.pf-love .pf-open > span { -webkit-line-clamp: 3; }
+.pf-open::after { content: ''; position: absolute; inset: -1px; border: 1px solid transparent; border-radius: var(--radius-l); }
+.pf-open:hover::after { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: var(--line-hi); }
+.pf-open:focus-visible { outline: none; }
+.pf-open:focus-visible::after { outline: 2px solid var(--action); outline-offset: 1px; }
+.pf-line { color: var(--ink-2); font-size: var(--text-s); }
+.pf-line strong { font: 600 var(--text-xl) var(--font-display); }
 .pf-rating { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--gold); font: 600 var(--text-xl) var(--font-display); }
 .pf-rating .ico { display: flex; }
 .pf-rating .ico svg { fill: currentColor; }
-.pf-none { display: grid; place-items: center; min-height: 82px; padding: var(--space-4); border: 1px dashed var(--line-hi); border-radius: var(--radius-l); color: var(--ink-2); font-size: var(--text-s); text-align: center; }
-.pf-facts { display: flex; flex-direction: column; margin: 0; }
-.pf-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-1) 0; font-size: var(--text-s); }
-.pf-facts dt { color: var(--ink-2); }
-.pf-facts dd { margin: 0; overflow-wrap: anywhere; }
-.pf-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.pf-none { grid-column: 1 / -1; display: grid; place-items: center; min-height: 96px; color: var(--ink-2); font-size: var(--text-s); text-align: center; }
+.pf-love > .pf-none { grid-row: 2; min-height: 268px; }
+/* The cells carry the side padding, so the columns of figures are the columns of the grid. */
+.pf-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-3) 0 0; }
+.pf-numbers > div { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0 var(--space-4); }
+.pf-numbers > .pf-wide { grid-column: span 2; }
+.pf-numbers dt { order: 2; color: var(--ink-2); font-size: var(--text-xs); line-height: 1.3; overflow-wrap: break-word; }
+.pf-numbers dd { order: 1; margin: 0; font: 600 var(--text-xl)/1.3 var(--font-display); white-space: nowrap; }
+.pf-wide dd { overflow: hidden; text-overflow: ellipsis; }
+.pf-link { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--action); font: inherit; cursor: pointer; }
+/* the whole cell answers */
+.pf-link::after { content: ''; position: absolute; inset: -4px var(--space-2); border-radius: var(--radius); }
+.pf-link:hover::after { background: color-mix(in srgb, var(--action) 10%, transparent); }
+.pf-link .ico { display: flex; }
 .pf-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-6) var(--space-4); text-align: center; color: var(--ink-2); }
 
 /* editing */
@@ -94,23 +103,26 @@ dialog.profile-edit, dialog.crop-window { width: min(520px, calc(100% - 32px)); 
 .crop-zoom input { flex: 1; min-width: 0; accent-color: var(--action); }
 .crop-window > .actions { margin-top: var(--space-4); }
 
-@media (max-width: 1100px) { .pf-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .pf-love .pf-game > .cover { width: 96px; } }
 
 /* the phone: one column */
 .phone .page-col.pf, .phone .ph-col.pf { gap: var(--space-4); }
 .phone .pf-banner { aspect-ratio: 3 / 1; }
 .phone .btn.pf-edit { width: 44px; padding: 0; top: var(--space-2); right: var(--space-2); }
 .phone .btn.pf-edit > span:not(.ico) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.phone .pf-head { grid-template-columns: auto minmax(0, 1fr); padding: 0 var(--space-4) var(--space-3); gap: var(--space-2) var(--space-3); }
-.phone .avatar.pf-avatar { width: 88px; height: 88px; margin-top: -32px; font-size: 2.25rem; }
+.phone .pf-head { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); }
+.phone .avatar.pf-avatar { width: 88px; height: 88px; margin-top: calc(-32px - var(--space-3)); font-size: 2.25rem; }
 .phone .pf-avatar .ico svg { width: 40px; height: 40px; }
-.phone .pf-who { padding-top: var(--space-2); }
-.phone .pf-name { font-size: var(--text-xl); }
-.phone .pf-level { grid-column: 1 / -1; padding-top: 0; }
-.phone .pf-how { min-height: 44px; }
-.phone .pf-grid, .phone .pf-pair { grid-template-columns: minmax(0, 1fr); }
+.phone .pf-name { font-size: min(var(--text-xl), 6.5vw); }
+.phone .pf-level { grid-column: 1 / -1; }
+/* 44 px under the finger without a taller card */
+.phone .pf-info::after { content: ''; position: absolute; inset: -10px; }
+.phone .pf-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+.phone .pf-box { grid-column: auto; grid-row: auto; }
+.phone .pf-love { grid-template-columns: 96px minmax(0, 1fr); }
+.phone .pf-love > .cover { align-self: start; height: auto; min-height: 0; aspect-ratio: 2 / 3; }
+.phone .pf-love.pf-gone .pf-body, .phone .pf-love > .pf-none { min-height: 118px; }
 .phone .pf-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.phone button.pf-game:active { transform: scale(0.98); }
+.phone .pf-game:has(.pf-open:active) { transform: scale(0.98); }
 .phone .crop-zoom input { min-height: 44px; }
 .ph-nav .avatar { width: 24px; height: 24px; }
 .ph-nav button[aria-current] .ico .avatar { box-shadow: 0 0 0 2px var(--action); }

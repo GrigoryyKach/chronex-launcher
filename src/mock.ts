@@ -641,12 +641,14 @@ function releases(kind: string | null): Releases {
   return { updated: now() - 5 * HOUR, games };
 }
 
-// The profile: `?profile=full` has a name and pictures, `?profile=name` a name alone, `?profile=long` the widest one.
+// The profile: `?profile=big` is a long-time player's page, `gone` has a longest session of a deleted game,
+// `?profile=full` has a name and pictures, `?profile=name` a name alone, `?profile=long` the widest one.
 const who = params.get('profile');
+const big = who === 'big' || who === 'gone';
 const paint = (w: number, h: number, hue: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="hsl(${hue} 45% 30%)"/><circle cx="${w * 0.62}" cy="${h * 0.45}" r="${h * 0.3}" fill="hsl(${(hue + 40) % 360} 70% 62%)"/><path d="M0 ${h * 0.8} ${w * 0.3} ${h * 0.45} ${w * 0.5} ${h * 0.75} ${w * 0.75} ${h * 0.55} ${w} ${h * 0.82}V${h}H0Z" fill="hsl(${hue} 40% 16%)"/></svg>`)}`;
 let profile: Profile = {
-  name: who === 'long' ? 'WWWWWWWWWWWWWWWWWWWWWWWW' : who === 'full' || who === 'name' ? 'Nightkeeper' : '',
-  avatar: who === 'full' ? paint(256, 256, 200) : '', banner: who === 'full' ? paint(1200, 300, 265) : '',
+  name: who === 'long' ? 'WWWWWWWWWWWWWWWWWWWWWWWW' : who === 'full' || who === 'name' || big ? 'Nightkeeper' : '',
+  avatar: who === 'full' || big ? paint(256, 256, 200) : '', banner: who === 'full' || big ? paint(1200, 300, 265) : '',
   updatedAt: who ? 1 : 0,
 };
 // `?profile=ask`: the nickname window is due.
@@ -667,7 +669,7 @@ commands.profile_stats = (): ProfileStats => {
   const rated = all.filter(g => g.rating);
   const best = [...rated].sort((a, b) => b.rating! - a.rating! || b.doneCount - a.doneCount || b.hours - a.hours || a.createdAt - b.createdAt)[0];
   const most = [...all].sort((a, b) => b.hours - a.hours)[0];
-  return {
+  const stats: ProfileStats = {
     games: all.length, played: all.filter(g => g.current !== 'PLANS').length, done: all.filter(g => g.status === 'DONE').length, dropped: all.filter(g => g.status === 'DROPPED').length,
     replayed: all.filter(g => g.doneCount > 1).length, platinum: all.filter(g => g.hasPlatinum).length,
     rating: rated.length ? Math.round(rated.reduce((n, g) => n + g.rating!, 0) / rated.length * 10) / 10 : null, rated: rated.length,
@@ -679,6 +681,10 @@ commands.profile_stats = (): ProfileStats => {
     platform: all.length ? { name: 'PC', games: all.filter(g => g.platforms.includes('PC')).length } : null,
     timeOfDay: history.length ? 3 : null,
   };
+  if (!big) return stats;
+  const top = all[0]!.id;
+  return { ...stats, games: 567, played: 431, done: 212, dropped: 38, replayed: 27, platinum: 19, hours: 11456, sessions: 2317, days: 178,
+    platform: { name: 'PC', games: 259 }, longest: { gameId: who === 'gone' ? 'deleted' : top, hours: 11.4, day: stats.since! }, most: { gameId: top, hours: 612 } };
 };
 
 const READ_ONLY = ['profile_stats', 'profile_get', 'recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release', 'upcoming', 'open_igdb_site'];
