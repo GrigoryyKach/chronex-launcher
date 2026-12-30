@@ -162,18 +162,24 @@ async function finish(g: GameView): Promise<void> {
   }
 }
 
+/** `paint` as a JPEG data URL of at most `max` characters: less quality first, then fewer pixels. */
+export function jpeg(paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void, width: number, height: number, max: number): string {
+  const canvas = document.createElement('canvas');
+  let scale = 1;
+  for (let quality = 0.86; ; quality > 0.5 ? (quality -= 0.12) : (scale *= 0.8)) {
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    paint(canvas.getContext('2d')!, canvas.width, canvas.height);
+    const url = canvas.toDataURL('image/jpeg', quality);
+    if (url.length <= max) return url;
+  }
+}
+
 /** A picked file as a JPEG no larger than 600×900 and 150 KB, the site's `coverUrl` field. */
 async function toJpeg(file: File): Promise<string> {
   const picture = await createImageBitmap(file);
-  let scale = Math.min(1, 600 / picture.width, 900 / picture.height);
-  const canvas = document.createElement('canvas');
-  for (let quality = 0.86; ; quality > 0.5 ? (quality -= 0.12) : (scale *= 0.8)) {
-    canvas.width = Math.max(1, Math.round(picture.width * scale));
-    canvas.height = Math.max(1, Math.round(picture.height * scale));
-    canvas.getContext('2d')!.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL('image/jpeg', quality);
-    if (url.length <= 150 * 1024) return url;
-  }
+  const fit = Math.min(1, 600 / picture.width, 900 / picture.height);
+  return jpeg((ctx, width, height) => ctx.drawImage(picture, 0, 0, width, height), picture.width * fit, picture.height * fit, 150 * 1024);
 }
 
 /**

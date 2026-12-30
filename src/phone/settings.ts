@@ -64,7 +64,7 @@ export function settingsScreen(): HTMLElement {
   const s = ui.state!;
   const set = (patch: Partial<Settings>) => save(s, patch);
   return h('div', { class: 'ph-screen' }, h('div', { class: 'ph-scroll', 'data-scroll': 'settings' },
-    h('header', { class: 'ph-title' }, h('h1', {}, t('nav.settings'))),
+    h('header', { class: 'ph-title ph-sub' }, button('settings-back', p('back'), () => go({ view: ui.from }), { cls: 'ghost square', icon: icons.back, iconOnly: true }), h('h1', {}, t('nav.settings'))),
     h('div', { class: 'ph-col' },
       drive(s),
       card('general', t('set.tab.general'),

@@ -10,7 +10,7 @@ import { achievementsView } from '../ui/achievements.ts';
 import { closeMenu } from '../ui/menu.ts';
 import { button } from '../ui/bits.ts';
 import { defineMedals } from '../ui/medal.ts';
-import { levelPanel } from '../ui/level.ts';
+import { avatar, pictures, profileParts } from '../ui/profile.ts';
 import { interrupts, loading, missingBanner, notice, toaster } from '../ui/shared.ts';
 import { streakPanel } from '../ui/streak.ts';
 import { unlocks } from '../ui/unlock.ts';
@@ -31,18 +31,19 @@ const corner = unlocks();
 app.replaceChildren(root, h('div', { class: 'corner' }, corner, toasts));
 defineMedals();
 
-const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.achievements' | 'nav.settings'][] = [
+// The settings are behind the profile's gear (and the dashboard's sync button).
+const TABS: [View, string, 'nav.dashboard' | 'nav.library' | 'nav.achievements' | 'nav.profile'][] = [
   ['dashboard', phoneIcons.home, 'nav.dashboard'], ['library', phoneIcons.library, 'nav.library'],
-  ['achievements', icons.trophy, 'nav.achievements'], ['settings', icons.settings, 'nav.settings'],
+  ['achievements', icons.trophy, 'nav.achievements'], ['profile', icons.circleUserRound, 'nav.profile'],
 ];
 
 const toTop = () => root.querySelector('main [data-scroll]')?.scrollTo({ top: 0, behavior: 'smooth' });
 
 function nav(): HTMLElement {
   return h('nav', { class: 'ph-nav', 'aria-label': t('nav.label') }, ...TABS.map(([view, glyph, key]) => h('button', {
-    type: 'button', 'data-k': `tab-${view}`, 'aria-current': ui.view === view || (view === 'library' && ui.view === 'releases') ? 'page' : undefined,
+    type: 'button', 'data-k': `tab-${view}`, 'aria-current': ui.view === view || (view === 'library' && ui.view === 'releases') || (view === 'profile' && ui.view === 'settings') ? 'page' : undefined,
     onclick: () => (ui.view === view ? toTop() : go({ view, query: '', back: [] })),
-  }, icon(glyph), h('span', {}, t(key)))));
+  }, view === 'profile' && ui.state && pictures().avatar ? h('span', { class: 'ico' }, avatar('')) : icon(glyph), h('span', {}, t(key)))));
 }
 
 /** The running timer, on every screen but that game's own page, which is the clock itself. */
@@ -71,8 +72,16 @@ function screen(): HTMLElement {
   if (ui.view === 'library') return libraryScreen();
   if (ui.view === 'releases') return releasesScreen();
   if (ui.view === 'achievements') return achievementsView();
+  if (ui.view === 'profile') return profileScreen();
   const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
   return game ? gameScreen(game) : dashboardScreen();
+}
+
+function profileScreen(): HTMLElement {
+  return h('div', { class: 'ph-screen' }, h('div', { class: 'ph-scroll', 'data-scroll': 'profile' },
+    h('header', { class: 'ph-title' }, h('h1', {}, t('nav.profile')),
+      button('profile-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: 'ghost square', icon: icons.settings, iconOnly: true })),
+    h('div', { class: 'ph-col pf' }, ...profileParts(false))));
 }
 
 let told = false; // "updated to …" is said once
@@ -85,7 +94,7 @@ function render(): void {
   const main = h('main', {}, screen());
   const bottom = h('div', { class: 'ph-bottom' }, s && timerBar(s), nav());
   if (busy) main.inert = bottom.inert = true;
-  morph(root, h('div', {}, s && missingBanner(s), main, s && updatePlate(s), bottom, s && streakPanel(s.streak), s && levelPanel(s.level),
+  morph(root, h('div', {}, s && missingBanner(s), main, s && updatePlate(s), bottom, s && streakPanel(s.streak),
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library')))));
   if (s?.updatedFrom && !told) { told = true; toaster(toasts)(t('update.done', { version: s.version }), false); }
   if (focused && !document.querySelector('dialog')) {
@@ -104,7 +113,7 @@ function render(): void {
  */
 let guarded = false;
 
-// Android webviews before 114 have no popover: the streak and level panels would lie open over everything.
+// Android webviews before 114 have no popover: the streak's panel would lie open over everything.
 // There the open one is named on <html> (a redraw leaves that alone) and the chips are answered here.
 const popovers = 'showPopover' in HTMLElement.prototype;
 const html = document.documentElement;
@@ -112,7 +121,7 @@ if (!popovers) {
   html.classList.add('no-popover');
   document.addEventListener('click', e => {
     const at = e.target as Element;
-    if (at.closest('.level-panel, .streak-panel')) return;
+    if (at.closest('.streak-panel')) return;
     const id = at.closest('[popovertarget]')?.getAttribute('popovertarget');
     if (id && id !== html.dataset.panel) html.dataset.panel = id;
     else delete html.dataset.panel;
@@ -141,6 +150,7 @@ function stepBack(): void {
   const popover = openPopover();
   if (popover) return popovers ? popover.hidePopover() : void delete html.dataset.panel;
   if (ui.view === 'game') goBack();
+  else if (ui.view === 'settings') go({ view: ui.from });
   else if (ui.view !== 'dashboard') go({ view: 'dashboard', query: '', back: [] });
 }
 

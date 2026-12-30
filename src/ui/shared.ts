@@ -7,6 +7,7 @@ import { go, run, toast, ui, type ToastAction } from '../store.ts';
 import { button } from './bits.ts';
 import { celebrate } from './levelup.ts';
 import { noteDialog } from './sessions.ts';
+import { askName } from './profileEdit.ts';
 import { offer } from './unlock.ts';
 
 export function missingBanner(s: AppState): HTMLElement | null {
@@ -61,5 +62,7 @@ export function interrupts(s: AppState | null, corner: HTMLElement, busy: boolea
     noteDialog({ id: ask.sessionId, gameId: ask.gameId, day: ask.day, hours: ask.hours }, true);
     void run(api.noteAsked());
   }
+  // The nickname, after the windows above and before the achievements; never over a game that is being timed.
+  if (s) askName(s, !busy && !ui.finishing && !ui.signingIn && !document.hidden && !s.timer && !s.level.celebrate && !s.askNote);
   offer(corner, busy || ui.finishing || ui.signingIn || !s || s.timer?.phase === 'waiting' || !!s.level.celebrate || !!s.askNote || !!document.querySelector('dialog.note'));
 }

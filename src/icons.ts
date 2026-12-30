@@ -81,10 +81,13 @@ import sun from 'lucide-static/icons/sun.svg?raw';
 import sunset from 'lucide-static/icons/sunset.svg?raw';
 import monitor from 'lucide-static/icons/monitor.svg?raw';
 import gamepad from 'lucide-static/icons/gamepad-2.svg?raw';
+import userRound from 'lucide-static/icons/user-round.svg?raw';
+import circleUserRound from 'lucide-static/icons/circle-user-round.svg?raw';
 import smartphone from 'lucide-static/icons/smartphone.svg?raw';
 import goggles from 'lucide-static/icons/rectangle-goggles.svg?raw';
 
 export const icons = {
+  userRound, circleUserRound,
   sparkles, sunrise, sun, sunset, monitor, gamepad, smartphone, goggles,
   bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, notebook, coffee, utensils, heartHandshake, undo, crown, calendarDays, partyPopper, palette, info, note, notePlus, calendar, plug, download, ban, key,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,

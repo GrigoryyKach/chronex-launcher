@@ -5,7 +5,7 @@ import type { Price, Tab } from './filters.ts';
 import type { Family } from './releases.ts';
 import { t, type Key } from './i18n.ts';
 
-export type View = 'dashboard' | 'library' | 'releases' | 'achievements' | 'game' | 'settings';
+export type View = 'dashboard' | 'library' | 'releases' | 'achievements' | 'game' | 'profile' | 'settings';
 export type Filter = Tab;
 export type Sort = 'last' | 'hours' | 'title';
 interface Origin { view: View; selected: string; query: string; first: number; scroll: number; focus?: string }
@@ -34,6 +34,8 @@ export const ui = {
   first: 0, // index of the game the library's page is kept on
   columns: 7, // covers in a row, measured after each draw
   back: [] as Origin[],
+  from: 'profile' as View, // what the settings were opened from: the phone's Back goes there
+  ruleOpen: false, // "how the level grows" on the profile
   missingOpen: false,
   signingIn: false,
   importing: false,
@@ -57,7 +59,7 @@ export const setRender = (fn: () => void) => { render = fn; };
 export function readHash(): void {
   const [view, query] = location.hash.slice(1).split('?');
   const p = new URLSearchParams(query);
-  ui.view = view === 'library' || view === 'releases' || view === 'achievements' || view === 'settings' || view === 'game' ? view : 'dashboard';
+  ui.view = view === 'library' || view === 'releases' || view === 'achievements' || view === 'profile' || view === 'settings' || view === 'game' ? view : 'dashboard';
   ui.selected = p.get('game') ?? ui.selected;
   ui.filter = (p.get('filter') as Filter) || ui.filter;
   ui.sort = (p.get('sort') as Sort) || ui.sort;
@@ -74,11 +76,13 @@ export function readHash(): void {
 export function go(patch: Partial<typeof ui>): void {
   // Another filter, order or search starts from the first page.
   const narrowed = (['filter', 'platforms', 'price', 'platinum', 'year', 'sort', 'reversed', 'query'] as const).some(k => patch[k] !== undefined && patch[k] !== ui[k]);
+  if (patch.view === 'settings' && ui.view !== 'settings') ui.from = ui.view;
   Object.assign(ui, narrowed ? { first: 0 } : {}, patch);
   if (ui.view !== 'achievements') { ui.achNew = []; ui.achFlash = ''; }
   if (ui.view !== 'settings') ui.find = '';
   if (ui.view !== 'library') ui.platformsOpen = false;
   if (ui.view !== 'releases') ui.releasesAsked = false;
+  if (ui.view !== 'profile') ui.ruleOpen = false;
   const p = new URLSearchParams();
   if (ui.view === 'settings') p.set('tab', ui.tab);
   if (ui.view === 'settings' && ui.tab === 'integrations' && ui.service) p.set('service', ui.service);

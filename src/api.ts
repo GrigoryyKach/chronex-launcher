@@ -116,6 +116,19 @@ export interface AppState {
   streak: { current: number; longest: number; freezes: number; today: boolean }; // today: already counted
   currency: Currency;
   timeFormat: TimeFormat;
+  profile: { name: string; rev: number; ask: boolean }; // the pictures are asked for when `rev` changes; `ask`: the nickname window is due
+}
+export interface Profile { name: string; avatar: string; banner: string; updatedAt: number } // pictures: data URLs, '' = none
+/** The numbers of all time (src-tauri/src/profile.rs). */
+export interface ProfileStats {
+  games: number; played: number; done: number; dropped: number; replayed: number; platinum: number;
+  rating: number | null; rated: number;
+  hours: number; sessions: number; days: number; since: number | null;
+  longest: { gameId: string; hours: number; day: number } | null;
+  most: GameHours | null;
+  favorite: { gameId: string; rating: number; runs: number; hours: number } | null;
+  platform: { name: string; games: number } | null;
+  timeOfDay: number | null; // night, morning, day, evening
 }
 export interface LevelView {
   level: number; xp: number; need: number; sessions: number;
@@ -236,6 +249,11 @@ export const api = {
   deleteSession: (sessionId: string) => call('delete_session', { sessionId }),
   deleteGame: (gameId: string) => call('delete_game', { gameId }),
   dashboard: () => call<Dashboard>('dashboard'),
+  profileStats: () => call<ProfileStats>('profile_stats'),
+  profileGet: () => call<Profile>('profile_get'),
+  profileSave: (name: string, avatar: string, banner: string) => call('profile_save', { name, avatar, banner }),
+  /** The nickname window: a name, or null for "Later". */
+  profileAnswer: (name: string | null) => call('profile_answer', { name }),
   dayGames: (day: number) => call<GameHours[]>('day_games', { day }),
   editGame: (gameId: string, patch: GamePatch) => call('edit_game', { gameId, patch }),
   setStatus: (gameId: string, status: Status) => call('set_status', { gameId, status }),

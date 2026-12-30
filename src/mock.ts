@@ -16,7 +16,7 @@
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
-import type { Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Releases, Currency, TimeFormat, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
+import type { Profile, ProfileStats, Achievement, Found, Scan, GamePatch, AppState, Backend, Beat, BeatFound, Blocked, IgdbAccount, SteamAccount, SteamChoice, SteamItem, SteamReview, Releases, Currency, TimeFormat, Dashboard, GameHours, GameView, Notice, SessionView, Status, StreakDay, Yearly, Update } from './api.ts';
 import { midnight } from './days.ts';
 import { recapCommands } from './mockRecap.ts';
 
@@ -279,6 +279,7 @@ const state: AppState = {
   level: level(),
   streak: streak().summary,
   currency: (params.get('cur') as Currency) || 'USD',
+  profile: { name: '', rev: 0, ask: false },
   timeFormat: (params.get('tf') as TimeFormat) || 'decimal',
   version: '0.9.12', update: newer(), updatedFrom: params.get('update') === 'updated' ? '0.9.6' : undefined, platform: phone ? 'android' : scene === 'linux' ? 'linux' : 'windows', games,
   timer: scene === 'running' || scene === 'waiting' || params.get('update') === 'playing' ? { gameId: games[0].id, startedAt: now() - (scene === 'waiting' ? 8_000 : 4_472_000), watching: true, phase: scene === 'waiting' ? 'waiting' : 'running' } : null,
@@ -640,7 +641,47 @@ function releases(kind: string | null): Releases {
   return { updated: now() - 5 * HOUR, games };
 }
 
-const READ_ONLY = ['recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release', 'upcoming', 'open_igdb_site'];
+// The profile: `?profile=full` has a name and pictures, `?profile=name` a name alone, `?profile=long` the widest one.
+const who = params.get('profile');
+const paint = (w: number, h: number, hue: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="hsl(${hue} 45% 30%)"/><circle cx="${w * 0.62}" cy="${h * 0.45}" r="${h * 0.3}" fill="hsl(${(hue + 40) % 360} 70% 62%)"/><path d="M0 ${h * 0.8} ${w * 0.3} ${h * 0.45} ${w * 0.5} ${h * 0.75} ${w * 0.75} ${h * 0.55} ${w} ${h * 0.82}V${h}H0Z" fill="hsl(${hue} 40% 16%)"/></svg>`)}`;
+let profile: Profile = {
+  name: who === 'long' ? 'WWWWWWWWWWWWWWWWWWWWWWWW' : who === 'full' || who === 'name' ? 'Nightkeeper' : '',
+  avatar: who === 'full' ? paint(256, 256, 200) : '', banner: who === 'full' ? paint(1200, 300, 265) : '',
+  updatedAt: who ? 1 : 0,
+};
+// `?profile=ask`: the nickname window is due.
+state.profile = { name: profile.name, rev: profile.updatedAt, ask: who === 'ask' };
+commands.profile_answer = ({ name }: { name: string | null }) => {
+  if (name !== null) commands.profile_save!({ ...profile, name });
+  state.profile = { ...state.profile, ask: false };
+};
+commands.profile_get = () => ({ ...profile });
+commands.profile_save = ({ name, avatar, banner }: Profile) => {
+  profile = { name, avatar, banner, updatedAt: profile.updatedAt + 1 };
+  state.profile = { name, rev: profile.updatedAt, ask: false };
+};
+/** Roughly the rules of src-tauri/src/profile.rs, enough to look at. */
+commands.profile_stats = (): ProfileStats => {
+  const all = state.games;
+  const longest = history.reduce<SessionView | null>((best, s) => (!best || s.hours > best.hours || (s.hours === best.hours && s.day < best.day) ? s : best), null);
+  const rated = all.filter(g => g.rating);
+  const best = [...rated].sort((a, b) => b.rating! - a.rating! || b.doneCount - a.doneCount || b.hours - a.hours || a.createdAt - b.createdAt)[0];
+  const most = [...all].sort((a, b) => b.hours - a.hours)[0];
+  return {
+    games: all.length, played: all.filter(g => g.current !== 'PLANS').length, done: all.filter(g => g.status === 'DONE').length, dropped: all.filter(g => g.status === 'DROPPED').length,
+    replayed: all.filter(g => g.doneCount > 1).length, platinum: all.filter(g => g.hasPlatinum).length,
+    rating: rated.length ? Math.round(rated.reduce((n, g) => n + g.rating!, 0) / rated.length * 10) / 10 : null, rated: rated.length,
+    hours: all.reduce((n, g) => n + g.hours, 0), sessions: history.length, days: new Set(history.map(s => s.day)).size,
+    since: history.length ? Math.min(...history.map(s => s.day)) : null,
+    longest: longest && { gameId: longest.gameId, hours: longest.hours, day: longest.day },
+    most: most?.hours ? { gameId: most.id, hours: most.hours } : null,
+    favorite: best ? { gameId: best.id, rating: best.rating!, runs: best.doneCount, hours: best.hours } : null,
+    platform: all.length ? { name: 'PC', games: all.filter(g => g.platforms.includes('PC')).length } : null,
+    timeOfDay: history.length ? 3 : null,
+  };
+};
+
+const READ_ONLY = ['profile_stats', 'profile_get', 'recap_years', 'recap', 'save_recap', 'cover_image', 'get_state', 'game_detail', 'game_stats', 'igdb_account', 'beat_search', 'open_igdb_help', 'open_igdb', 'steam_account', 'steam_fetch', 'blocklist', 'open_steam_help', 'export_backup', 'reveal_backup', 'share_recap', 'achievements', 'streak_days', 'game_sessions', 'all_sessions', 'dashboard', 'day_games', 'pick_file', 'scan', 'stop_scan', 'open_data_folder', 'open_site', 'open_support', 'check_update', 'open_release', 'upcoming', 'open_igdb_site'];
 
 export const mock: Backend = {
   async invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

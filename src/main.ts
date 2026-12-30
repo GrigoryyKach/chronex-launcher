@@ -10,7 +10,7 @@ import { gameOf, go, goBack, invalidate, openGame, readHash, setRender, setToast
 import { button, LOGO } from './ui/bits.ts';
 import { dashboardView } from './ui/dashboard.ts';
 import { gameView } from './ui/game.ts';
-import { levelChip, levelPanel } from './ui/level.ts';
+import { avatar, profileView } from './ui/profile.ts';
 import { streakChip, streakPanel } from './ui/streak.ts';
 import { openRandomizer } from './ui/randomizer.ts';
 import { found, libraryView } from './ui/library.ts';
@@ -94,7 +94,7 @@ function topbar(s: AppState | null): HTMLElement {
     s && syncChip(s),
     s && button('scan', t(scanning ? 'scan.stop' : 'scan.button'), scanPressed, { cls: `ghost tool ${scanning ? 'spinning' : ''}`, icon: icons.refresh, iconOnly: true }),
     s && streakChip(s.streak),
-    s && levelChip(s.level),
+    s && h('button', { type: 'button', class: 'profile-chip', 'data-k': 'nav-profile', title: t('nav.profile'), 'aria-label': t('nav.profile'), 'aria-current': ui.view === 'profile' ? 'page' : undefined, onclick: () => go({ view: 'profile', query: '', back: [] }) }, avatar('')),
     button('nav-settings', t('nav.settings'), () => go({ view: 'settings' }), { cls: `ghost tool ${ui.view === 'settings' ? 'on' : ''}`, icon: icons.settings, iconOnly: true }),
     h('div', { class: 'wins' },
       button('win-min', t('win.minimize'), () => windowAction('minimize'), { cls: 'win', icon: icons.minimize, iconOnly: true }),
@@ -115,6 +115,7 @@ function screen(): HTMLElement {
   if (ui.view === 'library') return libraryView();
   if (ui.view === 'releases') return releasesView();
   if (ui.view === 'achievements') return achievementsView();
+  if (ui.view === 'profile') return profileView();
   const game = ui.view === 'game' ? gameOf(ui.selected) : undefined;
   return game ? gameView(game) : dashboardView();
 }
@@ -138,7 +139,7 @@ function render(): void {
     header.querySelectorAll<HTMLElement>('.top-side > :not(.wins), .search').forEach(el => (el.inert = true));
   }
   const plate = s && updatePlate(s);
-  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), s && levelPanel(s.level), plate,
+  const next = h('div', {}, header, s && missingBanner(s), main, s && streakPanel(s.streak), plate,
     busy && h('div', { class: 'loading-cover', role: 'alert', 'data-k': 'loading' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('load.library'))));
   morph(root, next);
   // The pages end above the notice, so their last rows and buttons can be reached.
