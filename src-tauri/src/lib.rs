@@ -2,6 +2,7 @@
 //!
 //! - `engine`  - the state and everything that changes it (no window, no network);
 //! - `library` - the site's backup file and the launcher's operations on it;
+//! - `profile` - the name and pictures of the player and the numbers of all time;
 //! - `steam`   - the owned games of a Steam account compared with the library;
 //! - `igdb`, `beat` - time to beat: asked from IGDB, kept in the file and beside it;
 //! - `sync`, `auth`, `secret` - Google Drive without overwriting what the site saved;
@@ -34,6 +35,7 @@ mod phone;
 pub mod phone_auth;
 pub mod portable;
 pub mod procs;
+pub mod profile;
 pub mod release;
 pub mod recap;
 pub mod scan;

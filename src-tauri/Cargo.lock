@@ -544,6 +544,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "unicode-segmentation",
  "uuid",
  "webpki-roots",
  "windows",

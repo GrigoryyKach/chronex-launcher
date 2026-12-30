@@ -237,12 +237,67 @@ fn games_played(acts: &[&Value], year: i32) -> usize {
         .len()
 }
 
+fn names(list: Option<&Value>) -> impl Iterator<Item = &str> {
+    list.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
+}
+
+/// What a session was played on: the platforms of the game's record of that month, else the game's newest.
+/// Several split its hours evenly.
+fn session_platforms(merged: &Value, game_id: &str, at: (i64, i64)) -> Vec<String> {
+    let record = lib::month_activity(merged, game_id, at).and_then(|a| a.get("platforms"));
+    let mut on: Vec<String> = names(record).map(String::from).collect();
+    if on.is_empty() {
+        on = lib::platforms_for(merged, game_id).iter().filter_map(Value::as_str).map(String::from).collect();
+    }
+    on
+}
+
+/// The platform of most games of all time, counted as the top platforms of a year; a tie goes to more hours.
+pub(crate) fn favorite_platform(merged: &Value) -> Option<Platform> {
+    let mut found: Vec<(String, (HashSet<&str>, f64))> = Vec::new();
+    let mut at = |name: &str| match found.iter().position(|p| p.0 == name) {
+        Some(i) => i,
+        None => {
+            found.push((name.into(), Default::default()));
+            found.len() - 1
+        }
+    };
+    let mut games = Vec::new();
+    for a in activities(merged) {
+        for name in names(a.get("platforms")) {
+            games.push((at(name), lib::str_of(a, "gameId")));
+        }
+    }
+    let mut hours = Vec::new();
+    for s in sessions(merged).filter(|s| s.hours > 0.0) {
+        let day = local(s.date);
+        let on = session_platforms(merged, s.game_id, (day.year().into(), day.month().into()));
+        for name in &on {
+            hours.push((at(name), s.hours / on.len() as f64));
+        }
+    }
+    for (i, game) in games {
+        found[i].1 .0.insert(game);
+    }
+    for (i, part) in hours {
+        found[i].1 .1 += part;
+    }
+    // Shares of a third must not differ by the order they were added in.
+    let key = |p: &(String, (HashSet<&str>, f64))| (p.1 .0.len(), (p.1 .1 * 1e6).round() as i64);
+    found
+        .into_iter()
+        .reduce(|best, p| if key(&p) > key(&best) { p } else { best })
+        .map(|(name, (games, _))| Platform { name, games: games.len() })
+}
+
+/// The part of the day most played in, of all time.
+pub(crate) fn time_of_day(merged: &Value) -> Option<usize> {
+    clock(&sessions(merged).collect::<Vec<_>>()).top
+}
+
 /// By hours where the month has sessions (a game on several platforms splits them evenly), else by the
 /// different games of its records. A tie goes to more games, then to the platform met first.
 fn platform_months(merged: &Value, acts: &[&Value], sessions: &[Session], year: i32, today: NaiveDate) -> [Option<PlatformMonth>; 12] {
-    fn names(list: Option<&Value>) -> impl Iterator<Item = &str> {
-        list.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
-    }
     fn add<'a>(found: &mut Vec<(String, f64, HashSet<&'a str>)>, name: &str, game: &'a str, hours: f64) {
         let i = found.iter().position(|p| p.0 == name).unwrap_or_else(|| {
             found.push((name.into(), 0.0, HashSet::new()));
@@ -259,11 +314,7 @@ fn platform_months(merged: &Value, acts: &[&Value], sessions: &[Session], year: 
         let at = (i64::from(year), i64::from(month));
         let mut found = Vec::new();
         for s in sessions.iter().filter(|s| s.hours > 0.0 && local(s.date).month() == month) {
-            let record = lib::month_activity(merged, s.game_id, at).and_then(|a| a.get("platforms"));
-            let mut on: Vec<String> = names(record).map(String::from).collect();
-            if on.is_empty() {
-                on = lib::platforms_for(merged, s.game_id).iter().filter_map(Value::as_str).map(String::from).collect();
-            }
+            let on = session_platforms(merged, s.game_id, at);
             for name in &on {
                 add(&mut found, name, s.game_id, s.hours / on.len() as f64);
             }

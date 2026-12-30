@@ -1,6 +1,7 @@
 //! The launcher's state and everything that changes it. No window and no network in here.
 //! "What the user sees" is always `library.json` plus the operations that are not sent yet.
 
+use crate::profile::{self, Profile};
 use crate::beat::{self, Beat};
 use crate::igdb::{Times, Wanted};
 use crate::steam::{self, Blocked, Imported, Resolution, SteamChoice, SteamGame, SteamItem, SteamReview};
@@ -112,6 +113,7 @@ pub struct Cursor {
     pub from_import: bool,
     /// The upload whose answer has not arrived: an edit cannot be recognized in the file by its id.
     pub attempt: Option<Attempt>,
+    pub profile: profile::Mark,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -505,6 +507,8 @@ pub struct Engine {
     pub watcher: Watcher,
     launch: BTreeMap<String, Binding>,
     shown: Shown,
+    /// `profile.json`.
+    pub profile: Profile,
     /// `achievements.json`.
     book: Book,
     /// `beat.json`.
@@ -578,6 +582,8 @@ impl Engine {
             settings: data::read_json::<Settings>(&dir.join("settings.json"))?.unwrap_or_default().normalized(),
             launch: data::read_json(&dir.join("launch.json"))?.unwrap_or_default(),
             shown: data::read_json(&dir.join("level.json"))?.unwrap_or_default(),
+            // A profile that cannot be read is the default one: it is no reason not to start.
+            profile: data::read_json(&dir.join("profile.json")).ok().flatten().and_then(|v| Profile::read(&v)).unwrap_or_default(),
             book: data::read_json(&dir.join("achievements.json"))?.unwrap_or_default(),
             beat: data::read_json(&dir.join("beat.json"))?.unwrap_or_default(),
             watcher: Watcher::load(dir.join("watch.json"), sys)?,
@@ -1747,6 +1753,40 @@ impl Engine {
         self.process_events()
     }
 
+    // ───────── the profile ─────────
+
+    pub fn profile_stats(&self) -> profile::Stats {
+        profile::stats(&self.merged(), self.watcher.now())
+    }
+
+    /// What the user saves in the profile's window. An empty picture removes it.
+    pub fn save_profile(&mut self, name: &str, avatar: String, banner: String) -> Result<(), &'static str> {
+        let good = |p: &str, max| p.is_empty() || profile::is_picture(p, max);
+        if !good(&avatar, profile::AVATAR_MAX) || !good(&banner, profile::BANNER_MAX) {
+            return Err("failed");
+        }
+        // Later than the one before even by a clock behind: a time from the future must not block edits.
+        let updated_at = self.watcher.now().max(self.profile.updated_at.saturating_add(1));
+        let next = Profile { name: profile::clean_name(name), avatar, banner, updated_at, ..Profile::default() };
+        data::write_json(&self.dir.join("profile.json"), &next).map_err(|_| "failed")?;
+        self.profile = next;
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// The profile of the file on Drive, taken if it is newer, or of another account than this one.
+    pub fn adopt_profile(&mut self, file: Profile, modified_time: &str) -> io::Result<()> {
+        let mark = &mut self.cursor.profile;
+        let switched = mark.held == Some(self.profile.updated_at);
+        (mark.sent, mark.modified_time) = (file.updated_at, Some(modified_time.into()));
+        if file.updated_at > 0 && (switched || file.updated_at > self.profile.updated_at) {
+            mark.held = None;
+            data::write_json(&self.dir.join("profile.json"), &file)?;
+            self.profile = file;
+        }
+        self.save_cursor()
+    }
+
     // ───────── import and sync ─────────
 
     /// Deletes the library of this computer (Drive is not touched). It is kept in `snapshots` first, with
@@ -1760,14 +1800,14 @@ impl Engine {
             data::snapshot(&self.dir, &copy).map_err(|_| "failed")?;
         }
         // The library goes last: without it nothing is left that could be sent or reported as missing.
-        for name in ["achievements.json", "level.json", "beat.json", "sync.json", "ops.json", "library.json"] {
+        for name in ["achievements.json", "level.json", "beat.json", "profile.json", "sync.json", "ops.json", "library.json"] {
             match std::fs::remove_file(self.dir.join(name)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err("failed"),
                 _ => {}
             }
         }
         (self.library, self.cursor, self.dirty) = (None, Cursor::default(), false);
-        (self.shown, self.book) = (Shown::default(), Book::default());
+        (self.shown, self.book, self.profile) = (Shown::default(), Book::default(), Profile::default());
         self.ask_note = None;
         self.steam_forget();
         self.beat = beat::Book::default();
@@ -1823,7 +1863,9 @@ impl Engine {
             }
             self.save_ops()?;
             // The other account's library gives way like an imported one: kept in snapshots, with a notice.
-            self.cursor = Cursor { from_import: true, ..Cursor::default() };
+            // Nor do its pictures go to this account by themselves.
+            let profile = profile::Mark { held: Some(self.profile.updated_at), ..Default::default() };
+            self.cursor = Cursor { from_import: true, profile, ..Cursor::default() };
             self.generation += 1;
         }
         self.cursor.account = Some(email.into());

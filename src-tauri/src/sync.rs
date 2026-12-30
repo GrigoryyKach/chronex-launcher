@@ -5,6 +5,7 @@
 use crate::data::now_ms;
 use crate::engine::Engine;
 use crate::library as lib;
+use crate::profile::{self, Profile};
 use reqwest::{RequestBuilder, StatusCode};
 use serde::Deserialize;
 use std::sync::Mutex;
@@ -89,8 +90,8 @@ impl Drive {
         Drive { http: client(), api: "https://www.googleapis.com/drive/v3".into(), upload: "https://www.googleapis.com/upload/drive/v3".into() }
     }
 
-    async fn find(&self, token: &str) -> Result<Option<Meta>, SyncError> {
-        let url = format!("{}/files?spaces=appDataFolder&q=name%3D%22{FILE_NAME}%22&fields=files(id%2CmodifiedTime)&pageSize=1", self.api);
+    async fn find(&self, token: &str, name: &str) -> Result<Option<Meta>, SyncError> {
+        let url = format!("{}/files?spaces=appDataFolder&q=name%3D%22{name}%22&fields=files(id%2CmodifiedTime)&pageSize=1", self.api);
         let files: Files = send(self.http.get(url).bearer_auth(token)).await?.json().await.map_err(network)?;
         Ok(files.files.into_iter().next())
     }
@@ -106,9 +107,9 @@ impl Drive {
         send(request).await?.json().await.map_err(network)
     }
 
-    async fn create(&self, token: &str, body: String) -> Result<Meta, SyncError> {
+    async fn create(&self, token: &str, name: &str, body: String) -> Result<Meta, SyncError> {
         let boundary = format!("chronex-{}", uuid::Uuid::new_v4().simple());
-        let metadata = serde_json::json!({ "name": FILE_NAME, "parents": ["appDataFolder"] });
+        let metadata = serde_json::json!({ "name": name, "parents": ["appDataFolder"] });
         let multipart = format!(
             "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
              --{boundary}\r\nContent-Type: application/json\r\n\r\n{body}\r\n--{boundary}--"
@@ -131,16 +132,69 @@ fn disk(e: std::io::Error) -> SyncError {
     SyncError::Failed(e.to_string())
 }
 
-/// One sync. The engine is locked only between network calls; an import or a sign-out in the meantime
-/// (`generation`) makes it give up. With auto backup off, only a `manual` sync writes to Drive.
+/// One sync: the library, then the profile. A trouble with the profile is not told: it is tried again next
+/// time, and the library has been synced.
 pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bool) -> Result<Report, SyncError> {
+    let generation = engine.lock().unwrap().generation;
+    let report = library(engine, drive, token, manual).await?;
+    let _ = sync_profile(engine, drive, token, manual, generation).await;
+    Ok(report)
+}
+
+/// The newer profile wins as a whole.
+async fn sync_profile(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bool, generation: u64) -> Result<(), SyncError> {
+    let found = drive.find(token, profile::FILE_NAME).await?;
+    if let Some(meta) = &found {
+        let need = {
+            let e = engine.lock().unwrap();
+            // The second: `profile.json` was lost or broke.
+            e.cursor.profile.modified_time.as_deref() != Some(&meta.modified_time) || e.profile.updated_at < e.cursor.profile.sent
+        };
+        if need {
+            let text = drive.download(token, &meta.id).await?;
+            if text.len() > profile::MAX_FILE {
+                return Ok(());
+            }
+            // Broken: as if never saved, and written over. Newer than this build: left alone.
+            let Some(file) = Profile::read(&serde_json::from_str(&text).unwrap_or_default()) else { return Ok(()) };
+            let mut e = engine.lock().unwrap();
+            if e.generation != generation {
+                return Ok(());
+            }
+            e.adopt_profile(file, &meta.modified_time).map_err(disk)?;
+        }
+    }
+    let (body, at) = {
+        let e = engine.lock().unwrap();
+        let mark = &e.cursor.profile;
+        let there = found.as_ref().map_or(0, |_| mark.sent);
+        if e.generation != generation || !(manual || e.settings.auto_backup) || e.profile.updated_at <= there.max(mark.held.unwrap_or(0)) {
+            return Ok(());
+        }
+        (serde_json::to_string(&e.profile).map_err(|e| SyncError::Failed(e.to_string()))?, e.profile.updated_at)
+    };
+    let meta = match found {
+        Some(meta) => drive.update(token, &meta.id, body).await?,
+        None => drive.create(token, profile::FILE_NAME, body).await?,
+    };
+    let mut e = engine.lock().unwrap();
+    if e.generation == generation {
+        e.cursor.profile = profile::Mark { modified_time: Some(meta.modified_time), sent: at, held: None };
+        e.save_cursor().map_err(disk)?;
+    }
+    Ok(())
+}
+
+/// One sync of the library. The engine is locked only between network calls; an import or a sign-out in the meantime
+/// (`generation`) makes it give up. With auto backup off, only a `manual` sync writes to Drive.
+async fn library(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bool) -> Result<Report, SyncError> {
     let mut report = Report::default();
     let generation = engine.lock().unwrap().generation;
     let stale = |e: &Engine| e.generation != generation;
     // Asked again under each lock: the switch may be turned off while a sync runs.
     let sends = |e: &Engine| manual || e.settings.auto_backup;
     for _ in 0..3 {
-        let found = drive.find(token).await?;
+        let found = drive.find(token, FILE_NAME).await?;
         let Some(meta) = found else {
             // No file yet: create it, but only out of a library this computer really has.
             let upload = {
@@ -158,7 +212,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
                 }
             };
             let Some((body, ids)) = upload else { return done(engine, generation, report) };
-            if drive.find(token).await?.is_some() {
+            if drive.find(token, FILE_NAME).await?.is_some() {
                 continue;
             }
             {
@@ -171,7 +225,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
                 }
                 e.attempt(&body, &ids).map_err(disk)?;
             }
-            let created = drive.create(token, body.to_string()).await?;
+            let created = drive.create(token, FILE_NAME, body.to_string()).await?;
             let mut e = engine.lock().unwrap();
             if stale(&e) && e.library.is_none() {
                 return Ok(report); // cleared meanwhile
@@ -206,7 +260,7 @@ pub async fn sync(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual: bo
         };
         let Some((body, ids)) = upload else { return done(engine, generation, report) };
         // Right before the upload: did the site write meanwhile?
-        if drive.find(token).await?.as_ref() != Some(&meta) {
+        if drive.find(token, FILE_NAME).await?.as_ref() != Some(&meta) {
             continue;
         }
         {

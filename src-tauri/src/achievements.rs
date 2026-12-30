@@ -112,6 +112,15 @@ fn own(sessions: &[Value]) -> Own {
     }
 }
 
+/// The runs of each finished game: its DONE records.
+pub fn runs(library: &Value) -> HashMap<&str, u32> {
+    let mut done = HashMap::new();
+    for a in lib::list(library, "activities").iter().filter(|a| lib::str_of(a, "status") == "DONE") {
+        *done.entry(lib::str_of(a, "gameId")).or_default() += 1;
+    }
+    done
+}
+
 /// The value of every theme for a library.
 pub fn values(library: &Value, now: i64) -> [f64; 24] {
     let games = lib::list(library, "games");
@@ -127,10 +136,7 @@ pub fn values(library: &Value, now: i64) -> [f64; 24] {
         .iter()
         .filter(|s| lib::ms_of(s, "savedAt").is_some_and(|t| t != 0 && (2..5).contains(&local(t).hour())))
         .count();
-    let mut done: HashMap<&str, u32> = HashMap::new();
-    for a in acts.iter().filter(|a| lib::str_of(a, "status") == "DONE") {
-        *done.entry(lib::str_of(a, "gameId")).or_default() += 1;
-    }
+    let done = runs(library);
     let platinum: HashSet<&str> = acts
         .iter()
         .filter(|a| a.get("hasPlatinum").and_then(Value::as_bool) == Some(true))

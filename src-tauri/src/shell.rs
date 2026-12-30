@@ -4,6 +4,7 @@
 //! which may itself be waiting for the engine).
 
 #[cfg(desktop)]
+use crate::profile::Profile;
 use crate::auth::Auth;
 use crate::auth::{Account, Endpoints, TokenError};
 #[cfg(desktop)]
@@ -179,6 +180,7 @@ struct StateView {
     currency: &'static str,
     #[serde(rename = "timeFormat")]
     time_format: &'static str,
+    profile: ProfileView,
     timer: Option<TimerView>,
     sync: SyncView,
     settings: Settings,
@@ -189,6 +191,13 @@ struct StateView {
     /// Only in the first answer after an update.
     #[serde(rename = "updatedFrom", skip_serializing_if = "Option::is_none")]
     updated_from: Option<String>,
+}
+
+/// The pictures are not in the state, which is sent often: the page asks for them when `rev` changes.
+#[derive(Serialize)]
+struct ProfileView {
+    name: String,
+    rev: i64,
 }
 
 fn state_view(handle: &AppHandle) -> StateView {
@@ -214,6 +223,7 @@ fn state_view(handle: &AppHandle) -> StateView {
         level: engine.level(&merged),
         achievements: engine.achievement_summary(&merged),
         streak: StreakView { current: streak.current, longest: streak.longest, freezes: streak.freezes, today: streak.today },
+        profile: ProfileView { name: engine.profile.name.clone(), rev: engine.profile.updated_at },
         currency: crate::library::setting(&merged, "currency"),
         time_format: crate::library::setting(&merged, "timeFormat"),
         timer: engine.timer(),
@@ -1201,6 +1211,21 @@ async fn dashboard(app: State<'_, App>) -> CmdResult<Dashboard> {
 }
 
 #[tauri::command]
+async fn profile_stats(app: State<'_, App>) -> CmdResult<crate::profile::Stats> {
+    Ok(app.engine.lock().unwrap().profile_stats())
+}
+
+#[tauri::command]
+async fn profile_get(app: State<'_, App>) -> CmdResult<Profile> {
+    Ok(app.engine.lock().unwrap().profile.clone())
+}
+
+#[tauri::command]
+async fn profile_save(handle: AppHandle, name: String, avatar: String, banner: String) -> CmdResult {
+    with(&handle, |e| e.save_profile(&name, avatar, banner))
+}
+
+#[tauri::command]
 async fn day_games(app: State<'_, App>, day: i64) -> CmdResult<Vec<GameHours>> {
     Ok(app.engine.lock().unwrap().day_games(day))
 }
@@ -1664,7 +1689,7 @@ pub fn run() {
             resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
             delete_game, level_seen, achievements, achievements_seen, streak_days, set_setting, export_backup, game_detail, set_note, note_asked,
             game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,
-            upcoming, open_igdb_site,
+            upcoming, open_igdb_site, profile_stats, profile_get, profile_save,
             #[cfg(desktop)]
             pick_file,
             #[cfg(desktop)]

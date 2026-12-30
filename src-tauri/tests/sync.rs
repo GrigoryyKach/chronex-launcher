@@ -27,6 +27,12 @@ struct Cloud {
     status: Option<u16>,
     /// Runs when a request arrives, in the middle of a sync.
     on_request: Option<Box<dyn FnMut(&Request) + Send>>,
+    /// `chronex-profile.json`, beside the library.
+    profile: Option<String>,
+    profile_version: u32,
+    profile_writes: u32,
+    /// Every request about the profile is refused.
+    profile_down: bool,
 }
 
 impl Cloud {
@@ -50,8 +56,36 @@ struct Rig {
     drive: Drive,
 }
 
+/// The profile's file, apart: the counts and hooks above are of the library's.
+fn answer_profile(cloud: &mut Cloud, r: &Request) -> Option<(u16, String)> {
+    if cloud.profile_down {
+        return Some((500, "{}".into()));
+    }
+    let meta = |c: &Cloud| json!({ "id": "p1", "modifiedTime": format!("2026-11-11T00:00:{:02}.000Z", c.profile_version) });
+    if r.method == "GET" && r.target.starts_with("/files?") {
+        let files = if cloud.profile.is_some() { vec![meta(cloud)] } else { vec![] };
+        return Some((200, json!({ "files": files }).to_string()));
+    }
+    if r.method == "GET" {
+        return Some((200, cloud.profile.clone()?));
+    }
+    let body = if r.method == "PATCH" {
+        r.body.clone()
+    } else {
+        assert!(r.body.contains("\"parents\":[\"appDataFolder\"]"));
+        r.body[r.body.find("\r\n\r\n{\"version\"").unwrap() + 4..r.body.rfind("\r\n--").unwrap()].to_string()
+    };
+    cloud.profile = Some(body);
+    cloud.profile_version += 1;
+    cloud.profile_writes += 1;
+    Some((200, meta(cloud).to_string()))
+}
+
 fn answer(cloud: &mut Cloud, r: &Request) -> Option<(u16, String)> {
     assert_eq!(r.auth, "Bearer token");
+    if r.target.contains("chronex-profile.json") || r.target.contains("/files/p1") || r.body.contains("chronex-profile.json") {
+        return answer_profile(cloud, r);
+    }
     if let Some(hook) = &mut cloud.on_request {
         hook(r);
     }
@@ -1635,4 +1669,177 @@ fn a_session_stopped_with_the_app_closed_joins_what_changed_elsewhere() {
     assert_eq!(out["blocklist"], json!(["x", "y"]));
     assert_eq!(out["sessions"].as_array().unwrap().len(), 2);
     assert_eq!(out["sessions"][1]["durationDecimal"].as_f64(), Some(1.0));
+}
+
+// ───────── the profile ─────────
+
+/// A tiny "picture": the sync looks at the prefix, the size and the base64 alone.
+const PHOTO: &str = "data:image/jpeg;base64,/9j/2Q==";
+
+fn save(rig: &Rig, name: &str) {
+    rig.engine().save_profile(name, PHOTO.into(), String::new()).unwrap();
+}
+
+fn remote(rig: &Rig, name: &str, updated_at: i64) {
+    let mut c = rig.cloud();
+    c.profile = Some(json!({ "version": 1, "name": name, "avatar": "", "banner": PHOTO, "updatedAt": updated_at }).to_string());
+    c.profile_version += 1;
+}
+
+fn on_drive(rig: &Rig) -> Value {
+    serde_json::from_str(rig.cloud().profile.as_deref().unwrap()).unwrap()
+}
+
+#[test]
+fn a_saved_profile_goes_to_its_own_file_and_the_library_stays_as_it_was() {
+    let rig = Rig::new(Some(site_file()));
+    rig.sync().unwrap();
+    assert!(rig.cloud().profile.is_none(), "a profile never saved is not sent");
+    save(&rig, "Ada");
+    rig.sync().unwrap();
+    assert_eq!((on_drive(&rig)["name"].as_str(), on_drive(&rig)["avatar"].as_str()), (Some("Ada"), Some(PHOTO)));
+    assert_eq!(rig.writes(), (0, 0));
+    assert_eq!(rig.cloud().file.as_deref(), Some(site_file().to_string().as_str()));
+    // Nothing new: nothing is sent again.
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().profile_writes, 1);
+    // A removed picture is a change like any other.
+    rig.engine().save_profile("Ada", String::new(), String::new()).unwrap();
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["avatar"], "");
+}
+
+#[test]
+fn the_newer_profile_wins_whole() {
+    let rig = Rig::new(Some(site_file()));
+    save(&rig, "Here");
+    remote(&rig, "Drive", NOW + HOUR);
+    rig.sync().unwrap();
+    {
+        let e = rig.engine();
+        assert_eq!((e.profile.name.as_str(), e.profile.avatar.as_str(), e.profile.banner.as_str()), ("Drive", "", PHOTO));
+    }
+    assert_eq!(rig.cloud().profile_writes, 0);
+    // A clock behind: the save is still later than the one from the future.
+    save(&rig, "Again");
+    assert_eq!(rig.engine().profile.updated_at, NOW + HOUR + 1);
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Again");
+    // An older one on Drive gives way.
+    remote(&rig, "Old", 5);
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Again");
+    assert_eq!(rig.engine().profile.name, "Again");
+}
+
+#[test]
+fn with_auto_backup_off_only_the_button_sends_the_profile() {
+    let rig = Rig::new(Some(site_file()));
+    let off = Settings { auto_backup: false, ..rig.engine().settings.clone() };
+    rig.engine().set_settings(off).unwrap();
+    save(&rig, "Ada");
+    rig.sync().unwrap();
+    assert!(rig.cloud().profile.is_none());
+    rig.sync_now().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Ada");
+}
+
+#[test]
+fn another_account_has_its_own_profile() {
+    let rig = Rig::new(Some(site_file()));
+    rig.engine().use_account("a@example.com").unwrap();
+    save(&rig, "Of A");
+    rig.sync().unwrap();
+    assert_eq!(rig.cloud().profile_writes, 1);
+
+    // The new account has one: it wins, though older.
+    rig.engine().use_account("b@example.com").unwrap();
+    remote(&rig, "Of B", 5);
+    rig.sync().unwrap();
+    assert_eq!(rig.engine().profile.name, "Of B");
+    assert_eq!(rig.cloud().profile_writes, 1);
+
+    // The next one has none: nothing is sent until the user saves again.
+    rig.engine().use_account("c@example.com").unwrap();
+    rig.cloud().profile = None;
+    rig.sync().unwrap();
+    rig.sync_now().unwrap();
+    assert!(rig.cloud().profile.is_none());
+    save(&rig, "Of C");
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Of C");
+}
+
+#[test]
+fn the_first_sign_in_goes_by_time() {
+    let rig = Rig::new(Some(site_file()));
+    save(&rig, "Here");
+    rig.engine().use_account("a@example.com").unwrap();
+    remote(&rig, "Old", 5);
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Here");
+}
+
+#[test]
+fn a_trouble_with_the_profile_does_not_touch_the_library() {
+    let rig = Rig::new(Some(site_file()));
+    rig.cloud().profile_down = true;
+    save(&rig, "Ada");
+    rig.sync().unwrap();
+    rig.play("g1");
+    rig.sync().unwrap();
+    assert_eq!(rig.engine().pending_count(), 0);
+    assert!(rig.engine().cursor.last_sync_at.is_some());
+    // Tried again once Drive answers.
+    rig.cloud().profile_down = false;
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Ada");
+}
+
+#[test]
+fn a_profile_file_from_drive_is_not_trusted() {
+    let rig = Rig::new(Some(site_file()));
+    save(&rig, "Mine");
+    // A newer version is neither read nor written over.
+    let newer = json!({ "version": 2, "name": "Future", "updatedAt": NOW + HOUR }).to_string();
+    rig.cloud().profile = Some(newer.clone());
+    rig.sync().unwrap();
+    rig.sync_now().unwrap();
+    assert_eq!(rig.cloud().profile.as_deref(), Some(newer.as_str()));
+    assert_eq!(rig.engine().profile.name, "Mine");
+
+    // Too large a file is not read either.
+    let huge = json!({ "version": 1, "name": "Huge", "updatedAt": NOW + HOUR, "banner": "x".repeat(1 << 20) }).to_string();
+    remote(&rig, "", 0);
+    rig.cloud().profile = Some(huge);
+    rig.sync().unwrap();
+    assert_eq!(rig.engine().profile.name, "Mine");
+
+    // A bad field is dropped, the rest is taken.
+    remote(&rig, "", 0);
+    rig.cloud().profile = Some(json!({ "version": 1, "name": "  New\nname ", "avatar": "data:image/svg+xml;base64,AAAA", "banner": "https://example.com/a.jpg", "updatedAt": NOW + HOUR }).to_string());
+    rig.sync().unwrap();
+    {
+        let e = rig.engine();
+        assert_eq!((e.profile.name.as_str(), e.profile.avatar.as_str(), e.profile.banner.as_str()), ("Newname", "", ""));
+    }
+
+    // A broken file is written over by the profile here.
+    remote(&rig, "", 0);
+    rig.cloud().profile = Some("{ not json".into());
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Newname");
+}
+
+#[test]
+fn a_lost_profile_is_taken_from_drive_again() {
+    let rig = Rig::new(Some(site_file()));
+    save(&rig, "Ada");
+    rig.sync().unwrap();
+    std::fs::write(rig.tmp.path().join("profile.json"), "{ broken").unwrap();
+    let engine = common::engine(rig.tmp.path(), &rig.fake);
+    assert_eq!(engine.profile, Default::default());
+    *rig.engine() = engine;
+    rig.sync().unwrap();
+    assert_eq!(rig.engine().profile.name, "Ada");
 }
