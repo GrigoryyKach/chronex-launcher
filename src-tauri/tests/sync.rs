@@ -1771,13 +1771,56 @@ fn another_account_has_its_own_profile() {
 }
 
 #[test]
-fn the_first_sign_in_goes_by_time() {
+fn the_first_look_at_drive_takes_its_profile_whatever_the_time() {
+    // A name typed on a new device before signing in must not take away what was made elsewhere.
     let rig = Rig::new(Some(site_file()));
-    save(&rig, "Here");
+    rig.engine().answer_name(Some("Typed here")).unwrap();
     rig.engine().use_account("a@example.com").unwrap();
     remote(&rig, "Old", 5);
     rig.sync().unwrap();
+    {
+        let e = rig.engine();
+        assert_eq!((e.profile.name.as_str(), e.profile.banner.as_str()), ("Old", PHOTO));
+    }
+    assert_eq!(rig.cloud().profile_writes, 0);
+    // From then on by time.
+    save(&rig, "Newer");
+    rig.sync().unwrap();
+    assert_eq!(on_drive(&rig)["name"], "Newer");
+
+    // Nothing there: the one of this device is sent, without the local mark of the window.
+    let rig = Rig::new(Some(site_file()));
+    save(&rig, "Here");
+    rig.engine().use_account("a@example.com").unwrap();
+    rig.sync().unwrap();
     assert_eq!(on_drive(&rig)["name"], "Here");
+    assert!(on_drive(&rig).get("asked").is_none());
+}
+
+#[test]
+fn signed_in_the_nickname_is_asked_after_drive_was_looked_at() {
+    let rig = Rig::new(Some(site_file()));
+    rig.engine().use_account("a@example.com").unwrap();
+    assert!(!rig.engine().asks_name(true), "Drive not looked at yet");
+    assert!(rig.engine().asks_name(false), "signed out, or the sign-in ran out: at once");
+    // No network.
+    rig.cloud().profile_down = true;
+    rig.sync().unwrap();
+    assert!(!rig.engine().asks_name(true));
+    rig.cloud().profile_down = false;
+    rig.sync().unwrap();
+    assert!(rig.engine().asks_name(true), "nothing on Drive");
+
+    // A name arrives from another device: never asked, even once removed.
+    remote(&rig, "Elsewhere", NOW);
+    rig.sync().unwrap();
+    assert!(!rig.engine().asks_name(true));
+    rig.engine().save_profile("", String::new(), String::new()).unwrap();
+    assert!(!rig.engine().asks_name(true));
+
+    // Another account: looked at anew.
+    rig.engine().use_account("b@example.com").unwrap();
+    assert!(!rig.engine().cursor.profile.checked);
 }
 
 #[test]

@@ -27,11 +27,14 @@ pub struct Profile {
     pub banner: String,
     /// When the user saved it; 0: never. The newer of two profiles wins.
     pub updated_at: i64,
+    /// The window asking for a nickname has been answered on this device. Never goes to Drive.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub asked: bool,
 }
 
 impl Default for Profile {
     fn default() -> Self {
-        Profile { version: VERSION, name: String::new(), avatar: String::new(), banner: String::new(), updated_at: 0 }
+        Profile { version: VERSION, name: String::new(), avatar: String::new(), banner: String::new(), updated_at: 0, asked: false }
     }
 }
 
@@ -42,9 +45,11 @@ pub struct Mark {
     pub modified_time: Option<String>,
     /// `updatedAt` of the profile in that file.
     pub sent: i64,
-    /// Set when the account changed: the profile of that moment is not sent to the new one, and the new one's
-    /// wins over it whatever its time. A save ends both.
+    /// Set when the account changed: the profile of that moment is not sent to the new one until the user saves
+    /// again.
     pub held: Option<i64>,
+    /// Drive has been looked at for a profile, so a name made elsewhere is here by now.
+    pub checked: bool,
 }
 
 /// No line breaks or control characters, no spaces at the ends, at most 24 characters as the user sees them.
@@ -72,6 +77,7 @@ impl Profile {
             avatar: picture("avatar", AVATAR_MAX),
             banner: picture("banner", BANNER_MAX),
             updated_at: lib::ms_of(file, "updatedAt").unwrap_or(0).max(0),
+            asked: file.get("asked").and_then(Value::as_bool) == Some(true),
             ..Profile::default()
         })
     }

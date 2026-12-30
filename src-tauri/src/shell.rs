@@ -33,7 +33,6 @@ use crate::{launch, watch};
 #[cfg(desktop)]
 use serde::Deserialize;
 use serde::Serialize;
-#[cfg(desktop)]
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(desktop)]
 use std::sync::Arc;
@@ -107,6 +106,7 @@ pub(crate) struct App {
     #[cfg(desktop)]
     saved_backup: Mutex<Option<std::path::PathBuf>>,
     sync_lock: tokio::sync::Mutex<()>,
+    auth_loaded: AtomicBool,
     status: Mutex<SyncStatus>,
     #[cfg(desktop)]
     /// The window was put away for a game: bring it back when the game closes.
@@ -198,6 +198,8 @@ struct StateView {
 struct ProfileView {
     name: String,
     rev: i64,
+    /// The window asking for a nickname is due.
+    ask: bool,
 }
 
 fn state_view(handle: &AppHandle) -> StateView {
@@ -223,7 +225,12 @@ fn state_view(handle: &AppHandle) -> StateView {
         level: engine.level(&merged),
         achievements: engine.achievement_summary(&merged),
         streak: StreakView { current: streak.current, longest: streak.longest, freezes: streak.freezes, today: streak.today },
-        profile: ProfileView { name: engine.profile.name.clone(), rev: engine.profile.updated_at },
+        // Until the stored sign-in has been read, "signed out" says nothing.
+        profile: ProfileView {
+            name: engine.profile.name.clone(),
+            rev: engine.profile.updated_at,
+            ask: app.auth_loaded.load(Ordering::SeqCst) && engine.asks_name(account.is_some() && !expired),
+        },
         currency: crate::library::setting(&merged, "currency"),
         time_format: crate::library::setting(&merged, "timeFormat"),
         timer: engine.timer(),
@@ -1226,6 +1233,11 @@ async fn profile_save(handle: AppHandle, name: String, avatar: String, banner: S
 }
 
 #[tauri::command]
+async fn profile_answer(handle: AppHandle, name: Option<String>) -> CmdResult {
+    with(&handle, |e| e.answer_name(name.as_deref()))
+}
+
+#[tauri::command]
 async fn day_games(app: State<'_, App>, day: i64) -> CmdResult<Vec<GameHours>> {
     Ok(app.engine.lock().unwrap().day_games(day))
 }
@@ -1689,7 +1701,7 @@ pub fn run() {
             resolve_missing, set_settings, open_site, open_support, dashboard, day_games, edit_game, set_status, clear_library, delete_session,
             delete_game, level_seen, achievements, achievements_seen, streak_days, set_setting, export_backup, game_detail, set_note, note_asked,
             game_stats, recap_years, recap, cover_image, save_recap, open_igdb, check_update, install_update, later_update, open_release,
-            upcoming, open_igdb_site, profile_stats, profile_get, profile_save,
+            upcoming, open_igdb_site, profile_stats, profile_get, profile_save, profile_answer,
             #[cfg(desktop)]
             pick_file,
             #[cfg(desktop)]
@@ -1792,6 +1804,7 @@ pub fn run() {
                 saved_backup: Default::default(),
                 update: Default::default(),
                 sync_lock: Default::default(),
+                auth_loaded: Default::default(),
                 status: Mutex::new(SyncStatus { last_attempt: now_ms(), ..Default::default() }),
                 #[cfg(desktop)]
                 put_away: Default::default(),
@@ -1823,6 +1836,7 @@ pub fn run() {
                 let handle = handle.clone();
                 async move {
                     handle.state::<App>().auth.load().await;
+                    handle.state::<App>().auth_loaded.store(true, Ordering::SeqCst);
                     #[cfg(desktop)]
                     handle.state::<App>().igdb.account().await;
                     changed(&handle);

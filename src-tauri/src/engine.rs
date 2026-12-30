@@ -1767,20 +1767,37 @@ impl Engine {
         }
         // Later than the one before even by a clock behind: a time from the future must not block edits.
         let updated_at = self.watcher.now().max(self.profile.updated_at.saturating_add(1));
-        let next = Profile { name: profile::clean_name(name), avatar, banner, updated_at, ..Profile::default() };
+        let next = Profile { name: profile::clean_name(name), avatar, banner, updated_at, asked: true, ..Profile::default() };
         data::write_json(&self.dir.join("profile.json"), &next).map_err(|_| "failed")?;
         self.profile = next;
         self.dirty = true;
         Ok(())
     }
 
-    /// The profile of the file on Drive, taken if it is newer, or of another account than this one.
-    pub fn adopt_profile(&mut self, file: Profile, modified_time: &str) -> io::Result<()> {
+    /// Is the window asking for a nickname due? Signed in, Drive has to be looked at first.
+    pub fn asks_name(&self, signed_in: bool) -> bool {
+        self.profile.name.is_empty() && !self.profile.asked && (!signed_in || self.cursor.profile.checked)
+    }
+
+    /// The answer to that window: a nickname, or None for "Later". It does not come again.
+    pub fn answer_name(&mut self, name: Option<&str>) -> Result<(), &'static str> {
+        if let Some(name) = name {
+            return self.save_profile(name, self.profile.avatar.clone(), self.profile.banner.clone());
+        }
+        // Not a change of the profile: its time stays, and nothing is sent.
+        self.profile.asked = true;
+        data::write_json(&self.dir.join("profile.json"), &self.profile).map_err(|_| "failed")
+    }
+
+    /// The profile of the file on Drive. It is taken if it is newer, and whatever its time when this device
+    /// has not met the account's file yet: a name typed on a new device must not take the pictures away.
+    pub fn adopt_profile(&mut self, mut file: Profile, modified_time: &str) -> io::Result<()> {
         let mark = &mut self.cursor.profile;
-        let switched = mark.held == Some(self.profile.updated_at);
+        let first = mark.modified_time.is_none();
         (mark.sent, mark.modified_time) = (file.updated_at, Some(modified_time.into()));
-        if file.updated_at > 0 && (switched || file.updated_at > self.profile.updated_at) {
+        if file.updated_at > 0 && (first || file.updated_at > self.profile.updated_at) {
             mark.held = None;
+            file.asked = self.profile.asked || !file.name.is_empty();
             data::write_json(&self.dir.join("profile.json"), &file)?;
             self.profile = file;
         }

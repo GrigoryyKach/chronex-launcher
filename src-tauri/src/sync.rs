@@ -165,13 +165,21 @@ async fn sync_profile(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual
         }
     }
     let (body, at) = {
-        let e = engine.lock().unwrap();
-        let mark = &e.cursor.profile;
-        let there = found.as_ref().map_or(0, |_| mark.sent);
-        if e.generation != generation || !(manual || e.settings.auto_backup) || e.profile.updated_at <= there.max(mark.held.unwrap_or(0)) {
+        let mut e = engine.lock().unwrap();
+        if e.generation != generation {
             return Ok(());
         }
-        (serde_json::to_string(&e.profile).map_err(|e| SyncError::Failed(e.to_string()))?, e.profile.updated_at)
+        if !e.cursor.profile.checked {
+            e.cursor.profile.checked = true;
+            e.save_cursor().map_err(disk)?;
+        }
+        let mark = &e.cursor.profile;
+        let there = found.as_ref().map_or(0, |_| mark.sent);
+        if !(manual || e.settings.auto_backup) || e.profile.updated_at <= there.max(mark.held.unwrap_or(0)) {
+            return Ok(());
+        }
+        let out = Profile { asked: false, ..e.profile.clone() };
+        (serde_json::to_string(&out).map_err(|e| SyncError::Failed(e.to_string()))?, out.updated_at)
     };
     let meta = match found {
         Some(meta) => drive.update(token, &meta.id, body).await?,
@@ -179,7 +187,7 @@ async fn sync_profile(engine: &Mutex<Engine>, drive: &Drive, token: &str, manual
     };
     let mut e = engine.lock().unwrap();
     if e.generation == generation {
-        e.cursor.profile = profile::Mark { modified_time: Some(meta.modified_time), sent: at, held: None };
+        e.cursor.profile = profile::Mark { modified_time: Some(meta.modified_time), sent: at, held: None, checked: true };
         e.save_cursor().map_err(disk)?;
     }
     Ok(())

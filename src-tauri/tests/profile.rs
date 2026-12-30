@@ -148,3 +148,23 @@ fn the_profile_is_kept_cleaned_and_survives_a_broken_file() {
     assert_eq!(engine.profile, Profile::default());
     assert!(!tmp.path().join("profile.json").exists());
 }
+
+#[test]
+fn the_nickname_is_asked_once_of_a_new_user_and_of_one_with_old_data() {
+    let tmp = Tmp::new();
+    let fake = Fake::at(now());
+    // An old data folder: a library and no profile.json.
+    std::fs::write(tmp.path().join("library.json"), json!({ "games": [], "activities": [], "sessions": [], "version": 3 }).to_string()).unwrap();
+    let mut engine = common::engine(tmp.path(), &fake);
+    assert!(engine.asks_name(false));
+    engine.answer_name(None).unwrap();
+    assert!(!engine.asks_name(false) && !engine.dirty, "Later: nothing to send");
+    assert_eq!(engine.profile.updated_at, 0);
+    assert!(!common::engine(tmp.path(), &fake).asks_name(false), "not after a restart either");
+
+    engine.clear().unwrap();
+    assert!(engine.asks_name(false), "after the data is deleted the user is new");
+    engine.answer_name(Some(" Ada ")).unwrap();
+    assert_eq!(engine.profile.name, "Ada");
+    assert!(engine.dirty && !engine.asks_name(false));
+}
