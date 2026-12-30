@@ -4,7 +4,6 @@
 //! which may itself be waiting for the engine).
 
 #[cfg(desktop)]
-use crate::profile::Profile;
 use crate::auth::Auth;
 use crate::auth::{Account, Endpoints, TokenError};
 #[cfg(desktop)]
@@ -16,6 +15,7 @@ use crate::phone_auth::PhoneAuth as Auth;
 use crate::data::{self, now_ms};
 use crate::achievements::{Achievement, Summary};
 use crate::level::LevelView;
+use crate::profile::Profile;
 use crate::engine::{write_new, AskNote, Engine, GameDetail, GameView, Missing, Notice, Patch, SessionView, Settings, TimerView};
 #[cfg(desktop)]
 use crate::engine::{Picked, Scan};

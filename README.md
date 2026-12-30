@@ -120,6 +120,7 @@ The variable `CHRONEX_LAUNCHER_DATA_DIR` replaces the folder.
 | `launch.json` | launch files bound to games (of this computer only) |
 | `watch.json` | the running timer and the watched game |
 | `settings.json`, `window.json` | settings and window position |
+| `profile.json` | the nickname, avatar and banner of the profile page |
 | `achievements.json` | what has been earned, and when (see [Achievements](#achievements)) |
 | `level.json` | the last level shown (see [Level](#level)) |
 | `google-auth.bin` | the refresh token, encrypted with DPAPI (Linux: the Secret Service) |
@@ -285,6 +286,13 @@ is connected the library comes from there, so opening a backup file is off.
 It syncs at start, 5 seconds after a change, on focus (after 5 minutes), every 15 minutes and on demand. With
 **Back up automatically** switched off (Settings, Sync and data; on by default) none of these send anything: newer
 data is still fetched, changes wait on the computer and only **Sync now** sends them.
+
+### The profile
+
+The nickname, avatar and banner go to a second file in the same folder of Drive, `chronex-profile.json`: the website
+rewrites the backup file from its own fields, so they would be lost inside it. The newer save wins as a whole, it is
+sent like the rest (only **Sync now** with automatic backup off), and another Google account keeps a profile of its
+own. A trouble with this file never fails the sync of the library.
 
 ## Support the author
 
