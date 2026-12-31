@@ -89,6 +89,24 @@
    "android": 0,
    "zip": 2,
    "tar": 1
+  },
+  "v0.9.23": {
+   "published": "2026-12-30",
+   "win": 1,
+   "appimage": 0,
+   "deb": 0,
+   "android": 0,
+   "zip": 2,
+   "tar": 1
+  },
+  "v0.9.22": {
+   "published": "2026-12-30",
+   "win": 1,
+   "appimage": 0,
+   "deb": 0,
+   "android": 1,
+   "zip": 2,
+   "tar": 1
   }
  },
  "history": [
@@ -115,6 +133,10 @@
   {
    "date": "2026-12-30",
    "total": 66
+  },
+  {
+   "date": "2026-12-31",
+   "total": 75
   }
  ]
 }
