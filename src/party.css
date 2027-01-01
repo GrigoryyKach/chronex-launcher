@@ -186,9 +186,11 @@ dialog.finish { background: var(--void); }
 .fin-title.long { font-size: clamp(22px, 3.4vh, 34px); }
 .fin-date { color: var(--ink-2); font-size: var(--text-l); }
 .fin-stats { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-4) 0 0; }
-.fin-stat { flex: 1 1 40%; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid #3dd68c38; border-radius: var(--radius-l); background: linear-gradient(150deg, color-mix(in srgb, var(--stat-1) 85%, transparent), color-mix(in srgb, var(--stat-2) 85%, transparent)); }
+.fin-stat { flex: 1 1 40%; min-width: min-content; padding: var(--space-3) var(--space-4); border: 1px solid #3dd68c38; border-radius: var(--radius-l); background: linear-gradient(150deg, color-mix(in srgb, var(--stat-1) 85%, transparent), color-mix(in srgb, var(--stat-2) 85%, transparent)); }
 .fin-stat dt { font-size: var(--text-s); color: var(--ink-2); }
 .fin-stat dd { margin: var(--space-1) 0 0; font: 600 clamp(20px, 3.4vh, 32px)/1.15 var(--font-display); white-space: nowrap; }
+/* the final value holds its room from the start: a card with a long one widens, or takes a row of its own */
+.fin-stat dd::after { content: attr(data-final); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .fin-info > .btn { align-self: flex-start; min-width: 220px; margin-top: var(--space-5); }
 .fin-info > .btn.primary { border-color: var(--done); background: var(--done); color: #05210f; }
 .fin-info > .btn.primary:hover { background: #6ee7ab; }

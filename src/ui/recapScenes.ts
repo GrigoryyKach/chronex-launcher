@@ -47,19 +47,59 @@ function enter(el: Element, delay: number, from = 'translateY(28px)', ms = 520, 
   if (!calm()) animate(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: ms, delay, easing });
 }
 
+/** A figure's units apart from its digits: the phone sets them smaller. */
+const units = (text: string) => text.split(/(\u00a0\p{L}+)/u).map((part, i) => (i % 2 ? h('span', { class: 'rc-unit' }, part) : part));
+
+/** Hours on their way to `total`, never written wider than it: whole hours run, the minutes (or the tenth) are the final ones. */
+const rising = (n: number, total: number) => (n >= total || total < 1 ? n : Math.floor(n) + (total % 1));
+
+/**
+ * What a screen cannot hold shrinks to it: the whole screen when it is too tall, then a figure or the
+ * row of months when it is too wide. Figures are measured by their final value (the ghost,
+ * while they count), so nothing jumps. Sizes are set relative, so Android's font scale stays on top.
+ */
+export function fitScene(scene: HTMLElement): void {
+  // the stage is watched, not the screen: shrinking the screen changes its own size
+  new ResizeObserver((_, watch) => {
+    if (!scene.isConnected) return watch.disconnect();
+    scene.style.zoom = '';
+    // offsets, not scrollHeight: what is still flying in does not count
+    const tall = () => [...scene.children].some(c => c instanceof HTMLElement && !c.matches('.rc-sparks') && c.offsetTop + c.offsetHeight > scene.clientHeight + 1);
+    for (let k = 0.95; k > 0.5 && tall(); k -= 0.05) scene.style.zoom = k.toFixed(2);
+    const css = getComputedStyle(scene);
+
+    const room = scene.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    for (const value of scene.querySelectorAll<HTMLElement>('.rc-big > *, .rc-month > *, .rc-year > b')) {
+      value.style.fontSize = '';
+      const wide = value.offsetWidth;
+      if (wide > room && room > 0) value.style.fontSize = `${room / wide}em`;
+    }
+    // the months' names (under the charts, on the calendar's leaf) and the platforms': no word is broken
+    for (const row of scene.querySelectorAll('.rc-axis, .rc-months, .rc-leaf, .rc-platforms')) {
+      const names = [...row.querySelectorAll<HTMLElement>('small, .rc-leaf-month, .rc-name')];
+      for (const name of names) name.style.fontSize = '';
+      const fit = Math.min(...names.map(name => (name.scrollWidth > name.clientWidth ? name.clientWidth / name.scrollWidth : 1)));
+      if (fit < 1) {
+        const own = parseFloat(getComputedStyle(names[0]).fontSize) / parseFloat(getComputedStyle(names[0].parentElement!).fontSize);
+        for (const name of names) name.style.fontSize = `${own * fit * 0.95}em`;
+      }
+    }
+  }).observe(scene.parentElement!);
+}
+
 /** A number that counts up to its value. A screen reader hears the value alone. */
 function count(value: number, text: (n: number) => string, delay: number, ms = 900): HTMLElement {
   const final = text(value);
-  if (calm()) return h('span', {}, final);
-  const shown = h('span', { class: 'rc-count', 'aria-hidden': 'true' }, text(0));
+  if (calm()) return h('span', { class: 'rc-counting' }, ...units(final));
+  const shown = h('span', { class: 'rc-count', 'aria-hidden': 'true' }, ...units(text(0)));
   // The room of the final figure is taken at once, so nothing around it moves while it counts.
-  const box = h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, final), shown);
+  const box = h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, ...units(final)), shown);
   // Counts on an animation's clock, so a paused timeline pauses it too.
   const clock = animate(shown, [{ opacity: 1 }, { opacity: 1 }], { duration: ms, delay });
   const tick = () => {
     const running = clock.playState !== 'finished';
     const p = running ? clock.effect!.getComputedTiming().progress ?? 0 : 1;
-    shown.textContent = text(p === 1 ? value : value * (1 - (1 - p) ** 3));
+    shown.replaceChildren(...units(text(p === 1 ? value : value * (1 - (1 - p) ** 3))));
     if (running && box.isConnected) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -100,7 +140,7 @@ function intro(st: Stage): Node[] {
     enter(el, 250 + i * 130, `translate(${[-60, -20, 20, 60][i]}px, ${i % 2 ? 90 : -90}px) rotate(${[-24, 18, -14, 22][i]}deg) scale(1.5)`, 700, spring);
     return el;
   });
-  const year = h('p', { class: 'rc-year' }, ...digits, h('span', { class: 'sr' }, String(st.r.year)));
+  const year = h('p', { class: 'rc-year' }, h('b', {}, ...digits), h('span', { class: 'sr' }, String(st.r.year)));
   const sub = h('p', { class: 'rc-text' }, t('recap.subtitle'));
   enter(sub, 1100);
   const covers = st.r.topGames.map((g, i) => {
@@ -293,8 +333,9 @@ function hours(st: Stage): Node[] {
     : rest ? t('recap.and', { a: plural('recap.days', days), b: plural('recap.hourWord', rest) }) : plural('recap.days', days);
   // The figure grows with the squares; the room of the final one is taken at once.
   const shown = h('span', { class: 'rc-count', 'aria-hidden': 'true' });
-  const value = calm() ? h('span', {}, duration(total)) : h('span', { class: 'rc-counting' }, h('span', { class: 'rc-ghost' }, duration(total)), shown);
-  const fill = daySquares(total, 350, part => { shown.textContent = duration(part === 1 ? total : total * part); });
+  const final = units(duration(total));
+  const value = h('span', { class: 'rc-counting' }, ...(calm() ? final : [h('span', { class: 'rc-ghost' }, ...final), shown]));
+  const fill = daySquares(total, 350, part => { shown.replaceChildren(...units(duration(rising(total * part, total)))); });
   const head = h('div', { class: 'rc-hero' }, h('p', { class: 'rc-big num' }, value), h('p', { class: 'rc-label' }, t(days ? 'recap.nonstop' : 'recap.outOfDay', { time })));
   enter(head, 120, 'scale(0.6)', 620, spring);
   enter(fill, 200);
@@ -409,9 +450,9 @@ function month(st: Stage): Node[] {
     return h('span', { class: top ? 'best' : '' }, h('span', { class: 'rc-column' }, bar), h('small', {}, short.format(new Date(2024, i, 1)).replace('.', '')));
   }));
   st.play('figure', 1350);
-  const name = h('p', { class: 'rc-month' }, capital(monthName(best.month)));
+  const name = h('p', { class: 'rc-month' }, h('span', {}, capital(monthName(best.month))));
   enter(name, 1100, 'scale(0.7)', 600, spring);
-  const total = h('p', { class: 'rc-value rc-total num' }, count(best.hours, duration, 1100));
+  const total = h('p', { class: 'rc-value rc-total num' }, count(best.hours, n => duration(rising(n, best.hours)), 1100));
   enter(total, 1200);
   const lines: HTMLElement[] = [];
   if (best.top) lines.push(rich('recap.monthTop', { game: st.game(best.top.gameId).title, time: duration(best.top.hours) }));

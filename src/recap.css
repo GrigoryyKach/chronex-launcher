@@ -68,6 +68,8 @@ dialog.recap::backdrop { background: var(--void); }
 .rc-scene { --u: min(1vw, 1.65vh); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: calc(var(--u) * 1.9); padding: var(--space-2) var(--space-6); overflow: clip; text-align: center; }
 .rc-scene p, .rc-scene h2, .rc-scene ol, .rc-scene ul { margin: 0; }
 .rc-eyebrow { position: relative; z-index: 1; font: 600 clamp(18px, calc(var(--u) * 2.4), 40px)/1.2 var(--font-display); color: var(--time-ink); }
+/* one line, whatever it holds; a box of its own, so a shrunk figure leaves no room of the full size above it */
+.rc-big, .rc-month { display: flex; justify-content: center; white-space: nowrap; }
 .rc-big { position: relative; font: 800 clamp(48px, calc(var(--u) * 8.5), 170px)/1 var(--font-display); color: var(--ink); }
 /* the glow behind the figure stands still: as a text-shadow it was blurred anew for every step of the count */
 .rc-hero { isolation: isolate; }
@@ -92,6 +94,7 @@ dialog.recap::backdrop { background: var(--void); }
 
 .rc-yearbox { position: relative; }
 .rc-year { display: flex; justify-content: center; font: 800 clamp(120px, calc(var(--u) * 21), 420px)/0.95 var(--font-display); }
+.rc-year b { font-weight: inherit; white-space: nowrap; }
 .rc-year span:not(.sr) { display: inline-block; background: linear-gradient(170deg, var(--ink) 20%, var(--mark-a) 60%, var(--mark-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .rc-strip { display: flex; gap: calc(var(--u) * 1.4); }
 .rc-strip .rc-cover { width: clamp(52px, calc(var(--u) * 6.5), 120px); }
@@ -144,7 +147,7 @@ dialog.recap::backdrop { background: var(--void); }
 .rc-platforms li { display: grid; grid-template-columns: clamp(22px, calc(var(--u) * 3), 56px) auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-4); row-gap: var(--space-2); }
 .rc-platform { grid-row: span 2; display: grid; place-items: center; width: calc(clamp(44px, calc(var(--u) * 5), 90px) * var(--row)); aspect-ratio: 1; border: 1px solid var(--line-hi); border-radius: var(--radius-l); background: color-mix(in srgb, var(--panel) 72%, transparent); color: var(--time-ink); }
 .rc-platform svg { width: 52%; height: 52%; }
-.rc-platforms .rc-name { font-size: calc(clamp(17px, calc(var(--u) * 2.4), 40px) * var(--row)); }
+.rc-platforms .rc-name { font-size: calc(clamp(17px, calc(var(--u) * 2.4), 40px) * var(--row)); overflow-wrap: normal; -webkit-line-clamp: 3; }
 .rc-platforms .rc-value { font-size: calc(clamp(17px, calc(var(--u) * 2.4), 40px) * var(--row)); }
 .rc-platforms .rc-bar { grid-column: 3 / -1; height: calc(clamp(9px, calc(var(--u) * 1.2), 20px) * var(--row)); margin: 0; }
 .rc-platforms .rc-bar i { border-radius: 99px; }
@@ -164,7 +167,7 @@ dialog.recap::backdrop { background: var(--void); }
 .rc-pm li.none small { color: var(--ink-2); }
 .rc-pm .ico { color: var(--w); }
 .rc-pm .ico svg { width: clamp(24px, calc(var(--u) * 3.4), 60px); height: clamp(24px, calc(var(--u) * 3.4), 60px); }
-.rc-pm .rc-name { min-height: 2.5em; overflow-wrap: break-word; font-size: clamp(13px, calc(var(--u) * 1.6), 28px); }
+.rc-pm .rc-name { min-height: 2.5em; -webkit-line-clamp: 3; overflow-wrap: break-word; font-size: clamp(13px, calc(var(--u) * 1.6), 28px); }
 .rc-pm .rc-value { font-size: clamp(12px, calc(var(--u) * 1.5), 26px); }
 
 .rc-seals { display: flex; justify-content: center; gap: calc(var(--u) * 5); padding: 0; list-style: none; }

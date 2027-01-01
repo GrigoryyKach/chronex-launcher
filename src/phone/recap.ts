@@ -13,7 +13,7 @@ import { button, select, soundButton } from '../ui/bits.ts';
 import { open } from '../ui/dialogs.ts';
 import { animate, burst, calm, fontsReady, spread } from '../ui/fx.ts';
 import { drawCard } from '../ui/recapCard.ts';
-import { plural, SCENES, type Stage } from '../ui/recapScenes.ts';
+import { fitScene, plural, SCENES, type Stage } from '../ui/recapScenes.ts';
 import { p } from './i18n.ts';
 import { phoneIcons } from './icons.ts';
 
@@ -154,6 +154,7 @@ async function show(years: RecapYear[], year: number): Promise<void> {
     const hint = scene.querySelector('.rc-hint');
     if (hint) hint.textContent = p('recapStart');
     stage.append(scene);
+    fitScene(scene);
     animate(scene, [{ opacity: 0 }, { opacity: 1 }], { duration: calm() ? 300 : 200 });
     dialog.dataset.scene = id;
 

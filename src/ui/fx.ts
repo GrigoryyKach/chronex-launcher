@@ -95,3 +95,17 @@ export function burst(host: HTMLElement, delay: number, sparks: Spark[]): void {
     ], { duration: s.life, delay: delay + s.delay, easing: 'cubic-bezier(0.15, 0.6, 0.35, 1)' });
   }
 }
+
+/** A full-window show taller than its window (a phone on its side, large text) is drawn smaller: `box` until `part` fits `host`. */
+export function shrinkTall(box: HTMLElement, part: HTMLElement, host: HTMLElement): void {
+  const cut = () => {
+    const a = part.getBoundingClientRect(), b = host.getBoundingClientRect();
+    return a.top < b.top - 1 || a.bottom > b.bottom + 1;
+  };
+  const fit = () => {
+    box.style.zoom = '';
+    for (let k = 0.95; k > 0.5 && cut(); k -= 0.05) box.style.zoom = k.toFixed(2);
+  };
+  fit(); // at once, for what measures the window right after
+  new ResizeObserver(fit).observe(host);
+}

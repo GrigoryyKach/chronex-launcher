@@ -5,7 +5,7 @@ import { lang, t, tn } from '../i18n.ts';
 import { prepare, voices } from '../sound.ts';
 import { run } from '../store.ts';
 import { button } from './bits.ts';
-import { animate, burst, calm, fontsReady, parallax, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, parallax, spread, shrinkTall } from './fx.ts';
 
 type Celebrate = NonNullable<LevelView['celebrate']>;
 
@@ -77,6 +77,8 @@ function open(c: Celebrate, sessions: number): void {
   document.body.append(dialog);
   dialog.showModal();
   dialog.focus();
+  const card = dialog.querySelector<HTMLElement>('.lv-box')!;
+  shrinkTall(card, card, dialog);
   // The same depth as the finished-game window, more gently.
   const stop = parallax(dialog, [{ el: rays, shift: 22 }, { el: glow, shift: 10 }, { el: sparks, shift: 28 }, { el: title, shift: -4, crisp: true }]);
 

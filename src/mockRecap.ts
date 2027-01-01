@@ -123,6 +123,25 @@ function bigYear(games: GameView[], now: number): SessionView[] {
   });
 }
 
+/** ?huge: the longest figures and names a screen may have to hold. */
+function huge(r: Recap): Recap {
+  const day = (m: number, d: number) => new Date(r.year, m - 1, d).getTime();
+  const long = [3016 + 29 / 60, 2999 + 59 / 60, 1234.5, 999 + 59 / 60, 100 + 1 / 60];
+  const names = ['Xbox Series X/S', 'Nintendo Switch 2', 'Nintendo Switch', 'Steam Machine', 'PlayStation Vita'];
+  return {
+    ...r, sessions: 12_345, hours: 12_345 + 59 / 60, daysPlayed: 365, games: 567, firstDone: 234, replayed: 123, platinums: 567,
+    longestSession: r.longestSession && { ...r.longestSession, hours: 9 + 53 / 60, day: day(9, 30) },
+    mostFrequent: r.mostFrequent && { ...r.mostFrequent, sessions: 1234 },
+    topGames: r.topGames.map((g, i) => ({ ...g, hours: long[i] })),
+    topPlatforms: names.map((name, i) => ({ name, games: 567 - i * 111 })),
+    platformMonths: Array.from({ length: 12 }, (_, i) => ({ name: names[i % 5], hours: long[i % 5] / 4, games: 567 })),
+    bestMonth: r.bestMonth && { ...r.bestMonth, month: 9, hours: 719 + 59 / 60, sessions: 1234, top: r.bestMonth.top && { ...r.bestMonth.top, hours: 699 + 59 / 60 } },
+    mostSessionsDay: { day: day(9, 30), sessions: 123, hours: 23 + 59 / 60 },
+    mostHoursDay: { day: day(11, 29), sessions: 111, hours: 23 + 53 / 60 },
+    clock: { hours: [3016.49, 4999.98, 2222.5, 2107], percents: [24, 41, 18, 17], top: 1 },
+  };
+}
+
 export function recapCommands(sessions: () => SessionView[], games: () => GameView[], now: () => number): Record<string, (a: any) => unknown> {
   const mode = new URLSearchParams(location.search).get('recap');
   if (mode === 'big') {
@@ -156,7 +175,11 @@ export function recapCommands(sessions: () => SessionView[], games: () => GameVi
       const r = recapOf(year, sessions(), activities(), now());
       return { year, hours: r.hours, games: r.games };
     }),
-    recap: ({ year }: { year: number }) => recapOf(year, sessions(), activities(), now()),
+    recap: ({ year }: { year: number }) => {
+      const q = new URLSearchParams(location.search), own = recapOf(year, sessions(), activities(), now());
+      const r = q.has('huge') ? huge(own) : own;
+      return q.has('hours') ? { ...r, hours: Number(q.get('hours')) } : r;
+    },
     save_recap: ({ year, png }: { year: number; png: string }) => {
       Object.assign(window, { __recapPng: png });
       return `chronex-year-${year}.png`;

@@ -116,7 +116,7 @@
 .phone .ph-grid .card { padding: 0; container-type: normal; content-visibility: auto; contain-intrinsic-size: auto 220px; }
 .phone .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.3; min-height: 2.6em; }
 .phone .card-open { display: flex; flex-direction: column; align-items: stretch; height: 100%; }
-.phone .ph-grid .card-meta { flex-wrap: nowrap; justify-content: space-between; gap: 4px; margin-top: auto; font-size: 0.65625rem; white-space: nowrap; }
+.phone .ph-grid .card-meta { justify-content: space-between; column-gap: 4px; margin-top: auto; font-size: 0.65625rem; white-space: nowrap; }
 
 /* coming releases: a month's name over its covers */
 .ph-rel-scroll .rel-block h2, .ph-rel-scroll .rel-source { max-width: 900px; margin-inline: auto; padding-inline: var(--space-3); }
@@ -239,7 +239,7 @@
 /* achievements */
 .phone .ach-page { padding: var(--space-4) var(--side) var(--space-6); max-width: 640px; }
 .phone .ach-nears { display: flex; gap: var(--space-3); margin: 0 calc(-1 * var(--side)); padding: var(--space-1) var(--side); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--side); }
-.phone .ach-near { flex: none; width: 44%; min-width: 150px; scroll-snap-align: start; }
+.phone .ach-near { flex: none; width: 44%; min-width: 180px; padding-inline: var(--space-2); scroll-snap-align: start; }
 .phone .ach-head { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
 .phone .ach-total .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 .phone .ach-total .filters .filter { justify-content: center; font-size: var(--text-s); padding: 0 var(--space-1); }
@@ -254,7 +254,7 @@
 .ph-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-height: 44px; }
 /* One width, short enough to stand beside "Формат времени" on 360px; wrapped, it keeps the right edge. */
 .ph-line > .select { margin-left: auto; }
-.ph-line select { width: 148px; }
+.ph-line select { min-width: 148px; }
 .ph-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .ph-theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2); border: 2px solid var(--line); border-radius: var(--radius-l); font-size: var(--text-xs); }
 .ph-theme > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
@@ -415,7 +415,7 @@
   .phone .roll-pick { gap: var(--space-2); padding: var(--space-3) var(--space-5); }
   .phone .roll-pick .hint { display: none; }
   .phone .roll-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .phone .roll-choice { padding-inline: var(--space-2); font-size: var(--text-s); }
+  .phone .roll-choice { padding-inline: var(--space-2); font-size: var(--text-s); display: flex; flex-wrap: wrap; align-content: center; justify-content: space-between; column-gap: var(--space-2); }
 }
 
 /* see main.ts: webviews without popover */
@@ -424,3 +424,26 @@
 
 /* Webviews before 120 know neither `mask` with `exclude`: the card's rim would cover the cover. */
 .phone .card-front::after { -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }
+
+/* Large sums, thousands of hours and a narrow phone with large text: a box grows to what it holds
+   instead of letting it run out. Short values lay out as before. */
+.phone .numbers { display: flex; flex-wrap: wrap; }
+.phone .numbers > div { flex: 1 1 40%; min-width: min-content; }
+.phone .ph-progress { grid-template-columns: repeat(2, minmax(min-content, 1fr)); }
+.phone .ph-progress .streak-chip { flex-wrap: wrap; row-gap: 0; }
+.phone .segmented:not(.two, .three) { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+.phone .segmented .seg { padding: 0 2px; }
+.phone .ach-total .filters .filter { padding-inline: 2px; }
+.phone .pf-numbers > div { padding-inline: var(--space-2); }
+.phone .segmented.three { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+.phone .act-status .seg { gap: 4px; }
+.phone .ph-figures { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+.phone .act-status .segmented { display: flex; flex-wrap: wrap; }
+.phone .act-status .seg { flex: 1 1 22%; min-width: max-content; }
+.phone .ph-figures > div:not(:first-child) { padding-inline: var(--space-2); }
+.phone .ach-total .filters { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+.ph-themes { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+.phone .pf-numbers { grid-template-columns: repeat(2, minmax(min-content, 1fr)); }
+/* a name too long for its column is hyphenated, not chopped anywhere */
+.phone .ach h3, .phone .ach-near h3 { hyphens: auto; }
+.phone .ach { column-gap: var(--space-2); padding-right: var(--space-2); }

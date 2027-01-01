@@ -54,7 +54,7 @@ export function gameScreen(g: GameView): HTMLElement {
       h('div', { class: 'ph-col' },
         h('dl', { class: 'ph-figures' },
           figure(t('game.hours'), duration(g.hours)),
-          figure(t('game.rating'), g.rating === undefined ? '—' : `${g.rating} / 10`),
+          figure(t('game.rating'), g.rating === undefined ? '—' : `${g.rating}\u00a0/\u00a010`),
           figure(t('game.perHour'), price || '—')),
         h('section', { class: 'status', 'aria-label': t('game.status') }, ...statusChoice(g)),
         statCards(g), lastNote(g),

@@ -5,7 +5,7 @@ import { finishStats, type FinishStats } from '../finish.ts';
 import { date, duration, lang, t, tn } from '../i18n.ts';
 import { prepare, voices } from '../sound.ts';
 import { blankCover, button } from './bits.ts';
-import { animate, burst, calm, fontsReady, loadCover, parallax, spread } from './fx.ts';
+import { animate, burst, calm, fontsReady, loadCover, parallax, spread, shrinkTall } from './fx.ts';
 
 const BURST = 1500; // the line has closed round the cover; the words and numbers are timed from here
 const out = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
@@ -82,7 +82,7 @@ export async function openCeremony(game: GameView, sessions: SessionView[], time
   const eyebrow = h('p', { class: 'fin-eyebrow' }, t('finish.title'));
   const title = h('h2', { class: `fin-title ${game.title.length > 34 ? 'long' : ''}`, title: game.title }, game.title);
   const day = h('p', { class: 'fin-date' }, when);
-  const values = stats.map(s => h('dd', { class: 'num' }, s.text(1)));
+  const values = stats.map(s => h('dd', { class: 'num', 'data-final': s.text(1) }, s.text(1)));
   const tiles = stats.map((s, i) => h('div', { class: `fin-stat fs-${s.key}` }, h('dt', {}, s.label), values[i]));
   const ok = button('finish-ok', t('levelup.continue'), () => dialog.close(), { cls: 'primary big' });
   const info = h('div', { class: 'fin-info' }, eyebrow, title, day, stats.length > 0 && h('dl', { class: 'fin-stats' }, ...tiles), ok);
@@ -99,6 +99,8 @@ export async function openCeremony(game: GameView, sessions: SessionView[], time
   document.body.append(dialog);
   dialog.showModal();
   dialog.focus();
+  const stage = dialog.querySelector<HTMLElement>('.fin-stage')!;
+  shrinkTall(stage, info, dialog);
 
   const stop = parallax(dialog, [
     { el: bg, shift: -26 }, { el: rays, shift: 34 }, { el: dust, shift: 62 }, { el: sparks, shift: 46 },
@@ -127,7 +129,7 @@ export async function openCeremony(game: GameView, sessions: SessionView[], time
   animate(veil, [{ opacity: 1 }, { opacity: 0.75, offset: 0.3 }, { opacity: 0 }], { duration: 1400, delay: 200 });
   // It has the whole window to itself until the light comes, then makes room for the words.
   const box = hero.getBoundingClientRect();
-  const middle = `${Math.round(innerWidth / 2 - box.x - box.width / 2)}px`;
+  const middle = `${Math.round((innerWidth / 2 - box.x - box.width / 2) / Number(stage.style.zoom || 1))}px`;
   animate(hero, [{ translate: middle }, { translate: '0px' }], { duration: 850, delay: BURST + 20, easing: 'cubic-bezier(0.65, 0, 0.2, 1)' });
   // A line is drawn round it; when it closes, the light comes.
   animate(line.querySelector('rect')!, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 800, delay: BURST - 800, easing: 'cubic-bezier(0.55, 0, 0.3, 1)' });

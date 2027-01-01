@@ -11,7 +11,7 @@ import { button, select, soundButton } from './bits.ts';
 import { open } from './dialogs.ts';
 import { animate, calm, fontsReady, parallax } from './fx.ts';
 import { drawCard } from './recapCard.ts';
-import { plural, SCENES, type Stage } from './recapScenes.ts';
+import { fitScene, plural, SCENES, type Stage } from './recapScenes.ts';
 
 const SOUNDS: Sound[] = ['recap', 'turn', 'figure', 'rank', 'wrap'];
 /** Where the focus goes back to: the control of the ribbon that opened the show. */
@@ -116,6 +116,7 @@ async function show(years: RecapYear[], year: number): Promise<void> {
       leave.finished.then(() => old.remove(), () => {});
     }
     stage.append(scene);
+    fitScene(scene);
     animate(scene, [{ opacity: 0 }, { opacity: 1 }], { duration: calm() ? 300 : 200 });
     dialog.dataset.scene = id;
 

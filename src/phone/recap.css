@@ -11,6 +11,8 @@
 .ph-rc-gap { flex: 1; }
 .phone .ph-recap .rc-top .btn { border-color: transparent; }
 .ph-recap .rc-stage { cursor: default; }
+/* the units give their room to the digits */
+.ph-recap .rc-big .rc-unit { font-size: 0.5em; }
 .ph-rc-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ph-rc-keys:focus-within { position: relative; width: auto; height: auto; clip-path: none; display: flex; justify-content: space-between; padding: var(--space-2); }
 .ph-recap .rc-scene { padding: var(--space-2) var(--space-5) var(--space-4); }
@@ -76,7 +78,7 @@
 
   .ph-recap .rc-platforms { --row: 1; width: 100%; gap: calc(var(--u) * 8); }
   .ph-recap .rc-platforms.few { --row: 1.2; }
-  .ph-recap .rc-platforms li { column-gap: var(--space-3); }
+  .ph-recap .rc-platforms li { column-gap: var(--space-2); }
   .ph-recap .rc-platform { width: calc(var(--u) * 14 * var(--row)); }
   .ph-recap .rc-platforms .rc-name { font-size: calc(var(--u) * 4.6 * var(--row)); }
   .ph-recap .rc-platforms .rc-value { font-size: calc(var(--u) * 4 * var(--row)); }

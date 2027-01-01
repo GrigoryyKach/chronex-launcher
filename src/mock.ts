@@ -13,6 +13,7 @@
 //      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
 //      Pictures: ?covers=mix (some games have none, some have one that does not open).
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
+//      Widths: ?huge (years of heavy play, long names), &hours=591.1666 (the recap's total).
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
 import type { Theme } from './achievements.ts';
 import { TABLE } from './mockAchievements.ts';
@@ -108,6 +109,22 @@ if (params.has('sess')) history = history.sort(newest).slice(0, Number(params.ge
 for (let i = history.length; i < Number(params.get('sess') ?? 0); i++) {
   const startedAt = at(2 + Math.floor(i / 3), 9 + (i % 3) * 4, 10), endedAt = startedAt + (20 + (i % 7) * 15) * 60_000;
   history.push({ id: `x${i}`, gameId: games[i % games.length].id, hours: (endedAt - startedAt) / 3_600_000, day: midnight(endedAt), startedAt, endedAt, pending: false });
+}
+// ?huge: for the widths. The first game 3016 h 29 min, all 11 456 h, in sessions of 9 h 53 min within this year.
+if (params.has('huge')) {
+  games[0].title = 'The Extraordinarily Long Chronicle of the Lighthouse Keeper Who Forgot the Sea: Definitive Edition';
+  Object.assign(games[0], { platforms: ['Xbox Series X/S', 'Nintendo Switch 2', 'Steam Deck'], price: 123_456 });
+  let n = 0;
+  const spent = (keep: (id: string) => boolean) => sessions.filter(s => keep(s.gameId)).reduce((a, s) => a + s.hours, 0);
+  const fill = (gameId: string, hours: number) => {
+    for (let left = Math.round((hours - spent(id => id === gameId)) * 60); left > 0; left -= 593, n++) add(gameId, 1 + n % 360, 1 + n % 9, 7, Math.min(593, left), { id: `huge${n}` });
+  };
+  fill('g1', 3016 + 29 / 60);
+  fill('g2', 2999);
+  fill('g3', 2500);
+  fill('g5', 1800);
+  fill('g8', 11456 - spent(id => id !== 'g8'));
+  history = sessions.filter(s => games.some(g => g.id === s.gameId));
 }
 function recount(): void {
   for (const g of games) {
