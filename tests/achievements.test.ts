@@ -5,8 +5,8 @@ import { TABLE } from '../src/mockAchievements.ts';
 
 const ids = Object.values(CATEGORIES).flat().flatMap(theme => TABLE[theme].map((step, i) => ({ id: `${theme}:${i + 1}`, need: parseInt(step) })));
 
-test('128 achievements, each with a name in three languages, a condition and an icon', () => {
-  assert.equal(ids.length, 128);
+test('136 achievements, each with a name in three languages, a condition and an icon', () => {
+  assert.equal(ids.length, 136);
   for (const theme of Object.keys(TABLE) as (keyof typeof TABLE)[]) assert.equal(NAMES[theme].length, TABLE[theme].length, theme);
   for (const { id, need } of ids) {
     assert.ok(ICONS[themeOf(id)], id);
@@ -30,6 +30,8 @@ test('numbers take their grammatical form', () => {
   assert.equal(conditionOf('comeback:2', 5, 'ru', 'USD'), 'Вернитесь к 5 играм после перерыва от 180 дней');
   assert.equal(conditionOf('newYear:2', 3, 'ru', 'USD'), 'Встретьте 3 Новых года с игрой: сессия 31 декабря или 1 января');
   assert.equal(conditionOf('weekender:3', 52, 'uk', 'USD'), 'Грайте в обидва вихідні дні: 52 вікенди');
+  assert.equal(conditionOf('perfectMonth:2', 2, 'ru', 'USD'), 'Проведите 2 календарных месяца, играя каждый день, без заморозки (не обязательно подряд)');
+  assert.equal(conditionOf('perfectMonth:8', 24, 'uk', 'USD'), "Проведіть 24 календарні місяці, граючи щодня, без заморозки (не обов'язково поспіль)");
 });
 
 test('money carries the currency of the site; a value is never rounded up to the threshold', () => {

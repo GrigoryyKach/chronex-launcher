@@ -27,7 +27,7 @@ export const ui = {
   graphMonth: 0, // the month the graph shows by days, 0 = the whole period
   cursor: 0, // the day of the map or point of the graph that holds the tab stop
   day: 0, // the chosen day, 0 = none
-  topAll: false,
+  topAll: true,
   tab: 'general', // the settings tab
   service: '', // the page of "Integrations"; '' is the first one
   find: '', // the settings search

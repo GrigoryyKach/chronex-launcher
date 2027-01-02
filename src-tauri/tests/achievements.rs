@@ -43,17 +43,17 @@ fn value(library: &Value, theme: &str, now: i64) -> f64 {
 }
 
 #[test]
-fn there_are_128_and_each_step_is_higher_and_no_less_rare() {
-    let all = ach::list(&Book::default(), &[0.0; 24]);
-    assert_eq!(all.len(), 128);
-    assert_eq!(all.iter().map(|a| &a.id).collect::<HashSet<_>>().len(), 128);
-    assert_eq!((all[0].id.as_str(), all[127].id.as_str()), ("collector:1", "newYear:3"));
+fn there_are_136_and_each_step_is_higher_and_no_less_rare() {
+    let all = ach::list(&Book::default(), &[0.0; 25]);
+    assert_eq!(all.len(), 136);
+    assert_eq!(all.iter().map(|a| &a.id).collect::<HashSet<_>>().len(), 136);
+    assert_eq!((all[0].id.as_str(), all[135].id.as_str()), ("collector:1", "perfectMonth:8"));
     for (theme, steps) in THEMES {
         assert!(steps.windows(2).all(|s| s[1].0 > s[0].0 && s[1].1 >= s[0].1), "{theme}");
     }
     let of = |rarity| all.iter().filter(|a| a.rarity == rarity).count();
     let counts = [Rarity::Common, Rarity::Uncommon, Rarity::Rare, Rarity::Epic, Rarity::Legendary].map(of);
-    assert_eq!(counts.iter().sum::<usize>(), 128);
+    assert_eq!(counts.iter().sum::<usize>(), 136);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn a_step_is_earned_at_its_threshold_and_not_below() {
         for (step, (need, _)) in steps.iter().enumerate() {
             let id = format!("{theme}:{}", step + 1);
             let earned = |v: f64| {
-                let mut values = [0.0; 24];
+                let mut values = [0.0; 25];
                 values[i] = v;
                 let mut book = Book::default();
                 ach::update(&mut book, &values, 1);
@@ -126,6 +126,7 @@ fn each_theme_counts_what_the_site_counts() {
         ("masterpiece", 0.0),
         ("weekender", 0.0),
         ("newYear", 0.0),
+        ("perfectMonth", 0.0),
     ];
     for (theme, want) in expected {
         assert_eq!(value(&library, theme, now), want, "{theme}");
@@ -230,11 +231,11 @@ fn a_new_year_is_counted_once_for_its_two_days() {
 #[test]
 fn a_book_of_the_sixteen_themes_keeps_its_dates() {
     let mut book: Book = serde_json::from_str(r#"{"earned":{"bigSpender:6":5,"speedrunner:5":6},"fresh":[]}"#).unwrap();
-    let mut values = [1_000_000.0; 24];
+    let mut values = [1_000_000.0; 25];
     assert!(ach::update(&mut book, &values, 9));
     assert_eq!((book.earned["bigSpender:6"], book.earned["speedrunner:5"], book.earned["newYear:3"]), (5, 6, 9));
-    assert_eq!(book.earned.len(), 128);
-    values = [0.0; 24];
+    assert_eq!(book.earned.len(), 136);
+    values = [0.0; 25];
     assert!(ach::list(&book, &values).iter().all(|a| a.earned));
 }
 
@@ -248,10 +249,60 @@ fn a_streak_spends_a_freeze() {
     assert_eq!((value(&library, "dailyGrind", now), value(&library, "iceBreaker", now)), (9.0, 1.0));
 }
 
+/// An hour at noon on each of the days, the months counted at `now`.
+fn months(days: impl IntoIterator<Item = (u32, u32)>, year: i32, now: i64) -> f64 {
+    let sessions = days.into_iter().enumerate().map(|(i, (m, d))| session(i, 0, on(year, m, d, 12, 0), 1.0)).collect();
+    value(&file(vec![], vec![], sessions), "perfectMonth", now)
+}
+
+fn whole(month: u32, days: u32) -> impl Iterator<Item = (u32, u32)> {
+    (1..=days).map(move |d| (month, d))
+}
+
+#[test]
+fn a_perfect_month_has_every_day_of_it_played() {
+    let july = on(2026, 7, 1, 12, 0);
+    assert_eq!(months(whole(6, 30), 2026, july), 1.0);
+    assert_eq!(months(whole(7, 31), 2026, on(2026, 8, 1, 12, 0)), 1.0);
+    assert_eq!(months(whole(7, 30), 2026, on(2026, 8, 1, 12, 0)), 0.0);
+    // Begun on the 2nd it is not whole.
+    assert_eq!(months(whole(6, 30).skip(1), 2026, july), 0.0);
+    // The 20th is covered by a freeze, earned by the days before it.
+    assert_eq!(months(whole(6, 30).filter(|d| d.1 != 20), 2026, july), 0.0);
+    // The 3rd is missed: no freeze is earned yet.
+    assert_eq!(months(whole(6, 30).filter(|d| d.1 != 3), 2026, july), 0.0);
+}
+
+#[test]
+fn the_current_month_counts_once_its_last_day_is_played() {
+    assert_eq!(months(whole(6, 29), 2026, on(2026, 6, 29, 20, 0)), 0.0);
+    assert_eq!(months(whole(6, 29), 2026, on(2026, 6, 30, 20, 0)), 0.0);
+    assert_eq!(months(whole(6, 30), 2026, on(2026, 6, 30, 20, 0)), 1.0);
+}
+
+#[test]
+fn february_is_as_long_as_the_calendar_says() {
+    let march = |year| on(year, 3, 1, 12, 0);
+    assert_eq!(months(whole(2, 28), 2026, march(2026)), 1.0);
+    assert_eq!(months(whole(2, 28), 2028, march(2028)), 0.0);
+    assert_eq!(months(whole(2, 29), 2028, march(2028)), 1.0);
+}
+
+#[test]
+fn perfect_months_need_not_follow_each_other() {
+    assert_eq!(months(whole(1, 31).chain(whole(3, 31)), 2026, on(2026, 4, 1, 12, 0)), 2.0);
+}
+
+#[test]
+fn a_day_of_29_minutes_spoils_the_month() {
+    let sessions = (1..=30).map(|d| session(d as usize, 0, at(d, 12, 0), if d == 3 { 29.0 / 60.0 } else { 0.5 })).collect();
+    assert_eq!(value(&file(vec![], vec![], sessions), "perfectMonth", on(2026, 7, 1, 12, 0)), 0.0);
+}
+
 #[test]
 fn every_earned_one_is_dated_when_counted_and_keeps_its_date() {
     let mut book = Book::default();
-    let mut values = [0.0; 24];
+    let mut values = [0.0; 25];
     assert!(!ach::update(&mut book, &values, 1));
     // A whole library at once, as at an import or the first count.
     for (i, v) in values.iter_mut().enumerate().take(6) {
@@ -334,7 +385,7 @@ fn a_large_library_is_counted_quickly() {
     let mut book = Book::default();
     for _ in 0..10 {
         ach::update(&mut book, &ach::values(&library, now), now);
-        assert_eq!(ach::list(&book, &ach::values(&library, now)).len(), 128);
+        assert_eq!(ach::list(&book, &ach::values(&library, now)).len(), 136);
     }
     println!("600 games, 3000 sessions: {:?} per count", started.elapsed() / 20);
 }

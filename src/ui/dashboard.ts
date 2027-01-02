@@ -93,7 +93,7 @@ export function mostPlayed(data: Dashboard): HTMLElement {
   const choice = (all: boolean) => h('button', {
     type: 'button', class: 'filter', 'data-k': all ? 'top-all' : 'top-year', 'aria-pressed': String(ui.topAll === all), onclick: () => go({ topAll: all }),
   }, t(all ? 'top.all' : 'top.year'));
-  return block('top', t('top.title'), h('div', { class: 'choice', role: 'group', 'aria-label': t('top.title') }, choice(false), choice(true)),
+  return block('top', t('top.title'), h('div', { class: 'choice', role: 'group', 'aria-label': t('top.title') }, choice(true), choice(false)),
     list.length
       ? h('ul', { class: 'rows' }, ...list.map(x => { const g = gameOf(x.gameId); return g ? gameRow(`top-${g.id}`, g, '', duration(x.hours), () => openGame(g.id), gameMenu(g), x.hours / max) : null; }))
       : h('p', { class: 'hint' }, t('top.empty')));

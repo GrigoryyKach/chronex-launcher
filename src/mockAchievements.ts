@@ -27,4 +27,5 @@ export const TABLE: Record<Theme, string[]> = {
   masterpiece: ['1C', '5U', '10R', '25E'],
   weekender: ['5C', '25U', '52R', '104E'],
   newYear: ['1C', '3R', '5E'],
+  perfectMonth: ['1U', '2U', '3R', '6R', '9E', '12E', '18L', '24L'],
 };

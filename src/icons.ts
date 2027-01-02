@@ -65,6 +65,7 @@ import heartHandshake from 'lucide-static/icons/heart-handshake.svg?raw';
 import undo from 'lucide-static/icons/undo-2.svg?raw';
 import crown from 'lucide-static/icons/crown.svg?raw';
 import calendarDays from 'lucide-static/icons/calendar-days.svg?raw';
+import calendarCheck from 'lucide-static/icons/calendar-check.svg?raw';
 import partyPopper from 'lucide-static/icons/party-popper.svg?raw';
 import palette from 'lucide-static/icons/palette.svg?raw';
 import calendar from 'lucide-static/icons/calendar.svg?raw';
@@ -89,7 +90,7 @@ import goggles from 'lucide-static/icons/rectangle-goggles.svg?raw';
 export const icons = {
   userRound, circleUserRound,
   sparkles, sunrise, sun, sunset, monitor, gamepad, smartphone, goggles,
-  bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, notebook, coffee, utensils, heartHandshake, undo, crown, calendarDays, partyPopper, palette, info, note, notePlus, calendar, plug, download, ban, key,
+  bookOpen, layers, wallet, clock4, listChecks, moon, circleCheck, medal, zap, hourglass, star, repeat, target, flame, snowflake, notebook, coffee, utensils, heartHandshake, undo, crown, calendarDays, calendarCheck, partyPopper, palette, info, note, notePlus, calendar, plug, download, ban, key,
   play, square, maximize: square, minimize, close, search, settings, back, pencil, image, chevron, chevronLeft, chevronRight, trash, descending, ascending, more, cut, copy, paste, selectAll, open, check, dices, volume, muted, cloud, cloudCheck, cloudOff, cloudAlert,
   drive, refresh, plus, file, folder, upload, timer, trophy, alert, external, login, logout, heart, clock, rocket,
 };

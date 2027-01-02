@@ -5,7 +5,7 @@ export const CATEGORIES = {
   library: ['collector', 'platformAgnostic', 'bigSpender'],
   time: ['marathoner', 'timeIsRelative', 'regular', 'nightOwl', 'storyteller', 'earlyBird', 'buffet'],
   progress: ['finisher', 'platinumHunter', 'speedrunner', 'patience', 'critic', 'replayValue', 'focusMode', 'soulmate', 'comeback', 'masterpiece'],
-  consistency: ['dailyGrind', 'iceBreaker', 'weekender', 'newYear'],
+  consistency: ['dailyGrind', 'iceBreaker', 'perfectMonth', 'weekender', 'newYear'],
 } as const;
 export type Category = keyof typeof CATEGORIES;
 export type Theme = (typeof CATEGORIES)[Category][number];
@@ -17,7 +17,7 @@ export const ICONS = {
   finisher: 'circleCheck', platinumHunter: 'medal', speedrunner: 'zap', patience: 'hourglass', critic: 'star', replayValue: 'repeat', focusMode: 'target',
   dailyGrind: 'flame', iceBreaker: 'snowflake',
   storyteller: 'notebook', earlyBird: 'coffee', buffet: 'utensils', soulmate: 'heartHandshake', comeback: 'undo', masterpiece: 'crown',
-  weekender: 'calendarDays', newYear: 'partyPopper',
+  weekender: 'calendarDays', newYear: 'partyPopper', perfectMonth: 'calendarCheck',
 } as const satisfies Record<Theme, string>;
 
 /** [en, ru, uk] for each step of a theme. */
@@ -198,6 +198,16 @@ export const NAMES: Record<Theme, [string, string, string][]> = {
     ['Fireworks Can Wait', 'Салют подождёт', 'Салют зачекає'],
     ['A Family Tradition', 'Уже традиция', 'Уже традиція'],
   ],
+  perfectMonth: [
+    ['A Month Without Ice', 'Месяц без льда', 'Місяць без льоду'],
+    ['Not a Fluke', 'Не случайность', 'Не випадковість'],
+    ['Quarterly Report', 'Квартальный отчёт', 'Квартальний звіт'],
+    ['Half a Year, No Gaps', 'Полгода без пробелов', 'Пів року без пропусків'],
+    ['Iron Schedule', 'Железный график', 'Залізний графік'],
+    ['Twelve out of Twelve', 'Двенадцать из двенадцати', 'Дванадцять із дванадцяти'],
+    ['Master of the Calendar', 'Хозяин календаря', 'Господар календаря'],
+    ['Eternal Summer', 'Вечное лето', 'Вічне літо'],
+  ],
 };
 
 const column = { en: 0, ru: 1, uk: 2 } as const;
@@ -245,6 +255,11 @@ export function conditionOf(id: string, need: number, lang: Lang, currency: stri
     masterpiece: () => [`Rate ${en('game')} 10 out of 10`, `Оцените ${of('игру', 'игры', 'игр')} на 10 из 10`, `Оцініть ${of('гру', 'гри', 'ігор')} на 10 з 10`],
     weekender: () => [`Play on both days of ${en('weekend')}`, `Играйте в оба выходных дня: ${of('уик-энд', 'уик-энда', 'уик-эндов')}`, `Грайте в обидва вихідні дні: ${of('вікенд', 'вікенди', 'вікендів')}`],
     newYear: () => [`Play on 31 December or 1 January to see in ${en('New Year')}`, `Встретьте ${of('Новый год', 'Новых года', 'Новых годов')} с игрой: сессия 31 декабря или 1 января`, `Зустріньте ${of('Новий рік', 'Нові роки', 'Нових років')} з грою: сесія 31 грудня або 1 січня`],
+    perfectMonth: () => need === 1
+      ? ['Play every day of a calendar month without using a freeze day', 'Играйте каждый день целый календарный месяц без заморозки', 'Грайте щодня цілий календарний місяць без заморозки']
+      : [`Play every day of ${n} calendar months without using a freeze day (they need not be in a row)`,
+        `Проведите ${of('календарный месяц', 'календарных месяца', 'календарных месяцев')}, играя каждый день, без заморозки (не обязательно подряд)`,
+        `Проведіть ${of('календарний місяць', 'календарні місяці', 'календарних місяців')}, граючи щодня, без заморозки (не обов'язково поспіль)`],
   };
   return texts[themeOf(id)]()[column[lang]];
 }

@@ -1,10 +1,10 @@
-//! Achievements: the sixteen themes of the site (`lib/achievements/metrics.ts`) and eight of the launcher's own,
+//! Achievements: the sixteen themes of the site (`lib/achievements/metrics.ts`) and nine of the launcher's own,
 //! each step its own trophy.
 //! What was earned stays earned and is kept on this computer only, in `achievements.json`.
 
 use crate::library::{self as lib, local};
 use crate::stats;
-use chrono::{Datelike, NaiveDate, Timelike, Weekday};
+use chrono::{Datelike, Days, Months, NaiveDate, Timelike, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -26,7 +26,7 @@ pub enum Rarity {
 use Rarity::{Common as C, Epic as E, Legendary as L, Rare as R, Uncommon as U};
 
 /// Themes and their steps, in the order of the tab; `values` counts in the same order.
-pub const THEMES: [(&str, &[(u32, Rarity)]); 24] = [
+pub const THEMES: [(&str, &[(u32, Rarity)]); 25] = [
     ("collector", &[(50, C), (100, U), (250, R), (500, E), (1000, L)]),
     ("platformAgnostic", &[(3, C), (5, R), (10, E)]),
     ("bigSpender", &[(100, C), (500, C), (1000, U), (5000, R), (10000, R), (25000, E), (50000, E), (100000, L), (200000, L)]),
@@ -51,6 +51,7 @@ pub const THEMES: [(&str, &[(u32, Rarity)]); 24] = [
     ("masterpiece", &[(1, C), (5, U), (10, R), (25, E)]),
     ("weekender", &[(5, C), (25, U), (52, R), (104, E)]),
     ("newYear", &[(1, C), (3, R), (5, E)]),
+    ("perfectMonth", &[(1, U), (2, U), (3, R), (6, R), (9, E), (12, E), (18, L), (24, L)]),
 ];
 
 /// What the themes of the launcher's own count, from the sessions in local time. A session is played on
@@ -112,6 +113,16 @@ fn own(sessions: &[Value]) -> Own {
     }
 }
 
+/// Calendar months, in any order, with every day of them played: none frozen, missed or still to come.
+fn perfect_months(days: &[stats::StreakDay]) -> usize {
+    let mut months: HashMap<NaiveDate, u32> = HashMap::new();
+    for d in days.iter().filter(|d| d.state == "active") {
+        let day = local(d.day).date_naive();
+        *months.entry(day - Days::new(day.day0().into())).or_default() += 1;
+    }
+    months.iter().filter(|(first, played)| (**first + Months::new(1) - **first).num_days() == i64::from(**played)).count()
+}
+
 /// The runs of each finished game: its DONE records.
 pub fn runs(library: &Value) -> HashMap<&str, u32> {
     let mut done = HashMap::new();
@@ -122,7 +133,7 @@ pub fn runs(library: &Value) -> HashMap<&str, u32> {
 }
 
 /// The value of every theme for a library.
-pub fn values(library: &Value, now: i64) -> [f64; 24] {
+pub fn values(library: &Value, now: i64) -> [f64; 25] {
     let games = lib::list(library, "games");
     let acts = lib::list(library, "activities");
     let sessions = lib::list(library, "sessions");
@@ -184,6 +195,7 @@ pub fn values(library: &Value, now: i64) -> [f64; 24] {
         count(&|g| lib::num_of(g, "personalRating").is_some_and(|r| r >= 10.0)),
         own.weekends,
         own.new_years,
+        perfect_months(&streak.days) as f64,
     ]
 }
 
@@ -196,7 +208,7 @@ pub struct Book {
 }
 
 /// Adds what `values` has earned, dated `now`. True when the book grew and has to be written.
-pub fn update(book: &mut Book, values: &[f64; 24], now: i64) -> bool {
+pub fn update(book: &mut Book, values: &[f64; 25], now: i64) -> bool {
     let before = book.fresh.len();
     for ((theme, steps), value) in THEMES.iter().zip(values) {
         let reached = steps.iter().take_while(|(need, _)| *value >= f64::from(*need)).count();
@@ -224,8 +236,8 @@ pub struct Achievement {
 }
 
 /// All of them, in the order of the table.
-pub fn list(book: &Book, values: &[f64; 24]) -> Vec<Achievement> {
-    let mut all = Vec::with_capacity(128);
+pub fn list(book: &Book, values: &[f64; 25]) -> Vec<Achievement> {
+    let mut all = Vec::with_capacity(136);
     for ((theme, steps), value) in THEMES.iter().zip(values) {
         for (step, (need, rarity)) in steps.iter().enumerate() {
             let id = format!("{theme}:{}", step + 1);
