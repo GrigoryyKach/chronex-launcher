@@ -12,6 +12,7 @@
 //! - `portable` - a copy no setup made replaces its own program;
 //! - `upcoming` - the coming releases, a file collected once a day and kept beside the data;
 //! - `folder`, `launch`, `procs`, `watch` - starting a game and noticing that it closed;
+//! - `discord` - the game and the streak in the Discord status (the computer only, off by default);
 //! - `shell`   - commands, window and tray;
 //! - `phone`, `phone_auth`, `update_android` - what Android has instead: the bridge to the Kotlin plugin
 //!   (sign-in, files, the timer's notification), Google sign-in and the check for a new release.
@@ -23,6 +24,8 @@ pub mod auth;
 pub mod autostart;
 pub mod beat;
 pub mod data;
+#[cfg(desktop)]
+pub mod discord;
 pub mod engine;
 pub mod folder;
 pub mod igdb;

@@ -65,6 +65,7 @@ export interface Settings {
   autostart: boolean; // start with the system, in the tray; says what the system really has
   autoBackup: boolean; // send changes to Drive by itself; off: only "Sync now" sends
   scanFolders: string[]; // where games are looked for; changed by its own commands only
+  discord: boolean; // show the game and the streak in the Discord status; computer only
 }
 export interface Scan { found: Found[]; bound: number; missing: string[] } // bound: found files already bound, not listed
 export interface Found {
@@ -110,6 +111,7 @@ export interface AppState {
   /** Set on the first run after an update: the version before it. Given once. */
   updatedFrom?: string;
   beat: BeatState;
+  discord?: 'off' | 'waiting' | 'on'; // absent: no such feature (the phone, a build without the id)
   askNote?: AskNote; // a session just written whose note is to be asked for
   level: LevelView;
   achievements: { earned: number; total: number; fresh: Achievement[] };

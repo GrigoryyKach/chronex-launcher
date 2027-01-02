@@ -222,7 +222,7 @@ export function home(lang, android = ANDROID) {
 <section class="sec" id="more">
   <div class="wrap">
     <h2>${t.extras.title}</h2>
-    <dl class="list">${t.extras.list.map(([k, v], i) => `<div>${icon(['cloud-download', 'hourglass', 'notebook-pen', 'flame', 'app-window', 'refresh-cw', 'languages'][i])}<dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <dl class="list">${t.extras.list.map(([k, v], i) => `<div>${icon(['cloud-download', 'hourglass', 'message-circle', 'notebook-pen', 'flame', 'app-window', 'refresh-cw', 'languages'][i])}<dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
   </div>
 </section>
 

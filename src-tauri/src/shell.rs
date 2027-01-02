@@ -8,6 +8,8 @@ use crate::auth::Auth;
 use crate::auth::{Account, Endpoints, TokenError};
 #[cfg(desktop)]
 use crate::autostart;
+#[cfg(desktop)]
+use crate::discord::{self, Discord, Link};
 #[cfg(mobile)]
 use crate::phone;
 #[cfg(mobile)]
@@ -119,6 +121,9 @@ pub(crate) struct App {
     #[cfg(desktop)]
     /// Menu of the tray as it is built now, and its "running game" line.
     tray: Mutex<(String, Option<MenuItem<tauri::Wry>>)>,
+    /// None: this build has no application id.
+    #[cfg(desktop)]
+    discord: Option<Discord>,
 }
 
 #[derive(Serialize)]
@@ -185,6 +190,9 @@ struct StateView {
     sync: SyncView,
     settings: Settings,
     beat: BeatView,
+    /// `off`, `waiting` or `on`; absent: no such feature (the phone, a build without the id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    discord: Option<&'static str>,
     #[serde(rename = "askNote", skip_serializing_if = "Option::is_none")]
     ask_note: Option<AskNote>,
     update: Option<UpdateView>,
@@ -202,6 +210,40 @@ struct ProfileView {
     ask: bool,
 }
 
+#[cfg(desktop)]
+/// Tells Discord's task what should be on the card now; it sends only what changed.
+fn presence(app: &App, engine: &Engine, merged: &serde_json::Value, streak: u32, window: bool) {
+    use crate::library as lib;
+    let Some(discord) = &app.discord else { return };
+    let playing = engine.watcher.timer.as_ref().map(|timer| {
+        // The game as the library has it now; the timer's own copy if it is gone from there.
+        let game = lib::list(merged, "games").iter().find(|g| lib::str_of(g, "id") == timer.game_id).unwrap_or(&timer.game);
+        discord::Playing {
+            title: lib::str_of(game, "title"),
+            cover: lib::str_of(game, "coverUrl"),
+            hours: lib::num_of(game, "totalPlaytimeDecimal").unwrap_or(0.0),
+            started_at_ms: timer.started_at,
+        }
+    });
+    discord.set(discord::want(&discord::Now {
+        enabled: engine.settings.discord,
+        window,
+        language: &engine.settings.language,
+        hm: lib::setting(merged, "timeFormat") == "hm",
+        streak,
+        playing,
+    }));
+}
+
+#[cfg(desktop)]
+fn discord_state(app: &App, engine: &Engine) -> Option<&'static str> {
+    app.discord.as_ref().map(|d| match d.link() {
+        _ if !engine.settings.discord => "off",
+        Link::On => "on",
+        _ => "waiting",
+    })
+}
+
 fn state_view(handle: &AppHandle) -> StateView {
     let app = handle.state::<App>();
     let update = update::view(handle); // before the engine is locked
@@ -216,7 +258,13 @@ fn state_view(handle: &AppHandle) -> StateView {
         Some(_) if status.syncing => "syncing",
         Some(_) => status.last.unwrap_or("idle"),
     };
+    #[cfg(desktop)]
+    presence(&app, &engine, &merged, streak.current, true);
     StateView {
+        #[cfg(desktop)]
+        discord: discord_state(&app, &engine),
+        #[cfg(mobile)]
+        discord: None,
         update,
         updated_from: None,
         version: env!("CARGO_PKG_VERSION"),
@@ -275,6 +323,10 @@ pub(crate) fn refresh(handle: &AppHandle) {
         let mut engine = app.engine.lock().unwrap();
         let merged = engine.merged();
         engine.achievements(&merged);
+        #[cfg(desktop)]
+        if app.discord.is_some() {
+            presence(&app, &engine, &merged, engine.streak(&merged).current, false);
+        }
     }
     #[cfg(desktop)]
     update_tray(handle);
@@ -564,6 +616,9 @@ pub(crate) fn before_exit(handle: &AppHandle) {
     }
     // A running timer is in watch.json and goes on at the next start.
     handle.state::<App>().engine.lock().unwrap().watcher.save();
+    if let Some(discord) = &handle.state::<App>().discord {
+        discord.close(Duration::from_millis(500));
+    }
 }
 
 #[cfg(desktop)]
@@ -1657,6 +1712,11 @@ pub fn run() {
     let builder = builder.on_window_event(|window, event| {
         let handle = window.app_handle();
         match event {
+            // Only the tray may be left: looked at after the window is really gone.
+            WindowEvent::Destroyed => {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn(async move { refresh(&handle) });
+            }
             WindowEvent::CloseRequested { api, .. } => {
                 if let Some(w) = handle.get_webview_window("main") {
                     save_bounds(&w);
@@ -1785,6 +1845,12 @@ pub fn run() {
                 crate::nimvoro::adopt_language(&mut engine, &data::data_dir(), &marker);
             }
             let notices = engine.resume();
+            #[cfg(desktop)]
+            let discord = discord::system_target().map(|target| {
+                let (discord, task) = discord::client(target, Default::default());
+                tauri::async_runtime::spawn(task);
+                discord
+            });
             tauri_app.manage(App {
                 engine: Mutex::new(engine),
                 auth,
@@ -1813,6 +1879,8 @@ pub fn run() {
                 queued: Mutex::new(notices),
                 #[cfg(desktop)]
                 tray: Default::default(),
+                #[cfg(desktop)]
+                discord,
             });
             let handle = tauri_app.handle().clone();
             #[cfg(mobile)]
@@ -1843,6 +1911,19 @@ pub fn run() {
                     let _ = run_sync(&handle, false, false).await;
                 }
             });
+            // The page shows whether Discord is there. Only the page: `refresh` would ask to show again
+            // what leaving has just cleared.
+            #[cfg(desktop)]
+            if let Some(mut links) = handle.state::<App>().discord.as_ref().map(Discord::links) {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    while links.changed().await.is_ok() {
+                        if handle.get_webview_window("main").is_some() && *links.borrow_and_update() != Link::Off {
+                            let _ = handle.emit("state", &state_view(&handle));
+                        }
+                    }
+                });
+            }
             std::thread::spawn(move || heartbeat(handle));
             Ok(())
         })

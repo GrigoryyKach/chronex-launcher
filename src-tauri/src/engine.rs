@@ -54,11 +54,13 @@ pub struct Settings {
     pub auto_backup: bool,
     /// Where games are looked for. Changed by its own commands only, never sent anywhere.
     pub scan_folders: Vec<String>,
+    /// Show the game and the streak in Discord. Off unless the user turns it on: others see it.
+    pub discord: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, playtime: "map".into(), autostart: false, auto_backup: true, scan_folders: Vec::new() }
+        Settings { language: "en".into(), hide_on_play: false, when_playing: "tray".into(), close_to_tray: true, theme: "chronex".into(), note_prompt: false, playtime: "map".into(), autostart: false, auto_backup: true, scan_folders: Vec::new(), discord: false }
     }
 }
 

@@ -21,6 +21,7 @@ export const TEXTS = {
       list: [
         ['Steam import', 'Brings over your games and hours. Needs your own Steam ID and Web API key.'],
         ['Time to beat', 'Story, extras and everything, from IGDB. Needs your own free Twitch application.'],
+        ['Discord status', 'Friends see the game, your hours in it and your streak. Off until you turn it on.'],
         ['Session notes', 'Where you stopped and what to do next, up to 1000 characters.'],
         ['Streak with freezes', 'A day counts from 30 minutes. Every 7 days in a row earn a freeze.'],
         ['Stays out of the way', 'Can start with the system, sit in the tray and hide when a game begins.'],
@@ -41,7 +42,7 @@ export const TEXTS = {
         ['Library, sessions, settings', 'A folder on your computer: %APPDATA%\\ChronexLauncher, or ~/.config/ChronexLauncher'],
         ['Backup and sync', 'Your Google Drive, only if you sign in'],
         ['Google sign-in, Steam and Twitch keys', 'Encrypted on your computer'],
-        ['What goes online', 'Google, Steam and IGDB for what you turn on, cover pictures from their addresses, GitHub for updates'],
+        ['What goes online', 'Google, Steam and IGDB for what you turn on, cover pictures from their addresses, GitHub for updates, the Discord app if you turn its status on'],
       ],
     },
     download: {
@@ -95,6 +96,7 @@ export const TEXTS = {
       list: [
         ['Импорт из Steam', 'Переносит игры и наигранные часы. Понадобятся ваш Steam ID и ключ Web API.'],
         ['Время прохождения', 'Сюжет, сюжет с дополнениями и всё целиком, из IGDB. Понадобится своё бесплатное приложение в Twitch.'],
+        ['Статус в Discord', 'Друзья видят игру, ваши часы в ней и серию дней. Выключено, пока вы не включите.'],
         ['Заметки к сессиям', 'Где остановились и что делать дальше, до 1000 знаков.'],
         ['Серия с заморозками', 'День засчитывается, если играли хотя бы 30 минут. За каждые 7 дней подряд даётся заморозка.'],
         ['Не мешает', 'Может запускаться с системой, сидеть в трее и прятаться, когда начинается игра.'],
@@ -115,7 +117,7 @@ export const TEXTS = {
         ['Библиотека, сессии, настройки', 'Папка на вашем компьютере: %APPDATA%\\ChronexLauncher или ~/.config/ChronexLauncher'],
         ['Копия и синхронизация', 'Ваш Google Drive, только если вы вошли'],
         ['Вход Google, ключи Steam и Twitch', 'Зашифрованы на вашем компьютере'],
-        ['Что идёт в интернет', 'Запросы к Google, Steam и IGDB (только для того, что вы включили), загрузка обложек по их адресам и проверка обновлений на GitHub'],
+        ['Что идёт в интернет', 'Запросы к Google, Steam и IGDB (только для того, что вы включили), загрузка обложек по их адресам, проверка обновлений на GitHub и приложение Discord, если вы включили статус'],
       ],
     },
     download: {
@@ -169,6 +171,7 @@ export const TEXTS = {
       list: [
         ['Імпорт зі Steam', 'Переносить ігри та награні години. Знадобляться ваш Steam ID і ключ Web API.'],
         ['Час проходження', 'Сюжет, сюжет із додатками та все повністю, з IGDB. Знадобиться власний безкоштовний застосунок у Twitch.'],
+        ['Статус у Discord', 'Друзі бачать гру, ваші години в ній та серію днів. Вимкнено, доки ви не ввімкнете.'],
         ['Нотатки до сесій', 'Де зупинилися і що робити далі, до 1000 знаків.'],
         ['Серія із заморозками', 'День зараховується, якщо грали хоча б 30 хвилин. За кожні 7 днів поспіль дається заморозка.'],
         ['Не заважає', 'Може запускатися разом із системою, жити в треї та ховатися, коли починається гра.'],
@@ -189,7 +192,7 @@ export const TEXTS = {
         ['Бібліотека, сесії, налаштування', 'Тека на вашому комп’ютері: %APPDATA%\\ChronexLauncher або ~/.config/ChronexLauncher'],
         ['Копія та синхронізація', 'Ваш Google Drive, лише якщо ви увійшли'],
         ['Вхід Google, ключі Steam і Twitch', 'Зашифровані на вашому комп’ютері'],
-        ['Що йде в інтернет', 'Запити до Google, Steam та IGDB (лише для того, що ви ввімкнули), завантаження обкладинок за їхніми адресами та перевірка оновлень на GitHub'],
+        ['Що йде в інтернет', 'Запити до Google, Steam та IGDB (лише для того, що ви ввімкнули), завантаження обкладинок за їхніми адресами, перевірка оновлень на GitHub і застосунок Discord, якщо ви ввімкнули статус'],
       ],
     },
     download: {

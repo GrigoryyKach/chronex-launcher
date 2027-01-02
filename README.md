@@ -151,6 +151,21 @@ encrypted on this computer and is sent to Steam only. The list shows the games w
 32 to a page: choose what to take, give each a status or one for all, and put unwanted ones on the blocklist (a window of its own). Profile
 privacy "Game details" must be Public. Settings, Sync and data saves the backup file to Downloads.
 
+## Discord status
+
+Settings, Integrations, the Discord page: **Show the game in Discord**, off by default, on the computer only (Windows and
+Linux). While a timer runs, the card in Discord shows the game, its hours, the days of your streak and the time of the
+session; with the launcher open and no game, the streak only; with the launcher in the tray, nothing. The card has one
+button, to the launcher's site in your language (Discord shows it to others, not to you).
+
+What leaves the launcher when it is on: the game's title, its cover link (only an `https` address; a picture stored in the
+library is never sent), the hours, the streak, the time the timer started and the process id. It goes to the Discord app on
+this computer over its local channel, and Discord shows it to others by your activity privacy settings. Notes, your
+nickname, e-mail, paths and ids are not sent. If Discord is closed, the launcher looks for it every 15 seconds.
+
+For debug builds, `CHRONEX_LAUNCHER_DISCORD_ID` replaces the application id and `CHRONEX_LAUNCHER_DISCORD_PIPE` the
+channel; a copy with `CHRONEX_LAUNCHER_DATA_DIR` opens no channel but that one.
+
 ## A game's page, notes and the editor
 
 The page has four cards (today, this week, the average session and the number of sessions), the last note and the

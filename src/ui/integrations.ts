@@ -1,4 +1,4 @@
-// Settings, "Integrations": the Steam import and its blocklist; and saving the backup file.
+// Settings, "Integrations": the Steam import and its blocklist, IGDB, Discord; and saving the backup file.
 import { api, type AppState, type Blocked, type Status, type SteamAccount, type SteamItem, type SteamReview } from '../api.ts';
 import { h, icon, morph } from '../dom.ts';
 import { icons } from '../icons.ts';
@@ -299,7 +299,8 @@ function openBlocklist(): void {
 }
 
 interface Service {
-  id: 'steam' | 'igdb'; name: string; note?: Key;
+  id: 'steam' | 'igdb' | 'discord'; name: string; note?: Key;
+  there?: (s: AppState) => boolean; // absent: always
   connected: (s: AppState) => boolean | undefined; // undefined: not known yet
   rows: (s: AppState, shown: boolean, onPage: boolean) => { find: Key; title: string; body: Node[]; after?: Node[] }[];
 }
@@ -324,12 +325,31 @@ const SERVICES: Service[] = [
     connected: s => s.beat.ready,
     rows: (s, shown) => [{ find: 'find.igdb', title: t('igdb.title'), body: shown ? beatSettings(s) : [] }],
   },
+  {
+    id: 'discord', name: 'Discord',
+    there: s => s.discord !== undefined,
+    connected: s => (s.discord === 'waiting' ? undefined : s.discord === 'on'),
+    rows: (s, shown) => [{ find: 'find.discord', title: 'Discord', body: shown ? discordSettings(s) : [] }],
+  },
 ];
 
-export const currentService = () => (SERVICES.find(x => x.id === ui.service) ?? SERVICES[0]).id;
+function discordSettings(s: AppState): Node[] {
+  const set = (discord: boolean) => void api.setSettings({ ...s.settings, discord }).catch(e => { toast(errorText(e), true); go({}); });
+  return [
+    toggle('discord', s.settings.discord, set, t('discord.show')),
+    h('p', { class: 'muted' }, t('discord.what')),
+    h('p', { role: 'status' }, t(`discord.${s.discord!}`)),
+    h('p', { class: 'hint' }, t('discord.hint')),
+  ];
+}
+
+// Before the first state all are kept: the first draw asks which page is open.
+const services = () => SERVICES.filter(x => (ui.state && x.there?.(ui.state)) ?? true);
+
+export const currentService = () => (services().find(x => x.id === ui.service) ?? SERVICES[0]).id;
 
 export function serviceTabs(s: AppState): HTMLElement {
-  return h('nav', { class: 'services', 'aria-label': t('svc.label') }, ...SERVICES.map(x => {
+  return h('nav', { class: 'services', 'aria-label': t('svc.label') }, ...services().map(x => {
     const on = x.connected(s);
     return h('button', {
       type: 'button', class: 'filter', 'data-k': `svc-${x.id}`, 'aria-current': currentService() === x.id ? 'page' : undefined,
@@ -348,7 +368,7 @@ export function forgetTypedKeys(visible: string): void {
 
 /** `full`: the integrations tab itself is on screen. Nothing is asked of the core for a row that is not. */
 export function integrationItems(s: AppState, full: boolean) {
-  return SERVICES.flatMap(x => {
+  return services().flatMap(x => {
     const onPage = full && currentService() === x.id;
     return x.rows(s, onPage || !!ui.find, onPage).map(row => ({ ...row, tab: 'integrations' as const, service: x.id }));
   });
