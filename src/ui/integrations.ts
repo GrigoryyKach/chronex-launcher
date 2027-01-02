@@ -301,6 +301,7 @@ function openBlocklist(): void {
 interface Service {
   id: 'steam' | 'igdb' | 'discord'; name: string; note?: Key;
   there?: (s: AppState) => boolean; // absent: always
+  notOn?: Key; // the word of the tab when not connected; absent: "not set up"
   connected: (s: AppState) => boolean | undefined; // undefined: not known yet
   rows: (s: AppState, shown: boolean, onPage: boolean) => { find: Key; title: string; body: Node[]; after?: Node[] }[];
 }
@@ -328,7 +329,8 @@ const SERVICES: Service[] = [
   {
     id: 'discord', name: 'Discord',
     there: s => s.discord !== undefined,
-    connected: s => (s.discord === 'waiting' ? undefined : s.discord === 'on'),
+    notOn: 'discord.off',
+    connected: s => (s.discord === 'on' ? true : s.discord === 'off' ? false : undefined),
     rows: (s, shown) => [{ find: 'find.discord', title: 'Discord', body: shown ? discordSettings(s) : [] }],
   },
 ];
@@ -355,7 +357,7 @@ export function serviceTabs(s: AppState): HTMLElement {
       type: 'button', class: 'filter', 'data-k': `svc-${x.id}`, 'aria-current': currentService() === x.id ? 'page' : undefined,
       onclick: () => go({ service: x.id }),
     }, h('span', {}, x.name), x.note ? h('span', { class: 'muted' }, t(x.note)) : false,
-    on === undefined ? false : h('span', { class: `svc-state ${on ? 'on' : ''}` }, t(on ? 'svc.on' : 'svc.off')));
+    on === undefined ? false : h('span', { class: `svc-state ${on ? 'on' : ''}` }, t(on ? 'svc.on' : x.notOn ?? 'svc.off')));
   }));
 }
 

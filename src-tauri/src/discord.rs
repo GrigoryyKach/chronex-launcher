@@ -239,6 +239,8 @@ pub enum Link {
     Waiting,
     /// Discord accepted what was sent last.
     On,
+    /// Discord is there and answered the last update with an error.
+    Refused,
 }
 
 #[derive(Clone, Copy)]
@@ -293,6 +295,13 @@ impl Discord {
         while self.link() != Link::Off && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+}
+
+/// What Discord said, for a check by hand: debug builds only.
+fn complain(what: &str, said: &impl std::fmt::Display) {
+    if cfg!(debug_assertions) {
+        eprintln!("Discord {what}: {said}");
     }
 }
 
@@ -392,7 +401,10 @@ impl Conn {
             match opcode {
                 FRAME => return Ok(serde_json::from_slice(&body)?),
                 PING => self.send(PONG, &body).await?,
-                CLOSE => return Err(io::ErrorKind::ConnectionAborted.into()),
+                CLOSE => {
+                    complain("closed the connection", &String::from_utf8_lossy(&body));
+                    return Err(io::ErrorKind::ConnectionAborted.into());
+                }
                 _ => {}
             }
         }
@@ -458,7 +470,12 @@ async fn session(mut conn: Conn, timing: Timing, want: &mut watch::Receiver<Want
             if message["nonce"] == nonce.to_string() {
                 reply_by = None;
                 // A refusal (say, no rights) is not a lost connection, but nothing is shown either.
-                set_link(link, if message["evt"] == "ERROR" { Link::Waiting } else { Link::On });
+                if message["evt"] == "ERROR" {
+                    complain("refused the status", &message["data"]);
+                    set_link(link, Link::Refused);
+                } else {
+                    set_link(link, Link::On);
+                }
             }
         }
     }

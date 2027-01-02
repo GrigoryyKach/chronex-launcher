@@ -388,7 +388,7 @@ async fn a_frame_too_long_ends_the_connection() {
 }
 
 #[tokio::test]
-async fn a_refusal_keeps_the_connection_but_is_not_on() {
+async fn a_refusal_keeps_the_connection_and_is_told_apart() {
     let mut server = Server::new();
     let discord = server.client();
     discord.set(show("game"));
@@ -396,8 +396,9 @@ async fn a_refusal_keeps_the_connection_but_is_not_on() {
     peer.handshake().await;
     let (nonce, _) = peer.activity().await;
     peer.reply(&nonce, "ERROR".into()).await;
+    becomes(&discord, Link::Refused).await;
     sleep(Duration::from_secs(1)).await; // longer than the timeout: the answer counted
-    assert_eq!(discord.link(), Link::Waiting);
+    assert_eq!(discord.link(), Link::Refused);
     discord.set(show("other"));
     assert_eq!(peer.accepted().await, json!({ "details": "other" }));
     becomes(&discord, Link::On).await;

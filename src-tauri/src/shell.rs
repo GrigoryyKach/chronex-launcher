@@ -190,7 +190,7 @@ struct StateView {
     sync: SyncView,
     settings: Settings,
     beat: BeatView,
-    /// `off`, `waiting` or `on`; absent: no such feature (the phone, a build without the id).
+    /// `off`, `waiting`, `on` or `refused`; absent: no such feature (the phone, a build without the id).
     #[serde(skip_serializing_if = "Option::is_none")]
     discord: Option<&'static str>,
     #[serde(rename = "askNote", skip_serializing_if = "Option::is_none")]
@@ -240,6 +240,7 @@ fn discord_state(app: &App, engine: &Engine) -> Option<&'static str> {
     app.discord.as_ref().map(|d| match d.link() {
         _ if !engine.settings.discord => "off",
         Link::On => "on",
+        Link::Refused => "refused",
         _ => "waiting",
     })
 }

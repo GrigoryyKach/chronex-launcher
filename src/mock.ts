@@ -12,7 +12,7 @@
 //      Filters: ?dual (Kestrel Nine dropped on PC, done on PS5), ?lib=300 (that many games).
 //      Notes: ?ask (a note is asked for at start), ?notes=none, ?many=1000 (sessions of the first game).
 //      Pictures: ?covers=mix (some games have none, some have one that does not open).
-//      Discord: ?discord=off|waiting|on (default off); none: a build without the application id.
+//      Discord: ?discord=off|waiting|on|refused (default off); none: a build without the application id.
 //      Look: ?theme=onyx. Streak: ?streak=cold (today not yet) | zero. Cards: ?prev=none, ?big, ?spent=0
 //      Widths: ?huge (years of heavy play, long names), &hours=591.1666 (the recap's total).
 //      &lang=ru|uk  &now=21:40  &fail=set_status:locked,edit_game:cover. Sent commands are listed in window.__calls.
@@ -312,10 +312,10 @@ const state: AppState = {
   },
   settings: { scanFolders: params.get('folders') === 'none' ? [] : ['D:\\Games', 'E:\\SteamLibrary\\steamapps\\common'], notePrompt: false, playtime: params.get('playtime') === 'graph' ? 'graph' : 'map', autostart: false, autoBackup: params.get('auto') !== 'off', language: (params.get('lang') as 'en') || 'en', hideOnPlay: false, whenPlaying: 'tray', theme: params.get('theme') ?? 'chronex', closeToTray: true, discord: false },
 };
-// Discord: ?discord=off|waiting|on; none: a build without the application id.
+// Discord: ?discord=off|waiting|on|refused; none: a build without the application id.
 const discord = params.get('discord') ?? 'off';
 if (!phone && discord !== 'none') {
-  state.discord = discord as 'off' | 'waiting' | 'on';
+  state.discord = discord as AppState['discord'];
   state.settings.discord = discord !== 'off';
 }
 
@@ -621,7 +621,7 @@ const commands: Record<string, (a: any) => unknown> = {
   resolve_missing: () => { state.sync.missing = []; },
   set_settings: ({ settings }) => {
     state.settings = { ...settings, scanFolders: state.settings.scanFolders };
-    if (state.discord) state.discord = !settings.discord ? 'off' : discord === 'waiting' ? 'waiting' : 'on';
+    if (state.discord) state.discord = !settings.discord ? 'off' : discord === 'waiting' || discord === 'refused' ? discord : 'on';
   },
   open_data_folder: () => {}, open_site: () => {}, open_support: () => {}, open_igdb_site: () => {},
   // The coming releases: ?rel=none|offline|loading|empty|pc|shrink (PC only from the second visit), by the mock's own clock.
