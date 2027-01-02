@@ -30,8 +30,8 @@ test('numbers take their grammatical form', () => {
   assert.equal(conditionOf('comeback:2', 5, 'ru', 'USD'), 'Вернитесь к 5 играм после перерыва от 180 дней');
   assert.equal(conditionOf('newYear:2', 3, 'ru', 'USD'), 'Встретьте 3 Новых года с игрой: сессия 31 декабря или 1 января');
   assert.equal(conditionOf('weekender:3', 52, 'uk', 'USD'), 'Грайте в обидва вихідні дні: 52 вікенди');
-  assert.equal(conditionOf('perfectMonth:2', 2, 'ru', 'USD'), 'Проведите 2 календарных месяца, играя каждый день, без заморозки (не обязательно подряд)');
-  assert.equal(conditionOf('perfectMonth:8', 24, 'uk', 'USD'), "Проведіть 24 календарні місяці, граючи щодня, без заморозки (не обов'язково поспіль)");
+  assert.equal(conditionOf('perfectMonth:2', 2, 'ru', 'USD'), 'Играйте каждый день без заморозки: 2 календарных месяца, можно не подряд');
+  assert.equal(conditionOf('perfectMonth:8', 24, 'uk', 'USD'), "Грайте щодня без заморозки: 24 календарні місяці, можна не поспіль");
 });
 
 test('money carries the currency of the site; a value is never rounded up to the threshold', () => {
